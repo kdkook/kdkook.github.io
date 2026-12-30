@@ -112,7 +112,7 @@ async function showReport(agency, year) {
       el("button", { type: "button", onclick: () => { document.querySelectorAll("#report details").forEach((x) => { x.open = true; }); document.querySelectorAll("#report .moreline").forEach((b) => b.click()); setTimeout(print, 60); } }, "인쇄하기"),
       el("a", { className: "primary gold", href: `/api/report.xlsx?agency=${encodeURIComponent(agency)}&year=${year}`, onclick: async (e) => { e.preventDefault(); await download(e.currentTarget.href); } }, "엑셀로 받기")),
     el("nav", { id: "rnav", ariaLabel: "보고서 차례" }, ...PARTS.map(([k, t]) => { const a = el("a", { href: "#r-" + k, onclick: (e) => { e.preventDefault(); document.getElementById("r-" + k).scrollIntoView({ behavior: calm ? "auto" : "smooth" }); } }, t); a.dataset.k = k; return a; })),
-    el("div", { className: "paper" }, el("header", {}, el("p", {}, `${year}년도 국정감사`), el("h2", {}, `${agency} 모니터 보고서`),
+    el("div", { className: "paper" }, el("header", {}, el("p", {}, rep.kind === "국정감사" ? `${year}년도 국정감사` : `${year}년 ${rep.kind || ""}`), el("h2", {}, `${agency} 모니터 보고서`),
       el("dl", {}, ...meta.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))), el("div", {}, el("dt", {}, "모니터 위원"), el("dd", {}, field(rep.mine, "name", { placeholder: "이름", ariaLabel: "이름", maxLength: 20 }, "input"))), el("div", {}, el("dt", {}, "소속"), el("dd", {}, field(rep.mine, "org", { placeholder: "학교나 단체", ariaLabel: "소속", maxLength: 40 }, "input"))))),
       timePart(), issuePart(), askPart(), replyPart(), lastPart(), ratePart(), feelPart()));
   $("#records").hidden = $("#answer").hidden = true; $("#report").hidden = false; view("report"); progress(); scrollTo(0, 0);

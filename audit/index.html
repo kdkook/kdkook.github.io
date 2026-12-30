@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12141a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='%23e8cd96'%3E%3Ccircle cx='16' cy='23' r='2.4'/%3E%3Ccircle cx='8' cy='20' r='1.7'/%3E%3Ccircle cx='11' cy='13.5' r='1.7'/%3E%3Ccircle cx='16' cy='11' r='1.7'/%3E%3Ccircle cx='21' cy='13.5' r='1.7'/%3E%3Ccircle cx='24' cy='20' r='1.7'/%3E%3C/g%3E%3C/svg%3E">
 <title>"검토하겠습니다" 추적기</title>
-<link rel="stylesheet" href="static/style.css?v=60cf45b1ce">
+<link rel="stylesheet" href="static/style.css?v=ce30b9166f">
 </head>
 <body data-view="home">
 <header class="top">
@@ -28,8 +28,8 @@
           <h2>작년 국감을 기억하는<br>선배가 옆에 앉습니다</h2>
           <div class="bar">
             <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
-            <label class="sr" for="text">찾을 국감, 유튜브 링크, 또는 하고 싶은 말</label>
-            <textarea id="text" rows="1" placeholder="2026년 기재위 국감, 또는 유튜브 링크"></textarea>
+            <label class="sr" for="text">찾을 영상, 유튜브 링크, 또는 하고 싶은 말</label>
+            <textarea id="text" rows="1" placeholder="보고 싶은 국감이나 영상 찾기"></textarea>
             <button type="submit" id="go">시작</button>
           </div>
           <div id="plan" class="plan" hidden></div>
@@ -40,6 +40,7 @@
           </div>
           <div class="ways">
             <button type="button" id="real"><svg viewBox="0 0 20 20"><path d="M7 4.8v10.4l8.4-5.2z"/></svg>예시로 보기: 기상청 국감</button>
+            <button type="button" id="onair">지금 생중계</button>
             <button type="button" id="find">국감 영상 찾기</button>
             <button type="button" id="memo">손메모 넣기</button>
             <button type="button" id="more" aria-expanded="false" aria-controls="moreways">다른 방법</button>
@@ -137,17 +138,19 @@
   <p>키가 없어도 예시 국감, 영상 찾기, 체크, 보고서는 모두 됩니다. OpenRouter 키를 넣으면 말한 사람까지 받아 적고, 더 정확하게 판정합니다.</p>
   <p class="note">키는 이 창에서만 쓰고 OpenRouter로만 보냅니다. 창을 닫으면 지워집니다. 쓰는 만큼 키 주인에게 요금이 나옵니다.</p>
   <label>OpenRouter 키 <input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-"></label>
+  <label>유튜브 검색 키 <input id="ytkey" type="password" autocomplete="off" spellcheck="false" placeholder="없으면 비워 두세요"></label>
   <div class="row"><button type="button" id="keysave" class="primary">켜기</button><button type="button" id="keyoff">키 지우기</button><button type="button" id="keyclose">닫기</button></div>
 </dialog>
-<script src="engine.js?v=60cf45b1ce" data-v="60cf45b1ce"></script>
-<script src="static/common.js?v=60cf45b1ce"></script>
-<script src="static/records.js?v=60cf45b1ce"></script>
-<script src="static/hall.js?v=60cf45b1ce"></script>
-<script src="static/reel.js?v=60cf45b1ce"></script>
-<script src="static/live.js?v=60cf45b1ce"></script>
-<script src="static/ears.js?v=60cf45b1ce"></script>
-<script src="static/senior.js?v=60cf45b1ce"></script>
-<script src="static/report.js?v=60cf45b1ce"></script>
-<script src="static/memo.js?v=60cf45b1ce"></script>
+<script src="engine.js?v=ce30b9166f" data-v="ce30b9166f"></script>
+<script src="static/common.js?v=ce30b9166f"></script>
+<script src="static/records.js?v=ce30b9166f"></script>
+<script src="static/hall.js?v=ce30b9166f"></script>
+<script src="static/reel.js?v=ce30b9166f"></script>
+<script src="static/live.js?v=ce30b9166f"></script>
+<script src="static/ears.js?v=ce30b9166f"></script>
+<script src="static/tube.js?v=ce30b9166f"></script>
+<script src="static/senior.js?v=ce30b9166f"></script>
+<script src="static/report.js?v=ce30b9166f"></script>
+<script src="static/memo.js?v=ce30b9166f"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ const clock = (t) => t === null || t === undefined ? "" : t >= PART ? `${Math.fl
 function drawPast() {
   const me = live, likes = me.me?.likes || [], first = (p) => likes.includes(p.id), row = (p) => me.log.find((r) => r.past_id === p.id && r.status);
   const pins = me.reel && me.spots;
-  $("#clips").hidden = (!me.past.length && !me.any) || me.over || !!pins;
+  $("#clips").hidden = (!me.past.length && (!me.any || me.kind !== "국정감사")) || me.over || !!pins;
   if (pins) return drawPins(me, first, row);
   if (!me.past.length) {
     if (me.any && !me.over) $("#clips").replaceChildren(el("p", {}, "작년 회의록을 넣으면 여기서부터 작년 답변과 견줍니다."), pastOffer(() => me.agency, () => me.year, () => addPast(me)));
@@ -51,7 +51,7 @@ function count(me = live) {
   $("#lcount").replaceChildren(...(me.over ? [done ? cp : "누른 것이 없습니다."] : [all ? `나온 답변 ${me.log.filter((r) => r.label).length}개, 체크 ${done}개` : "답변이 나오면 여기에 한 줄씩 뜹니다. 맞는지 바로 눌러 주세요."]));
   $("#checks").classList.toggle("done", !!me.over);
 }
-const sheet = (me) => [`${me.year || YEAR()}년 ${me.agency || ""} 국정감사 영상에서 체크한 것`.replace("  ", " "),
+const sheet = (me) => [`${me.year || YEAR()}년 ${me.agency || ""} ${me.kind || "국정감사"} 영상에서 체크한 것`.replace("  ", " "),
   ...me.log.filter(acted).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map((r) => [clock(r.at), r.label ? `[${r.label}]` : "[직접 체크]", `“${r.text}”`, r.memo ? `메모: ${r.memo}` : ""].filter(Boolean).join(" "))].join("\n");
 async function keep(me, r, ok, other = false) {                   // 누르는 순간 저장합니다. 선배의 기억도 하나 늘어납니다
   const fresh = !acted(r), was = r.was || r.label;
@@ -282,10 +282,10 @@ function home() {
   quiet(); live = null;
   $("#media").replaceChildren(); $("#next").replaceChildren(); $("#log").replaceChildren();
   for (const id of ["media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan"]) $("#" + id).hidden = true;
-  $("#box").classList.remove("finding");
+  $("#box").classList.remove("finding"); searching++;
   $("#box .ways").hidden = false;
   for (const id of ["box", "mode", "hall", "today"]) $("#" + id).hidden = false;
-  view("home");
+  view("home"); $("#text").value = "";
   greet();
 }
 
@@ -458,11 +458,12 @@ async function submit(file) {
     greet();
     return;
   }
-  if (d.kind === "videos") return listVideos(d);
+  if (d.kind === "videos") return tube(d.q || $("#text").value.trim(), "", d);
+  if (d.kind === "search") return tube(d.q);
   if (d.kind === "answer") {
     $("#text").value = "";
     const more = d.cites.length + d.notes.length + (d.spots || []).length;
-    $("#hi").replaceChildren(el("b", {}, d.answer)); $("#hi").hidden = false;                // 선배의 대답은 입력창 바로 아래에
+    $("#hi").replaceChildren(el("b", {}, d.answer), d.q ? el("button", { type: "button", onclick: () => run(() => tube(d.q)) }, "유튜브에서 찾기") : ""); $("#hi").hidden = false;                // 선배의 대답은 입력창 바로 아래에
     $("#answer").replaceChildren(el("div", { className: "reply" }, el("p", {}, d.answer), ...replies(d)));
     $("#answer").hidden = !more; if (more) $("#answer").scrollIntoView({ block: "center" });
     return;
@@ -476,7 +477,7 @@ $("#box").onsubmit = (e) => {
   e.preventDefault();
   if (/(^|\s)(AIza|AQ\.|sk-)[\w.-]{16,}/.test($("#text").value)) {          // 키를 잘못 붙여 넣었을 때: 어디로도 보내지 않고 지웁니다
     $("#text").value = "";
-    return fail(new Error("API 키는 여기에 넣지 마세요. 보내지 않고 지웠어요. 'add_key.command'를 열어 거기에 넣어 주세요."));
+    return fail(new Error("API 키는 여기에 넣지 마세요. 보내지 않고 지웠어요. 'add_key.command'나 'add_youtube_key.command'를 열어 거기에 넣어 주세요."));
   }
   const t = $("#text").value.trim(), y = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/|shorts\/))([\w-]{11})/.exec(t);
   run(() => {
@@ -507,7 +508,8 @@ $("#toreport").onclick = async () => {                 // 보고 있던 국감, 
 };
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
-$("#find").onclick = () => run(async () => listVideos(await ask4("2026년 국정감사")));
+$("#find").onclick = () => run(() => tube("2026년 국정감사"));
+$("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();
@@ -515,8 +517,8 @@ $("#home").onclick = () => { home(); scrollTo(0, 0); };
 
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
-  const set = async (k) => { $("#keybox").close(); WEB.use(k); document.body.classList.add("warming"); home(); await refresh(); };
-  $("#keysave").onclick = () => set($("#aikey").value.trim()).catch(fail); $("#keyoff").onclick = () => set("").catch(fail); $("#keyclose").onclick = () => $("#keybox").close();
+  const set = async (k, y) => { $("#keybox").close(); tubeUse(y); WEB.use(k); document.body.classList.add("warming"); home(); await refresh(); };
+  $("#keysave").onclick = () => set($("#aikey").value.trim(), $("#ytkey").value.trim()).catch(fail); $("#keyoff").onclick = () => set("", "").catch(fail); $("#keyclose").onclick = () => $("#keybox").close();
 }
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
 api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
