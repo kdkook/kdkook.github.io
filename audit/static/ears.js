@@ -1,0 +1,235 @@
+// 어떤 국감이든: 유튜브 링크(생중계 포함), 영상 파일, 다른 탭. 영상 소리를 몇 초씩 끊어 AI가 받아 적고, 화면의 이름표로 말한 사람을 적습니다.
+const RATE = 16000;
+class Ears {                                     // 소리를 말이 쉬는 곳에서 끊어 차례대로 넘깁니다
+  constructor(track, now, picture, send) {
+    Object.assign(this, { now, picture, send, buf: [], n: 0, still: 0, loud: 0.01, todo: [], busy: false, bad: 0 });
+    this.ctx = new AudioContext({ sampleRate: RATE });
+    const src = this.ctx.createMediaStreamSource(new MediaStream([track])), node = this.ctx.createScriptProcessor(4096, 1, 1), mute = this.ctx.createGain();
+    mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(this.ctx.destination);
+    node.onaudioprocess = (e) => this.take(new Float32Array(e.inputBuffer.getChannelData(0)));
+    this.node = node;                            // 브라우저가 지우지 않게 붙들어 둡니다
+  }
+  take(x) {
+    let p = 0; for (const v of x) p += v * v;
+    const rms = Math.sqrt(p / x.length), sec = x.length / RATE;
+    if (!this.buf.length) { if (rms < 0.0015) return; this.at = this.now(); this.peak = 0; this.pic = null; }      // 멈춰 있을 때는 아무것도 보내지 않습니다
+    this.loud = Math.max(this.loud * 0.997, rms); this.peak = Math.max(this.peak, rms);
+    this.buf.push(x); this.n += x.length; this.still = rms < Math.max(0.002, this.loud * 0.16) ? this.still + sec : 0;
+    const len = this.n / RATE;
+    if (!this.pic && len > 2.5) this.pic = this.picture();
+    if ((len >= 6 && this.still >= 0.3) || len >= 14 || this.still > 2.5) this.cut();
+  }
+  cut() {
+    const len = this.n / RATE;
+    if (this.buf.length && len > 0.8 && this.peak > 0.004) this.todo.push({ at: this.at, sec: len, buf: this.buf, pic: this.pic || this.picture() });
+    this.buf = []; this.n = 0; this.still = 0;
+    this.pump();
+  }
+  drop() { this.buf = []; this.n = 0; this.still = 0; }                                                            // 영상을 옮기면 걸쳐 있던 소리는 버립니다
+  async pump() {
+    if (this.busy) return;
+    this.busy = true;
+    while (this.todo.length) {
+      const a = this.todo.shift();
+      while (this.todo.length && a.sec + this.todo[0].sec < 28 && Math.abs(a.at + a.sec - this.todo[0].at) < 2) { const b = this.todo.shift(); a.buf = a.buf.concat(b.buf); a.sec += b.sec; a.pic = b.pic || a.pic; }      // 밀리면 붙여서 보냅니다
+      const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: wav(a.buf), image: a.pic || "" };
+      try { await this.send(one); this.bad = 0; }
+      catch (e) { try { await sleep(1200); await this.send(one); this.bad = 0; } catch (e2) { this.bad += 1; this.lost?.(e2, this.bad); } }
+    }
+    this.busy = false; this.idle?.();
+  }
+  async end() {                                  // 끝낼 때 남은 소리까지 받아 적습니다
+    this.node.onaudioprocess = null; this.cut();
+    if (this.busy) await Promise.race([new Promise((ok) => { this.idle = ok; }), sleep(40000)]);
+    this.close();
+  }
+  close() { this.node.onaudioprocess = null; this.todo = []; if (this.ctx.state !== "closed") this.ctx.close().catch(() => {}); }
+}
+function wav(bufs) {
+  const n = bufs.reduce((s, b) => s + b.length, 0), d = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, RATE, true); d.setUint32(28, RATE * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, n * 2, true);
+  let o = 44; for (const b of bufs) for (const v of b) { d.setInt16(o, Math.max(-1, Math.min(1, v)) * 32767, true); o += 2; }
+  const u = new Uint8Array(d.buffer); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+  return btoa(s);
+}
+// 화면 한 장. 이 탭을 들을 때는 영상이 있는 자리만 잘라 보냅니다
+function snap(v, frame) {
+  if (!v || !v.videoWidth) return "";
+  let [x, y, w, h] = [0, 0, v.videoWidth, v.videoHeight];
+  if (frame) {
+    const r = frame.getBoundingClientRect(), k = v.videoWidth / innerWidth, top = Math.max(0, r.top), low = Math.min(innerHeight, r.bottom);
+    if (low - top < r.height * 0.6) return "";                                       // 영상이 화면 밖으로 밀려 있으면 보내지 않습니다
+    [x, y, w, h] = [r.left * k, top * k, r.width * k, (low - top) * k];
+  }
+  const c = el("canvas"), k = Math.min(1, 1024 / w); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  try { c.getContext("2d").drawImage(v, x, y, w, h, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.7).split(",")[1] || ""; } catch { return ""; }
+}
+
+/* ---------- 시작하기 전에: 어느 기관의 몇 년 국감인지 ---------- */
+const MINUTES = "https://record.assembly.go.kr/assembly/mnts/total/22.do?class_id_sch=5&cmit_chk=all";
+let planned = null;
+function pastOffer(agency, year, done) {              // 작년 회의록은 사람이 국회회의록에서 받아 넣습니다
+  const f = el("input", { type: "file", accept: ".pdf,.docx,.txt,.md", className: "sr", onchange: async () => {
+    const file = f.files[0]; f.value = ""; if (!file) return;
+    const g = agency(), y = year(); fail();
+    try {
+      if (!g || !y) throw new Error("기관과 연도를 먼저 적어 주세요.");
+      const d = new FormData(); d.append("file", file); d.append("agency", g);
+      const r = await watch((await api("input", { method: "POST", body: d })).job);
+      await refresh();
+      if (r.year >= y) throw new Error(`넣으신 것은 ${r.year}년 회의록이에요. ${y}년보다 앞선 해의 회의록을 넣어 주세요.`);
+      await done(r);
+    } catch (e) { fail(e); }
+  } });
+  return el("span", { className: "offer" }, el("a", { href: MINUTES, target: "_blank", rel: "noopener" }, "국회회의록에서 찾기"), el("label", { className: "pick2", tabIndex: 0, onkeydown: (e) => { if (e.key === "Enter") f.click(); } }, f, "받은 회의록 넣기"));
+}
+/* ---------- '2026년 기재위 국감'이라고 적으면 영상 목록이 나옵니다 ---------- */
+async function ask4(text) { const f = new FormData(); f.append("text", text); return api("input", { method: "POST", body: f }); }
+function listVideos(d) {
+  const box = $("#plan"), pick = (y, c) => run(async () => { const q = `${y}년 ${c ? c + "위" : ""} 국정감사`; $("#text").value = q; listVideos(await ask4(q)); }), y = d.year || 2026;
+  const chip = (text, on, go) => el("button", { type: "button", ariaPressed: String(on), onclick: go }, text);
+  const open1 = (v) => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, back: d, go: (h) => playYouTube(h) })));
+  box.replaceChildren(el("p", { className: "ptitle" }, d.total ? `${d.what} 국감 영상 ${d.total}개` : `${d.what} 국감 영상은 목록에 없습니다`), d.note ? el("p", { className: "vnote" }, d.note) : "",
+    el("div", { className: "chips" }, ...d.years.map((n) => chip(`${n}년`, d.year === n, () => pick(n, d.com)))), el("div", { className: "chips" }, ...d.coms.map((c) => chip(c + "위", d.com === c, () => pick(y, c)))),
+    el("ul", { className: "videos" }, ...d.items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => open1(v) }, el("span", {}, `${d.year ? "" : v.year + "년 "}${v.date}`), el("em", {}, v.com + "위"), el("b", {}, v.org), el("i", {}, v.part ? v.part + "부" : ""))))),
+    el("p", { className: "vnote" }, ...(d.old ? [`${d.year}년 국감은 국회방송 유튜브에 ${d.total ? "일부만" : "거의"} ${d.total ? "있습니다" : "없습니다"}. `, el("a", { href: d.old, target: "_blank", rel: "noopener" }, "국회 영상회의록"), "에서 영상을 연 다음 이 앱의 ‘다른 방법’에서 ‘다른 탭의 영상’을 눌러 그 탭을 고르세요. "] : ["국회방송 유튜브의 2020~2026년 국감입니다. 생중계나 여기 없는 영상은 ", el("a", { href: d.search, target: "_blank", rel: "noopener" }, "유튜브에서 찾아"), " 주소를 붙여 넣으세요. "]), el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기")));
+  box.hidden = false; $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
+}
+async function plan(src) {
+  const d = await post("hearing/look", { video: src.video || "", title: src.title || "" }), box = $("#plan");
+  planned = { ...src, ...d };
+  const agency = el("input", { value: d.agency || "", placeholder: "예: 법무부", maxLength: 40, ariaLabel: "기관" }), year = el("input", { value: d.year || YEAR(), inputMode: "numeric", maxLength: 4, ariaLabel: "연도" }), past = el("p", { className: "ppast", ariaLive: "polite" });
+  const show = async () => {
+    const r = agency.value.trim() ? await post("hearing/look", { title: planned.title || "-", agency: agency.value, year: Number(year.value) || 0 }) : { past: null };
+    past.replaceChildren(...(r.past ? [`${r.past.year}년 ${r.agency} 답변 ${r.past.n}개와 견주면서 듣습니다.`] : ["지난 회의록이 없어도 듣고, 판정하고, 보고서를 씁니다. 넣으면 작년 답변과 견줍니다.", pastOffer(() => agency.value.trim(), () => Number(year.value), show)]));
+  };
+  agency.onchange = year.onchange = () => show().catch(fail);
+  const go = async () => {
+    if (!agency.value.trim()) { agency.focus(); throw new Error("어느 기관의 국감인지 적어 주세요."); }
+    const h = { ...planned, agency: agency.value.trim(), year: Number(year.value) || 0 };
+    await src.go(h); box.hidden = true; box.replaceChildren();
+  };
+  box.replaceChildren(el("p", { className: "ptitle" }, planned.title || "제목을 읽지 못했습니다. 기관과 연도를 적어 주세요."),
+    el("div", { className: "prow" }, el("label", {}, "기관", agency), el("label", {}, "연도", year), el("button", { type: "button", className: "primary gold", onclick: () => run(go) }, "시작하기"), el("button", { type: "button", onclick: () => (src.back ? listVideos(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), past);
+  for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(go); } };
+  $("#box").classList.remove("finding"); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
+  await show(); if (!agency.value) agency.focus();
+}
+function unplan() { planned = null; $("#box").classList.remove("finding"); $("#plan").hidden = true; $("#box .ways").hidden = false; $("#hi").hidden = false; if (document.body.dataset.view === "home") $("#today").hidden = false; }
+
+/* ---------- 듣기 ---------- */
+function line(me, l) {
+  const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, clock(l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: "위원장" }[l.who]), el("span", {}, l.text));
+  $("#heard").prepend(li); while ($("#heard").children.length > 40) $("#heard").lastChild.remove();
+}
+function drawHeard(me, d) {
+  if (d.committee) me.committee = d.committee;
+  me.blocks = d.blocks;
+  if (d.cost) $("#cost").textContent = `지금까지 AI 비용 약 ${d.cost < 0.01 ? "0.01달러 아래" : d.cost.toFixed(2) + "달러"}`;
+  if (me.blocks.length) {
+    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1).end), long = me.length?.() || 0;
+    me.reel = new Reel($("#reel"), { blocks: me.blocks, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
+    me.reel.dots(me.log); me.reel.move(me.now());
+  }
+}
+function startEars(track, picture) {
+  const me = live;
+  if (!state.ears) { gloss({ word: "말한 사람은 적지 못해요.", means: "지금 연결된 AI는 소리를 듣지 못해서, 크롬의 음성 인식으로 낱말만 듣습니다." }); return recognize(track); }
+  $("#heardbox").hidden = $("#reelbox").hidden = false;
+  try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
+  const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {
+    const d = await post(`live/${me.sid}/listen`, one);
+    if (live !== me) return;
+    for (const l of d.lines) {
+      line(me, l);
+      if (!me.fresh || Date.now() - me.fresh > 2500) { $("#says").textContent = l.name; caption(l.text, l.who); }
+      me.textAt = l.at; if (l.who !== "chair") me.text = l.text;
+      apply(l);
+      if (l.who === "agency" && l.text.length >= 8) me.queue = me.queue.then(() => post(`live/${me.sid}/think`, { n: l.n })).then((r) => { if (live === me) apply(r.event); }).catch(() => {});
+    }
+    drawHeard(me, d); count(me);
+  });
+  ears.lost = (e, n) => {
+    if (live !== me || me.over) return;
+    if (n < 3) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
+    ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
+    fail(new Error(`${e.message} 지금부터는 크롬의 음성 인식으로 낱말만 듣습니다.`)); recognize(track);
+  };
+}
+function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다
+  me.timer = setInterval(() => {
+    if (live !== me || me.over) return;
+    const t = me.now();
+    if (me.last !== null && me.last !== undefined && (t < me.last - 1.5 || t > me.last + 5)) {
+      me.ears?.drop(); $("#verdict").hidden = true; me.shown = null; me.cur = null; drawPast();
+      me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
+    }
+    me.last = t;
+    const b = me.reel?.move(t); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
+  }, 500);
+}
+async function opening(node, hint, h) {
+  await begin(node, hint, true, h);
+  Object.assign(live, { any: h, year: live.year, last: null });
+  $("#heard").replaceChildren(); $("#cost").textContent = ""; $("#reel").replaceChildren(); $("#heardbox").hidden = true; $("#reelbox").hidden = true;
+  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency} 국정감사`));
+  return live;
+}
+async function playYouTube(h, at = 0) {
+  await youtubeApi();
+  const frame = el("iframe", { allow: "autoplay; encrypted-media; fullscreen", referrerPolicy: "strict-origin-when-cross-origin", title: h.title || "유튜브 영상" });
+  const me = await opening(frame, "‘듣기 시작’을 누르고, 뜨는 창에서 ‘허용’을 눌러 주세요. 이 탭의 소리만 듣습니다.", h);
+  frame.src = `https://www.youtube.com/embed/${h.video}?enablejsapi=1&rel=0&playsinline=1${at ? "&start=" + at : ""}&origin=${encodeURIComponent(location.origin)}`;
+  me.now = () => me.player?.getCurrentTime?.() ?? at; me.length = () => me.player?.getDuration?.() || 0;
+  me.seek = (t) => { back(me); me.player?.seekTo?.(t, true); me.player?.playVideo?.(); };
+  const playing = () => me.player?.getPlayerState?.() === 1;
+  new YT.Player(frame, { events: { onReady: (e) => { if (live === me) me.player = e.target; },
+    onStateChange: (e) => { if (e.data === 0 && live === me && me.ears) finish(); },
+    onError: () => { if (live !== me) return; $("#listen").textContent = "유튜브에서 열고 듣기"; $("#listen").onclick = () => { open(`https://www.youtube.com/watch?v=${h.video}${at ? "&t=" + at : ""}`, "_blank", "noopener"); run(() => playTab(h)); };
+      $("#now").textContent = "이 영상은 다른 곳에서 틀지 못하게 막혀 있어요. ‘유튜브에서 열고 듣기’를 누른 다음, 뜨는 창에서 그 유튜브 탭을 고르세요."; } } });
+  $("#listen").textContent = "듣기 시작"; $("#listen").hidden = false; $("#listen").classList.add("lead");
+  $("#listen").onclick = async () => {
+    try {
+      fail(); const s = await tabSound({ preferCurrentTab: true, selfBrowserSurface: "include" }), v = el("video", { muted: true, playsInline: true, srcObject: s });
+      if (live !== me || me.over) return s.getTracks().forEach((t) => t.stop());
+      v.play().catch(() => {}); me.streams.push(s); s.getAudioTracks()[0].onended = () => { if (live === me) finish(); };
+      $("#listen").hidden = true; $("#now").textContent = "듣고 있습니다. 화면이 멈춰 있으면 영상을 한 번 눌러 주세요."; me.player?.playVideo?.();
+      startEars(s.getAudioTracks()[0], () => snap(v, frame));
+    } catch (e) { fail(e); }
+  };
+  eachTick(me, playing); drawPast();
+}
+async function playTab(h) {
+  const s = await tabSound({}), v = el("video", { muted: true, autoplay: true, playsInline: true, srcObject: s });
+  let me; try { me = await opening(v, "듣고 있습니다. 고른 탭에서 영상을 재생하세요.", { ...h, video: "" }); } catch (e) { s.getTracks().forEach((t) => t.stop()); throw e; }
+  const t0 = Date.now(); me.now = () => (me.over ? me.stopped : (me.stopped = (Date.now() - t0) / 1000));
+  me.streams.push(s); s.getAudioTracks()[0].onended = () => { if (live === me) finish(); };
+  startEars(s.getAudioTracks()[0], () => snap(v)); eachTick(me, () => true); drawPast();
+}
+async function playFile(file, h) {
+  const v = el("video", { controls: true, playsInline: true, src: URL.createObjectURL(file) }), me = await opening(v, "재생을 누르면 듣기 시작합니다.", { ...h, video: "" });
+  me.now = () => v.currentTime; me.length = () => (Number.isFinite(v.duration) ? v.duration : 0); me.seek = (t) => { back(me); v.currentTime = t; v.play().catch(() => {}); };
+  let on = false;
+  v.onplaying = () => {
+    if (on || live !== me) return;
+    const s = (v.captureStream || v.mozCaptureStream)?.call(v), t = s?.getAudioTracks()[0];
+    if (!t) return fail(new Error("이 영상에는 소리가 없거나 소리를 꺼낼 수 없어요."));
+    on = true; me.streams.push(s); $("#now").textContent = "듣고 있습니다.";
+    try { startEars(t, () => snap(v)); } catch (e) { fail(e); }
+  };
+  v.onended = () => setTimeout(() => { if (live === me) finish(); }, 1500);
+  v.onerror = () => fail(new Error("이 영상은 재생할 수 없어요. mp4 파일로 바꿔서 넣어 주세요."));
+  eachTick(me, () => !v.paused); drawPast(); v.play().catch(() => {});
+}
+function back(me) { if (me.over) { $("#end").hidden = true; $("#next").replaceChildren(); view("play"); $("#reelbox").hidden = false; $("#now").textContent = "다시 보는 중입니다. 새로 들으려면 처음 화면에서 링크를 다시 넣어 주세요."; $("#caption").hidden = false; } }
+async function addPast(me) {                          // 영상을 보다가 작년 회의록을 넣으면 그때부터 견줍니다
+  const d = await post(`live/${me.sid}/past`); if (live !== me) return;
+  Object.assign(me, { prev: d.prev, past: d.past, memory: d.memory, me: d.me }); d.late.forEach(apply); drawPast();
+  dots($("#sface"), size(d.memory), 1); $("#smem").textContent = counted(d.memory); senior(`${d.prev}년 답변 ${d.past.length}개를 읽었어요. 지금부터 같은 이야기가 나오면 알려 드릴게요.`);
+}
+function finishAny(me) {
+  const said = me.log.filter((r) => r.label), weak = said.filter((r) => ["조건부 검토", "회피"].includes(r.label));
+  const report = el("button", { type: "button", className: "primary gold", onclick: () => showReport(me.agency, me.year).catch(fail) }, "모니터 보고서 쓰기");
+  return { report, said, weak, any: !!$("#heard").children.length };
+}

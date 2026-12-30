@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12141a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='%23e8cd96'%3E%3Ccircle cx='16' cy='23' r='2.4'/%3E%3Ccircle cx='8' cy='20' r='1.7'/%3E%3Ccircle cx='11' cy='13.5' r='1.7'/%3E%3Ccircle cx='16' cy='11' r='1.7'/%3E%3Ccircle cx='21' cy='13.5' r='1.7'/%3E%3Ccircle cx='24' cy='20' r='1.7'/%3E%3C/g%3E%3C/svg%3E">
+<title>"검토하겠습니다" 추적기</title>
+<link rel="stylesheet" href="static/style.css?v=60cf45b1ce">
+</head>
+<body data-view="home">
+<header class="top">
+  <h1><button type="button" id="home">“검토하겠습니다” 추적기</button></h1>
+  <nav>
+    <button type="button" id="toreport" hidden>모니터 보고서</button>
+    <button type="button" id="torecords" hidden>지난 기록</button>
+    <button type="button" id="toknow">선배의 기준</button>
+  </nav>
+</header>
+
+<main>
+  <div class="show">
+    <section class="left">
+      <div class="stage" id="stage">
+        <canvas id="hall" aria-hidden="true"></canvas>
+
+        <form id="box" class="intro">
+          <h2>작년 국감을 기억하는<br>선배가 옆에 앉습니다</h2>
+          <div class="bar">
+            <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
+            <label class="sr" for="text">찾을 국감, 유튜브 링크, 또는 하고 싶은 말</label>
+            <textarea id="text" rows="1" placeholder="2026년 기재위 국감, 또는 유튜브 링크"></textarea>
+            <button type="submit" id="go">시작</button>
+          </div>
+          <div id="plan" class="plan" hidden></div>
+          <p id="hi" class="hi" aria-live="polite" hidden></p>
+          <div id="need" class="need" hidden>
+            <label>기관 <input id="agency" placeholder="법무부"></label>
+            <label>연도 <input id="year" inputmode="numeric" placeholder="2025"></label>
+          </div>
+          <div class="ways">
+            <button type="button" id="real"><svg viewBox="0 0 20 20"><path d="M7 4.8v10.4l8.4-5.2z"/></svg>예시로 보기: 기상청 국감</button>
+            <button type="button" id="find">국감 영상 찾기</button>
+            <button type="button" id="memo">손메모 넣기</button>
+            <button type="button" id="more" aria-expanded="false" aria-controls="moreways">다른 방법</button>
+          </div>
+          <div class="ways small" id="moreways" hidden>
+            <button type="button" id="tab">다른 탭의 영상</button>
+            <button type="button" id="mic">마이크로 듣기</button>
+            <button type="button" id="sample">대본 예시</button>
+            <label class="base" id="basebox" hidden>비교할 지난 국감 <select id="base"></select></label>
+          </div>
+        </form>
+
+        <div id="today" class="today" hidden>
+          <p><span><b>예시: 2026년 10월 8일 기상청 국정감사</b> 막대 하나가 의원 한 사람의 질의입니다</span><span>누르면 거기부터 봅니다</span></p>
+          <div id="todayreel" class="reel"></div>
+        </div>
+        <div id="media" class="media" hidden></div>
+        <p id="who" class="who" hidden></p>
+        <div id="words" class="words" hidden></div>
+        <div id="verdict" class="verdict" hidden></div>
+        <div id="end" class="end" hidden></div>
+      </div>
+
+      <div class="under" id="caption" hidden>
+        <div class="now"><b id="says"></b><p id="now"></p></div>
+        <button type="button" id="listen" hidden>듣기 시작</button>
+        <button type="button" id="stop">끝내기</button>
+        <button type="button" id="mark" class="primary">체크</button>
+      </div>
+      <div id="clips" class="clips" hidden></div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <p id="progress" class="progress" aria-live="polite" hidden></p>
+      <p id="mode" class="mode"></p>
+    </section>
+
+    <aside class="list">
+      <section id="senior" class="senior" aria-label="옆자리 선배" hidden>
+        <div class="who2"><div id="sface" class="face"></div><p><b>옆자리 선배</b><span id="smem"></span></p></div>
+        <p id="sline" class="sline" aria-live="polite"></p>
+        <p id="seye" class="seye" aria-live="polite" hidden></p>
+        <p id="sgloss" class="sgloss" hidden></p>
+        <div id="sreply" class="sreply" hidden></div>
+        <form id="sask"><input id="sq" maxlength="300" placeholder="선배에게 물어보기" aria-label="선배에게 물어보기" autocomplete="off"><button type="submit">묻기</button></form>
+      </section>
+      <section id="checks" class="checks" aria-label="보면서 체크하기">
+        <h2 id="ltitle">보면서 체크하기</h2>
+        <p id="lcount"></p>
+        <ul id="log"></ul>
+      </section>
+    </aside>
+  </div>
+  <section id="reelbox" class="reelbox" hidden>
+    <p id="reelnow" class="reelnow"></p>
+    <div id="reel" class="reel"></div>
+    <div id="heardbox" class="heardbox" hidden><h2>받아 적은 말 <small id="cost"></small></h2><ol id="heard"></ol></div>
+  </section>
+  <section id="next" class="next"></section>
+  <section id="report" class="report" hidden></section>
+
+  <section id="answer" hidden></section>
+  <section id="records" hidden>
+    <ul id="docs" class="docs"></ul>
+    <div id="result"></div>
+  </section>
+</main>
+
+<dialog id="know" aria-labelledby="ktitle">
+  <h2 id="ktitle">선배의 기준</h2>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-know="criteria">판정 기준</button>
+    <button type="button" role="tab" data-know="ontology">용어 사전</button>
+    <button type="button" role="tab" data-know="agent">에이전트 규칙</button>
+    <button type="button" role="tab" data-know="test">시험 점수</button>
+  </div>
+  <div id="kedit">
+    <p>고쳐서 저장하면 바로 쓰입니다.</p>
+    <textarea id="kbody" spellcheck="false" aria-label="내용"></textarea>
+  </div>
+  <div id="ktest" hidden></div>
+  <p id="kerr" class="error" role="alert" hidden></p>
+  <div class="row">
+    <button type="button" id="kreset">처음 내용 불러오기</button>
+    <button type="button" id="kclose">닫기</button>
+    <button type="button" id="ksave" class="primary">저장하기</button>
+  </div>
+</dialog>
+
+<dialog id="memobox" aria-labelledby="mtitle">
+  <h2 id="mtitle">손메모를 선배의 기억으로</h2>
+  <div id="mbody"></div>
+  <p id="merr" class="error" role="alert" hidden></p>
+</dialog>
+<dialog id="keybox" aria-labelledby="keytitle">
+  <h2 id="keytitle">AI 켜기</h2>
+  <p>키가 없어도 예시 국감, 영상 찾기, 체크, 보고서는 모두 됩니다. OpenRouter 키를 넣으면 말한 사람까지 받아 적고, 더 정확하게 판정합니다.</p>
+  <p class="note">키는 이 창에서만 쓰고 OpenRouter로만 보냅니다. 창을 닫으면 지워집니다. 쓰는 만큼 키 주인에게 요금이 나옵니다.</p>
+  <label>OpenRouter 키 <input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-"></label>
+  <div class="row"><button type="button" id="keysave" class="primary">켜기</button><button type="button" id="keyoff">키 지우기</button><button type="button" id="keyclose">닫기</button></div>
+</dialog>
+<script src="engine.js?v=60cf45b1ce" data-v="60cf45b1ce"></script>
+<script src="static/common.js?v=60cf45b1ce"></script>
+<script src="static/records.js?v=60cf45b1ce"></script>
+<script src="static/hall.js?v=60cf45b1ce"></script>
+<script src="static/reel.js?v=60cf45b1ce"></script>
+<script src="static/live.js?v=60cf45b1ce"></script>
+<script src="static/ears.js?v=60cf45b1ce"></script>
+<script src="static/senior.js?v=60cf45b1ce"></script>
+<script src="static/report.js?v=60cf45b1ce"></script>
+<script src="static/memo.js?v=60cf45b1ce"></script>
+</body>
+</html>
