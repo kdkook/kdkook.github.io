@@ -1,6 +1,6 @@
 // 유튜브에서 찾기. 유튜브 공식 검색(YouTube Data API)을 브라우저가 직접 부릅니다. 검색 결과 화면을 긁어 오지 않습니다.
 const YT_API = "https://www.googleapis.com/youtube/v3/", LIVE = /생중계|생방송|라이브|실시간|지금\s*방송|\blive\b/gi;
-const ONAIR = [["국회방송", "UCL-WOj1FxKR8Hlzg5tvnWKg"], ["YTN", "UChlgI3UHCOnwUGzWzbJ3H5w"], ["연합뉴스TV", "UCTHCOPwqNfZ0uiKOvFyhGwg"]];      // 키 없이도 지금 나오는 방송을 바로 틀 수 있는 곳
+const ONAIR = [["국회방송", "UCL-WOj1FxKR8Hlzg5tvnWKg"], ["YTN", "UChlgI3UHCOnwUGzWzbJ3H5w", "ytnnews24"], ["연합뉴스TV", "UCTHCOPwqNfZ0uiKOvFyhGwg", "yonhapnewstv23"]];      // 국회방송은 키 없이 바로 틉니다. 이름이 붙은 두 곳은 채널로 찾는 것을 막아 두어서, 키가 없으면 유튜브에서 주소를 가져옵니다
 let ytkey = ""; try { ytkey = sessionStorage.getItem("ytkey") || ""; } catch {}
 function tubeUse(k) { ytkey = k || ""; try { ytkey ? sessionStorage.setItem("ytkey", ytkey) : sessionStorage.removeItem("ytkey"); } catch {} }
 const tubeKey = async () => ytkey || state.tube || (window.WEB ? await WEB.tube() : "");
@@ -44,13 +44,13 @@ async function tube(text, tab = "", found = null) {
     return;
   }
   const live = tab === "live", ask = q || (live ? "국회" : "국정감사"), box = $("#plan"), web = `https://www.youtube.com/results?search_query=${encodeURIComponent(ask + (live ? " 생중계" : ""))}`;
-  const onair = el("div", { className: "chips onair" }, ...ONAIR.map(([name, id]) => el("button", { type: "button", onclick: () => run(() => tuneIn(name, id, () => tube(text, tab))) }, el("i", {}), `${name} 틀기`)));
+  const onair = el("div", { className: "chips onair" }, ...ONAIR.map(([name, id, at]) => at && !key ? el("a", { className: "out", href: `https://www.youtube.com/@${at}/live`, target: "_blank", rel: "noopener" }, el("i", {}), `${name} 유튜브에서 열기`) : el("button", { type: "button", onclick: () => run(() => tuneIn(name, id, () => tube(text, tab))) }, el("i", {}), `${name} 틀기`)));
   const body = el("ul", { className: "cards" }), note = el("p", { className: "vnote" }), foot = el("p", { className: "vnote" });
   const link = (t) => el("a", { href: web, target: "_blank", rel: "noopener" }, t), close = el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기");
   box.replaceChildren(tubeHead(said, tab), ...(live ? [onair] : []), note, body, foot); openPanel();
   foot.append(close);
   if (!key) {
-    note.append(live ? "위 방송은 바로 틀 수 있습니다. 다른 생중계는 " : "유튜브 검색은 아직 켜져 있지 않습니다. ", link("유튜브에서 찾아"), " 주소를 위 입력창에 붙여 넣으세요."); body.remove();
+    note.append(live ? "국회방송은 바로 틀 수 있습니다. 다른 생중계는 " : "유튜브 검색은 아직 켜져 있지 않습니다. ", link("유튜브에서 찾아"), " 주소를 위 입력창에 붙여 넣으세요."); body.remove();
     if (!live) box.insertBefore(el("p", { className: "vnote" }, "지금 나오는 방송으로 바로 해 볼 수도 있습니다."), foot), box.insertBefore(onair, foot);
     return;
   }
@@ -65,6 +65,11 @@ async function tube(text, tab = "", found = null) {
 }
 // 그 채널이 지금 내보내는 생중계를 찾습니다. 유튜브 재생기에게 물어보므로 키가 필요 없습니다
 async function tuneIn(name, channel, back) {
+  if (await tubeKey()) {                                              // 검색 키가 있으면 유튜브에 바로 묻습니다
+    const d = await ytGet("search", { part: "snippet", type: "video", eventType: "live", channelId: channel, maxResults: 1 }), v = d.items?.[0];
+    if (!v) throw new Error(`${name}에는 지금 생중계가 없어요. 다른 방송을 틀거나 링크를 붙여 넣어 주세요.`);
+    return plan({ video: v.id.videoId, title: plain(v.snippet.title), channel: name, back, go: (h) => playYouTube(h) });
+  }
   await youtubeApi();
   const frame = el("iframe", { className: "probe", allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: name + " 생중계 찾기", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
   $("#plan").append(frame);
