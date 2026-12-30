@@ -459,7 +459,7 @@ async function submit(file) {
     return;
   }
   if (d.kind === "videos") return tube(d.q || $("#text").value.trim(), "", d);
-  if (d.kind === "search") return tube(d.q);
+  if (d.kind === "search") return tube(d.q, "", null, d.say);
   if (d.kind === "answer") {
     $("#text").value = "";
     const more = d.cites.length + d.notes.length + (d.spots || []).length;

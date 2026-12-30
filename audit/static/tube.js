@@ -35,7 +35,7 @@ function tubeHead(q, on) {
   return el("div", { className: "chips tubetabs" }, tab("all", "유튜브"), tab("live", "지금 생중계"), tab("list", "국감 목록"));
 }
 function openPanel() { $("#plan").hidden = false; $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
-async function tube(text, tab = "", found = null) {
+async function tube(text, tab = "", found = null, say = "") {
   const n = ++searching, key = await tubeKey(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
   tab ||= q !== said ? "live" : key ? "all" : found ? "list" : "all";
   if (tab === "list") {
@@ -47,10 +47,11 @@ async function tube(text, tab = "", found = null) {
   const onair = el("div", { className: "chips onair" }, ...ONAIR.map(([name, id, at]) => at && !key ? el("a", { className: "out", href: `https://www.youtube.com/@${at}/live`, target: "_blank", rel: "noopener" }, el("i", {}), `${name} 유튜브에서 열기`) : el("button", { type: "button", onclick: () => run(() => tuneIn(name, id, () => tube(text, tab))) }, el("i", {}), `${name} 틀기`)));
   const body = el("ul", { className: "cards" }), note = el("p", { className: "vnote" }), foot = el("p", { className: "vnote" });
   const link = (t) => el("a", { href: web, target: "_blank", rel: "noopener" }, t), close = el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기");
-  box.replaceChildren(tubeHead(said, tab), ...(live ? [onair] : []), note, body, foot); openPanel();
+  box.replaceChildren(tubeHead(said, tab), ...(say ? [el("p", { className: "ptitle" }, say)] : []), ...(live ? [onair] : []), note, body, foot); openPanel();
   foot.append(close);
   if (!key) {
-    note.append(live ? "국회방송은 바로 틀 수 있습니다. 다른 생중계는 " : "유튜브 검색은 아직 켜져 있지 않습니다. ", link("유튜브에서 찾아"), " 주소를 위 입력창에 붙여 넣으세요."); body.remove();
+    note.append(live ? "국회방송은 바로 틀 수 있습니다. 다른 생중계는 아래에서 찾아 주소를 위 입력창에 붙여 넣으세요." : "검색 결과를 이 화면에 띄우려면 유튜브 검색 키가 필요합니다. 지금은 아래를 눌러 유튜브에서 고른 다음, 그 주소를 위 입력창에 붙여 넣으세요."); body.remove();
+    const go = link(`유튜브에서 ‘${ask}${live ? " 생중계" : ""}’ 찾기`); go.className = "ytgo"; note.after(go);
     if (!live) box.insertBefore(el("p", { className: "vnote" }, "지금 나오는 방송으로 바로 해 볼 수도 있습니다."), foot), box.insertBefore(onair, foot);
     return;
   }
