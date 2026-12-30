@@ -1,9 +1,11 @@
-// 유튜브에서 찾기. 유튜브 공식 검색(YouTube Data API)을 브라우저가 직접 부릅니다. 검색 결과 화면을 긁어 오지 않습니다.
+// 유튜브에서 찾기. 유튜브 공식 검색(YouTube Data API)을 씁니다. 키가 없어도 되게, 공개된 검색 결과만 돌려주는 작은 검색기(web/finder.gs)에 묻습니다. 검색 결과 화면을 긁어 오지 않습니다.
+const FINDER = "https://script.google.com/macros/s/AKfycbwZ7TfwUq8isGGMD3-A87c9WmFBHIftQHlREYTj11UpT_il_D6CUqsDkQl0IITN6t6l/exec";
 const YT_API = "https://www.googleapis.com/youtube/v3/", LIVE = /생중계|생방송|라이브|실시간|지금\s*방송|\blive\b/gi;
 const ONAIR = [["국회방송", "UCL-WOj1FxKR8Hlzg5tvnWKg"], ["YTN", "UChlgI3UHCOnwUGzWzbJ3H5w", "ytnnews24"], ["연합뉴스TV", "UCTHCOPwqNfZ0uiKOvFyhGwg", "yonhapnewstv23"]];      // 국회방송은 키 없이 바로 틉니다. 이름이 붙은 두 곳은 채널로 찾는 것을 막아 두어서, 키가 없으면 유튜브에서 주소를 가져옵니다
 let ytkey = ""; try { ytkey = sessionStorage.getItem("ytkey") || ""; } catch {}
 function tubeUse(k) { ytkey = k || ""; try { ytkey ? sessionStorage.setItem("ytkey", ytkey) : sessionStorage.removeItem("ytkey"); } catch {} }
 const tubeKey = async () => ytkey || state.tube || (window.WEB ? await WEB.tube() : "");
+const canFind = async () => !!(FINDER || await tubeKey());
 const plain = (s) => new DOMParser().parseFromString(s || "", "text/html").documentElement.textContent;       // 제목 속의 &quot; 같은 표시를 글자로
 const long = (iso) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || ""); if (!m) return ""; const h = (+m[1] || 0) * 24 + (+m[2] || 0), n = +m[3] || 0, s = String(+m[4] || 0).padStart(2, "0"); return h ? `${h}:${String(n).padStart(2, "0")}:${s}` : `${n}:${s}`; };
 const ago = (t) => { const d = (Date.now() - new Date(t)) / 864e5; return !(d >= 0) ? "" : d < 1 / 24 ? "방금" : d < 1 ? `${Math.floor(d * 24)}시간 전` : d < 31 ? `${Math.floor(d)}일 전` : d < 365 ? `${Math.floor(d / 30.4)}개월 전` : `${Math.floor(d / 365)}년 전`; };
@@ -13,17 +15,27 @@ async function ytGet(path, q) {
   try { r = await fetch(YT_API + path + "?" + new URLSearchParams({ ...q, key: await tubeKey() })); d = await r.json(); } catch { throw new Error("유튜브에 연결하지 못했어요. 인터넷을 확인해 주세요."); }
   if (r.ok) return d;
   const why = JSON.stringify(d.error || {});
-  throw new Error(/quota|rateLimit/i.test(why) ? "오늘 쓸 수 있는 유튜브 검색을 다 썼어요(하루 100번). 링크를 붙여 넣는 것은 계속 됩니다."
+  throw new Error(/quota|rateLimit/i.test(why) ? "오늘 쓸 수 있는 유튜브 검색을 다 썼어요. 링크를 붙여 넣는 것은 계속 됩니다."
     : /SERVICE_DISABLED|accessNotConfigured/i.test(why) ? "이 키에 YouTube Data API v3이 켜져 있지 않아요. 구글 클라우드에서 켜 주세요."
     : /referer|referrer/i.test(why) ? `이 키는 다른 주소에서만 쓰게 되어 있어요. 구글 클라우드의 키 설정에 ${location.origin}/* 를 넣어 주세요.`
     : /API.?key|API_KEY/i.test(why) ? "유튜브 검색 키가 맞지 않아요. 키를 다시 넣어 주세요." : "유튜브 검색이 되지 않아요. 잠시 뒤에 다시 해 주세요.");
 }
-async function ytSearch(q, live) {                                     // 같은 말을 다시 찾으면 방금 결과를 씁니다. 하루 100번을 아끼려고요
-  const id = `yt|${live ? 1 : 0}|${q}`;
+const ytItem = (v) => ({ ...v, title: plain(v.title), channel: plain(v.channel), live: v.state === "live", soon: v.state === "upcoming", long: long(v.duration) });
+async function ytAsk(q, live, channel = "") {                          // 내 키가 있으면 유튜브에 직접, 없으면 검색기에 묻습니다
+  if (!await tubeKey()) {
+    let d; try { d = await (await fetch(FINDER + "?" + new URLSearchParams({ q, live: live ? 1 : 0, channel }))).json(); } catch { throw new Error("유튜브 검색기에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+    if (d.error) throw new Error(d.error === "quota" ? "오늘 쓸 수 있는 유튜브 검색을 다 썼어요. 링크를 붙여 넣는 것은 계속 됩니다." : "유튜브 검색이 되지 않아요. 잠시 뒤에 다시 해 주세요.");
+    return d.items.map(ytItem);
+  }
+  const d = await ytGet("search", { part: "snippet", type: "video", videoEmbeddable: "true", maxResults: channel ? 1 : 24, regionCode: "KR", relevanceLanguage: "ko", ...(q ? { q } : {}), ...(live ? { eventType: "live" } : {}), ...(channel ? { channelId: channel } : {}) });
+  const items = (d.items || []).filter((v) => v.id?.videoId).map((v) => ({ video: v.id.videoId, title: v.snippet.title, channel: v.snippet.channelTitle, at: v.snippet.publishedAt, state: v.snippet.liveBroadcastContent, pic: v.snippet.thumbnails?.medium?.url || "" }));
+  if (items.length) try { const m = await ytGet("videos", { part: "contentDetails", id: items.map((v) => v.video).join(",") }), by = Object.fromEntries(m.items.map((v) => [v.id, v.contentDetails.duration])); items.forEach((v) => { v.duration = by[v.video]; }); } catch {}
+  return items.map(ytItem);
+}
+async function ytSearch(q, live) {                                     // 같은 말을 다시 찾으면 방금 결과를 씁니다. 하루에 찾을 수 있는 횟수를 아끼려고요
+  const id = `yt2|${live ? 1 : 0}|${q}`;
   try { const c = JSON.parse(sessionStorage.getItem(id)); if (c && Date.now() - c.at < (live ? 5 : 60) * 6e4) return c.items; } catch {}
-  const d = await ytGet("search", { part: "snippet", type: "video", videoEmbeddable: "true", maxResults: 24, regionCode: "KR", relevanceLanguage: "ko", q, ...(live ? { eventType: "live" } : {}) });
-  const items = (d.items || []).filter((v) => v.id?.videoId).map((v) => ({ video: v.id.videoId, title: plain(v.snippet.title), channel: plain(v.snippet.channelTitle), at: v.snippet.publishedAt, live: v.snippet.liveBroadcastContent === "live", soon: v.snippet.liveBroadcastContent === "upcoming", pic: v.snippet.thumbnails?.medium?.url || "" }));
-  try { const m = await ytGet("videos", { part: "contentDetails", id: items.map((v) => v.video).join(",") }), by = Object.fromEntries(m.items.map((v) => [v.id, long(v.contentDetails.duration)])); items.forEach((v) => { v.long = by[v.video] || ""; }); } catch {}
+  const items = await ytAsk(q, live);
   try { sessionStorage.setItem(id, JSON.stringify({ at: Date.now(), items })); } catch {}
   return items;
 }
@@ -36,7 +48,7 @@ function tubeHead(q, on) {
 }
 function openPanel() { $("#plan").hidden = false; $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
 async function tube(text, tab = "", found = null, say = "") {
-  const n = ++searching, key = await tubeKey(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
+  const n = ++searching, key = await canFind(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
   tab ||= q !== said ? "live" : key ? "all" : found ? "list" : "all";
   if (tab === "list") {
     let d = found; if (!d) { d = said ? await ask4(said) : null; if (d?.kind !== "videos") d = await ask4("2026년 국정감사"); }
@@ -44,7 +56,7 @@ async function tube(text, tab = "", found = null, say = "") {
     return;
   }
   const live = tab === "live", ask = q || (live ? "국회" : "국정감사"), box = $("#plan"), web = `https://www.youtube.com/results?search_query=${encodeURIComponent(ask + (live ? " 생중계" : ""))}`;
-  const onair = el("div", { className: "chips onair" }, ...ONAIR.map(([name, id, at]) => at && !key ? el("a", { className: "out", href: `https://www.youtube.com/@${at}/live`, target: "_blank", rel: "noopener" }, el("i", {}), `${name} 유튜브에서 열기`) : el("button", { type: "button", onclick: () => run(() => tuneIn(name, id, () => tube(text, tab))) }, el("i", {}), `${name} 틀기`)));
+  const onair = el("div", { className: "chips onair" }, ...ONAIR.map(([name, id, at]) => at && !key ? el("a", { className: "out", href: `https://www.youtube.com/@${at}/live`, target: "_blank", rel: "noopener" }, el("i", {}), `${name} 유튜브에서 열기`) : el("button", { type: "button", onclick: () => run(() => tuneIn(name, id, () => tube(text, tab), at)) }, el("i", {}), `${name} 틀기`)));
   const body = el("ul", { className: "cards" }), note = el("p", { className: "vnote" }), foot = el("p", { className: "vnote" });
   const link = (t) => el("a", { href: web, target: "_blank", rel: "noopener" }, t), close = el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기");
   box.replaceChildren(tubeHead(said, tab), ...(say ? [el("p", { className: "ptitle" }, say)] : []), ...(live ? [onair] : []), note, body, foot); openPanel();
@@ -65,11 +77,11 @@ async function tube(text, tab = "", found = null, say = "") {
   foot.prepend(link("유튜브에서 더 보기"), " ", el("a", { href: "https://www.youtube.com/t/terms", target: "_blank", rel: "noopener" }, "유튜브 약관"), " ");
 }
 // 그 채널이 지금 내보내는 생중계를 찾습니다. 유튜브 재생기에게 물어보므로 키가 필요 없습니다
-async function tuneIn(name, channel, back) {
-  if (await tubeKey()) {                                              // 검색 키가 있으면 유튜브에 바로 묻습니다
-    const d = await ytGet("search", { part: "snippet", type: "video", eventType: "live", channelId: channel, maxResults: 1 }), v = d.items?.[0];
+async function tuneIn(name, channel, back, at) {
+  if (at && await canFind()) {                                        // 뉴스 채널은 검색으로 찾습니다
+    const v = (await ytAsk("", true, channel))[0];
     if (!v) throw new Error(`${name}에는 지금 생중계가 없어요. 다른 방송을 틀거나 링크를 붙여 넣어 주세요.`);
-    return plan({ video: v.id.videoId, title: plain(v.snippet.title), channel: name, back, go: (h) => playYouTube(h) });
+    return plan({ video: v.video, title: v.title, channel: name, back, go: (h) => playYouTube(h) });
   }
   await youtubeApi();
   const frame = el("iframe", { className: "probe", allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: name + " 생중계 찾기", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
