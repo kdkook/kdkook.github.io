@@ -547,7 +547,7 @@ $("#home").onclick = () => { home(); scrollTo(0, 0); };
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
   addEventListener("webready", () => refresh().catch(() => {}));
-}
+} else setTimeout(() => { if (!state.ai && document.body.dataset.view === "home") refresh().catch(() => {}); }, 6000);      // 앱을 켠 뒤에 AI가 연결되면 화면에도 알립니다
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
 api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
 async function refresh() {

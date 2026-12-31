@@ -4,7 +4,12 @@ let py, call, turn, saving = 0;
 const say = (text) => postMessage({ say: text });
 const save = () => { clearTimeout(saving); saving = setTimeout(() => py.FS.syncfs(false, () => {}), 400); };
 // 파이썬이 부르는 것들: AI에게 묻고 기다리기, 잠깐 쉬기, 나중에 하기
-self.carry = async (url, body, wait) => (await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: AbortSignal.timeout(wait * 1000) })).text();
+self.carry = async (url, body, wait) => {
+  for (let n = 0; ; n++) {
+    try { const t = await (await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: AbortSignal.timeout(wait * 1000) })).text(); if (t[0] === "{") return t; throw new Error("not json"); }
+    catch (e) { if (n || e.name === "TimeoutError") throw e; await self.rest(700); }                  // 한 번 끊기면 한 번 더
+  }
+};
 self.rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 self.later = (f) => setTimeout(async () => { try { await f.callPromising(); } catch (e) { console.error(e); } f.destroy(); save(); }, 0);
 const promising = typeof WebAssembly.Suspending === "function";
@@ -22,7 +27,10 @@ async function start({ ai, visitor, version }) {
   turn = py.globals.get("turn"); turn(false, visitor);
   open_.then((on) => { if (on) { turn(true, visitor); postMessage({ ai: true }); } });          // 앱은 먼저 켜고, 중계소가 열려 있으면 그때부터 AI를 씁니다
 }
-const ai_ = (url) => (url ? fetch(url + "?ai=1", { signal: AbortSignal.timeout(20000) }).then((r) => r.json()).then((d) => !!d.ai).catch(() => false) : false);
+async function ai_(url) {                                  // 가끔 첫 연결이 끊겨서, 답을 들을 때까지 몇 번 물어봅니다
+  for (const rest of url ? [500, 2000, 6000, 0] : []) { try { return !!(await (await fetch(url + "?ai=1", { signal: AbortSignal.timeout(12000) })).json()).ai; } catch { await self.rest(rest); } }
+  return false;
+}
 const ready = new Promise((ok, no) => { self.first = async (m) => { try { await start(m); ok(); postMessage({ ready: true }); } catch (e) { no(e); postMessage({ dead: String(e).slice(-600) }); } }; });
 onmessage = ({ data: m }) => {
   if (m.start) return self.first(m.start);
