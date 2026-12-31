@@ -467,7 +467,9 @@ async function run(job) {
   fail(); $("#answer").hidden = true;
   const btns = document.querySelectorAll("#box button, #box input[type=file], #full, #now2, #real");
   btns.forEach((b) => { b.disabled = true; });
+  const slow = setTimeout(() => { if (document.body.classList.contains("warming")) { $("#progress").textContent = "앱을 켜는 중입니다. 처음 한 번만 조금 걸립니다."; $("#progress").hidden = false; } }, 600);
   try { await job(); } catch (e) { fail(e); if (e.need) $("#need").hidden = false; }
+  clearTimeout(slow); if (/^앱을 켜는/.test($("#progress").textContent)) $("#progress").hidden = true;
   btns.forEach((b) => { b.disabled = false; });
 }
 async function submit(file) {
