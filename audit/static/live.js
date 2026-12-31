@@ -350,7 +350,7 @@ const youtubeApi = () => window.YT?.Player ? Promise.resolve() : ytReady ||= new
   document.head.append(el("script", { src: "https://www.youtube.com/iframe_api", onerror: bad }));
   setTimeout(bad, 10000);
 }).catch((e) => { ytReady = null; throw e; });
-async function playReal(from = 0) {
+async function playReal(from = 0, skip = "") {
   const [d, lines, reel] = await Promise.all([post("real"), api("real/lines"), api("reel"), youtubeApi()]);
   await refresh(); twice ||= reel.twice;
   $("#base").value = `${d.agency}|${d.prev}`;
@@ -359,7 +359,7 @@ async function playReal(from = 0) {
   const me = live, likes = me.me?.likes || [];
   const fav = me.past.find((p) => likes.includes(p.id) && d.spots[p.topic]);                     // 궁금하다고 한 문제가 올해 영상에 나오면 거기부터
   const first = Math.floor(from || d.spots[fav?.topic || d.start]);
-  Object.assign(me, { real: d, year: d.year, spots: d.spots, byCaption: true, moves: 0, fed: 0, last: null, goal: first, goalAt: Date.now() });
+  Object.assign(me, { skip, real: d, year: d.year, spots: d.spots, byCaption: true, moves: 0, fed: 0, last: null, goal: first, goalAt: Date.now() });
   frame.src = `https://www.youtube.com/embed/${d.video}?enablejsapi=1&autoplay=1&rel=0&playsinline=1&start=${first}&origin=${encodeURIComponent(location.origin)}`;
   const end = (i) => Math.min(lines[i + 1]?.[0] ?? Infinity, lines[i][0] + Math.max(2, lines[i][3].length * 0.3));
   me.now = () => me.last ?? first;
@@ -540,7 +540,7 @@ $("#file").onchange = (e) => {
   run(() => (video ? plan({ title: f.name.replace(/\.\w+$/, ""), go: (h) => playFile(f, h) }) : submit(f)));
 };
 $("#real").onclick = () => run(() => playReal());
-$("#same").onclick = () => run(() => playTwice());
+$("#same").onclick = () => theater().catch(fail);
 $("#full").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감

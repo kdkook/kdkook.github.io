@@ -1,7 +1,7 @@
 // 두 해의 말: 작년 답변과 올해 답변을 마주 놓고, 그 말이 나온 순간을 틀고, 그림 한 장으로 남기고, 귓속말로 알려 줍니다.
 const SAME = { "같은 답변 반복": "작년과 같은 답", "기한 미뤄짐": "기한이 미뤄짐", "진전 있음": "나아간 답" };
 let twice = null;
-const playTwice = (item = twice?.items[0]) => playReal(item ? Math.max(0, item.at - 23) : 7990);
+const playTwice = (item = twice?.items[0], skip = "") => playReal(item ? Math.max(0, item.at - 23) : 7990, skip);      // skip: 방금 나란히 들은 말이면 다시 가르지 않습니다
 
 function drawTwice(d) {
   if (!d) return;

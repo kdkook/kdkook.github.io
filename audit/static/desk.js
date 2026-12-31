@@ -46,13 +46,26 @@ function drawSenior() {
   const m = state.memory; if (!m) return;
   dots($("#hface"), size(m)); $("#hmem").textContent = m.answers ? `기상청 국감의 답변 ${m.answers}개를 기억합니다` : "아직 기억하는 국감이 없습니다";
 }
+let asked1 = false;
 $("#hask").onsubmit = async (e) => {
   e.preventDefault();
-  const q = $("#hq").value.trim(), b = $("#hask button"), box = $("#hsay"); if (!q) return;
+  const q = $("#hq").value.trim(), spoken = asked1; asked1 = false; const b = $("#hask [type=submit]"), box = $("#hsay"); if (!q) return;
   b.disabled = true; box.hidden = false; box.replaceChildren(el("p", {}, "기록을 찾아볼게요."));
   try {
     const d = await post("senior/ask", { q, agency: "기상청", me: mine("me") });
     box.replaceChildren(el("p", {}, d.answer), ...replies(d)); $("#hq").value = "";
+    if (spoken && voice) { const u = new SpeechSynthesisUtterance(d.answer); Object.assign(u, { voice, lang: "ko-KR", rate: 1.08 }); speechSynthesis.cancel(); speechSynthesis.speak(u); }      // 말로 물으면 말로도 답합니다
   } catch { box.replaceChildren(el("p", {}, "지금은 찾지 못했어요. 조금 뒤에 다시 물어봐 주세요.")); }
   b.disabled = false;
 };
+{ // 메모하느라 손이 바쁠 때: 말로 묻습니다
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("#hmic");
+  if (R) mic.hidden = false;
+  mic.onclick = () => {
+    const r = new R(); Object.assign(r, { lang: "ko-KR", interimResults: true }); mic.classList.add("on"); $("#hq").placeholder = "듣고 있습니다"; window.speechSynthesis?.cancel();
+    const off = () => { mic.classList.remove("on"); $("#hq").placeholder = "예: 슈퍼컴퓨터는 어떻게 됐어요?"; };
+    r.onresult = (e) => { $("#hq").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { off(); r.stop(); asked1 = true; $("#hask").requestSubmit(); } };
+    r.onerror = (e) => { off(); if (e.error === "not-allowed") fail(new Error("마이크를 쓰도록 허용해 주세요.")); }; r.onend = off;
+    try { r.start(); } catch { off(); }
+  };
+}

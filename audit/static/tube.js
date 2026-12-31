@@ -116,10 +116,15 @@ async function tvAgain(n) {
     const [lines, d] = [await api("real/lines"), twice || (await api("reel")).twice], it = d.items[0], from = Math.floor(it.at - 23), to = it.at + 15;
     if (n !== tvTurn || document.body.dataset.view !== "home") return;
     const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "2026년 10월 8일 기상청 국정감사", src: `https://www.youtube.com/embed/NnqpPyK58Ik?start=${from}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
-    const box = $("#tvsay"), off = () => { frame.remove(); if (n === tvTurn) { box.hidden = true; $("#tvoff").hidden = false; $("#tvoff").textContent = "유튜브 영상을 불러오지 못했습니다. 아래의 두 해 답변은 그대로 볼 수 있습니다."; $("#tvon").textContent = "국회방송"; $("#tvtitle").textContent = ""; } };
-    $("#tv").append(frame);
-    const p = new YT.Player(frame, { events: { onError: off, onReady: async () => {
-      let shown = "";
+    const box = $("#tvsay"), off = async () => {                                  // 유튜브가 안 되면 두 해의 말만 차례로 보여 줍니다
+      frame.remove(); if (n !== tvTurn) return;
+      $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청 국정감사"; box.hidden = false;
+      for (let i = 0, l = d.items.filter((x) => x.now); n === tvTurn && document.body.dataset.view === "home"; i++) { const x = l[i % l.length]; box.className = "same still"; box.replaceChildren(el("strong", {}, VERDICT[x.status]), el("p", {}, el("b", {}, `${d.prev}년`), `“${x.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${x.now.text}”`)); await sleep(5200); }
+    };
+    if (!window.YT?.Player) return off();
+    $("#tv").append(frame); let came = false; sleep(9000).then(() => { if (!came && n === tvTurn) off(); });
+    const p = new YT.Player(frame, { events: { onError: () => { came = true; off(); }, onReady: async () => {
+      let shown = ""; came = true;
       while (n === tvTurn && frame.isConnected) {
         const t = p.getCurrentTime?.() || 0, l = t > from - 1 && lines.filter((x) => x[0] > from - 20 && x[0] <= t).at(-1), same = t >= it.at + 2.5, key = l ? l[0] + "|" + same : "";
         if (t > to) { p.seekTo(from, true); await sleep(600); continue; }
