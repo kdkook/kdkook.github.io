@@ -105,7 +105,7 @@ async function stand() {
       if (quick) { markInto(mineText, text, quick.label === "단순 설명" ? "" : quick.quote, quick.label === "약속" ? "약속" : quick.label); verdict(v, quick); }
       try { r = await post("stand", { topic: s.topic, question: s.call, text, turn, talk }); } catch (e) { body.classList.remove("think"); if (on && id === run1) { why.textContent = e.message; await sleep(1800); turn--; continue; } return; }
       if (!on || id !== run1) return;
-      body.classList.remove("think"); markInto(mineText, text, r.label === "단순 설명" ? "" : r.quote, r.label); verdict(v, r); why.textContent = r.reason || ""; heat = r.label === "약속" ? 0 : Math.min(1, heat + 0.4);
+      body.classList.remove("think"); markInto(mineText, text, r.label === "단순 설명" ? "" : r.quote, r.label); verdict(v, r); sound.hit(r.label === "약속"); why.textContent = r.reason || ""; heat = r.label === "약속" ? 0 : Math.min(1, heat + 0.4);
       log.push({ ask, text, r }); talk.push(["a", text], ["q", r.say]); ask = r.say;
       await sleep(still ? 400 : r.reason ? 2300 : 1300); if (!on || id !== run1) return;
       if (r.done) break;

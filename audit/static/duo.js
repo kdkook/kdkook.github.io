@@ -77,7 +77,7 @@ async function duo(me, it, z) {
     root.classList.replace("first1", "last1"); await sleep(350);
     if (!await turn({ p }, it.at, z, it.now.text, now, 6000) && live1()) await read(it.now.text, now);
     if (!live1()) return;
-    lit(was, it.was.text, 1); lit(now, it.now.text, 1); root.classList.remove("last1"); box.classList.add("done");
+    lit(was, it.was.text, 1); lit(now, it.now.text, 1); root.classList.remove("last1"); box.classList.add("done"); if (!quiet) sound.hit(it.status === "진전 있음");
     let more = null; const left = el("i");
     const again = new Promise((go) => { more = go; });
     end.replaceChildren(el("strong", {}, VERDICT[it.status]), solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => { root.close(); rush().catch(fail); } }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));

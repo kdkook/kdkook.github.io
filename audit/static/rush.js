@@ -4,8 +4,8 @@ async function rush() {
   const box = $("#rush"), cv = el("canvas", { ariaHidden: "true" }), g = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const when = el("b"), who = el("span"), said = el("p", { className: "rsaid" }), card = el("div", { className: "rcard", hidden: true }), fin = el("div", { className: "rfin", hidden: true });
   const num = (name) => { const b = el("dd", {}, "0"); return [b, el("div", {}, el("dt", {}, name), b)]; }, [nMem, a] = num("질의한 의원"), [nSay, b] = num("들은 말"), [nWill, c] = num("‘하겠습니다’"), [nSame, e] = num("작년과 이어진 답변");
-  box.replaceChildren(cv, el("header", {}, el("p", { className: "rwhen" }, when, who), el("dl", {}, a, b, c, e)), said, card, fin, el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"));
-  box.showModal(); tvStop();
+  box.replaceChildren(cv, el("header", {}, el("p", { className: "rwhen" }, when, who), el("dl", {}, a, b, c, e)), said, card, fin, sound.button(), el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"));
+  box.showModal(); tvStop(); sound.start();
   const [t0, t1] = d.span, [r0, r1] = d.recess || [t1, t1], names = [...new Set(d.blocks.map((x) => x.who))], moments = d.twice.items.filter((i) => i.now).sort((x, y) => x.at - y.at);
   const will = (x) => (x.match(/하겠습니다/g) || []).length, RUN = 21000, HOLD = 2600;
   let W, H, seats, own, pod, waves = [], sparks = [];
@@ -22,12 +22,12 @@ async function rush() {
   let real = 0, last = performance.now(), hold = 0, li = 0, mi = 0, ended = false, block = null, says = 0, wills = 0, seen = new Set(), shown = 0, agencyOn = 0;
   const total = t1 - t0 - (r1 - r0), at = (p) => { const t = t0 + p * total; return t < r0 ? t : t + r1 - r0; }, X = (t) => (Math.min(t, r0) - t0 + Math.max(0, t - r1)) / total;
   const flash = (it) => {
-    hold = HOLD; waves.push({ x: pod.x, y: pod.y, at: performance.now(), big: true }); nSame.textContent = mi;
+    hold = HOLD; sound.hit(it.status === "진전 있음"); waves.push({ x: pod.x, y: pod.y, at: performance.now(), big: true }); nSame.textContent = mi;
     card.className = "rcard t-" + word(it.status === "진전 있음" ? "진전" : "조건부"); card.hidden = true; void card.offsetWidth; card.hidden = false;
     card.replaceChildren(el("strong", {}, VERDICT[it.status]), el("p", {}, el("b", {}, String(d.twice.prev)), `“${it.was.text}”`), el("p", { className: "n" }, el("b", {}, String(d.twice.year)), `“${it.now.text}”`));
   };
   const finish1 = () => {
-    ended = true; real = RUN; said.hidden = true; card.hidden = true; fin.hidden = false; who.textContent = "";
+    ended = true; sound.end(); real = RUN; said.hidden = true; card.hidden = true; fin.hidden = false; who.textContent = "";
     for (; li < lines.length; li++) { says++; if (lines[li][1] === "agency") wills += will(lines[li][3]); } names.forEach((n) => seen.add(n)); count1(); nSame.textContent = moments.length;
     fin.replaceChildren(el("h2", {}, `7시간에서 다시 볼 곳은 ${moments.length}군데입니다`), el("p", {}, `작년 답변 ${d.twice.items.length}개 가운데 ${moments.length}개가 올해 다시 나왔습니다. 누르면 두 해의 영상을 나란히 봅니다.`),
       el("ul", {}, ...moments.map((i) => el("li", {}, el("button", { type: "button", className: "t-" + word(i.status === "진전 있음" ? "진전" : "조건부"), onclick: () => { box.close(); theater(i).catch(fail); } }, el("small", {}, dayClock(i.at)), el("b", {}, i.topic), el("span", {}, SAME[i.status]))))),
@@ -41,7 +41,7 @@ async function rush() {
     if (!ended) { if (hold > 0) { hold -= dt; if (hold <= 0) card.hidden = true; } else real += dt; }
     const t = at(Math.min(1, real / RUN));
     if (!ended) {
-      while (li < lines.length && lines[li][0] <= t) { const [, k, , x] = lines[li++]; says++; if (k === "agency") { agencyOn = 1; const w = will(x); wills += w; for (let i = 0; i < w; i++) sparks.push({ x: pod.x, y: pod.y, to: X(t), at: n, dx: (Math.random() - 0.5) * 60 }); } }
+      while (li < lines.length && lines[li][0] <= t) { const [, k, , x] = lines[li++]; says++; if (k === "agency") { agencyOn = 1; const w = will(x); wills += w; for (let i = 0; i < w; i++) sound.drop(i, X(t) * 1.4 - 0.7), sparks.push({ x: pod.x, y: pod.y, to: X(t), at: n, dx: (Math.random() - 0.5) * 60 }); } }
       const now = d.blocks.find((v) => t >= v.at && t <= v.end) || null;
       if (now && now !== block) { seen.add(now.who); const s = own.get(now.who); s.lit = 1; waves.push({ x: s.x, y: s.y, at: n }); }
       block = now; if (n - shown > 110 && hold <= 0 && li) { shown = n; const l = lines[li - 1]; said.replaceChildren(el("b", {}, short(l[2]).replace(/^기상청장 .*/, "기상청장")), l[3].length > 58 ? l[3].slice(0, 58) + "…" : l[3]); }
@@ -74,5 +74,5 @@ async function rush() {
   };
   requestAnimationFrame(draw);
 }
-$("#rush").addEventListener("close", () => { $("#rush").replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); });
+$("#rush").addEventListener("close", () => { sound.stop(); $("#rush").replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); });
 $("#torush").onclick = () => run(rush);
