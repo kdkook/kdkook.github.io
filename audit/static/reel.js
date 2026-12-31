@@ -59,4 +59,3 @@ api("reel").then((d) => {
   const top = [...by].slice(0, 4), max = Math.max(...top.map(([, t]) => t));
   $("#sbars").replaceChildren(...top.map(([w, t], i) => { const bar = el("i"); bar.style.width = t / max * 100 + "%"; bar.style.setProperty("--n", i); return el("li", {}, el("b", {}, short(w)), el("span", {}, bar), el("small", {}, spoke(t))); }), el("li", { className: "rest2" }, `그 밖에 의원 ${by.size - 4}명`));
 }).catch(() => {});
-setTimeout(() => document.body.classList.remove("first"), 5000);

@@ -54,6 +54,13 @@ function wav(bufs) {
   return btoa(s);
 }
 // 화면 한 장. 이 탭을 들을 때는 영상이 있는 자리만 잘라 보냅니다
+// 영상이 있는 자리: 화면의 어디부터 어디까지가 영상인지
+function area(v, frame) {
+  if (!v || !v.videoWidth) return null;
+  if (!frame) return { v, x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
+  const r = frame.getBoundingClientRect(), k = v.videoWidth / innerWidth;
+  return r.top < 0 || r.bottom > innerHeight + 1 ? null : { v, x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k };
+}
 function snap(v, frame) {
   if (!v || !v.videoWidth) return "";
   let [x, y, w, h] = [0, 0, v.videoWidth, v.videoHeight];
@@ -133,29 +140,34 @@ function drawHeard(me, d) {
     me.reel = new Reel($("#reel"), { blocks: me.blocks, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
     me.reel.dots(me.log); me.reel.move(me.now());
   }
+  const p = d.pace;                                    // 모니터단이 따지는 것: 위원장이 의원보다 얼마나 더 말하는지, 몇 번 멈췄는지
+  if (p && me.kind === "국정감사" || p?.stops.length) $("#reelnone").textContent = [p.mean ? `의원 평균 ${spoke(p.mean)}` : "", p.chair ? `위원장 ${spoke(p.chair)}${p.times ? ` (${p.times}배)` : ""}` : "", p.stops.length ? `멈춘 횟수 ${p.stops.length}번` : ""].filter(Boolean).join(", ");
 }
-function startEars(track, picture) {
+function took(me, d, mute) {                          // 새로 적은 말을 화면에: AI로 들었을 때나 키 없이 들었을 때나 같습니다
+  for (const l of d.lines) {
+    line(me, l);
+    if (!mute) { $("#says").textContent = l.name; caption(l.text, l.who); }
+    me.textAt = l.at; if (l.who !== "chair") me.text = l.text;
+    apply(l);
+    if (state.ai && l.who === "agency" && l.text.length >= 8) me.queue = me.queue.then(() => post(`live/${me.sid}/think`, { n: l.n })).then((r) => { if (live === me) apply(r.event); }).catch(() => {});
+  }
+  drawHeard(me, d); count(me);
+}
+function startEars(track, picture, where) {
   const me = live;
-  if (!state.ears) { gloss({ word: "말한 사람은 적지 못해요.", means: "지금 연결된 AI는 소리를 듣지 못해서, 크롬의 음성 인식으로 낱말만 듣습니다." }); return recognize(track); }
   $("#heardbox").hidden = $("#reelbox").hidden = false;
+  if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
   const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {
     const d = await post(`live/${me.sid}/listen`, one);
     if (live !== me) return;
-    for (const l of d.lines) {
-      line(me, l);
-      if (!me.fresh || Date.now() - me.fresh > 2500) { $("#says").textContent = l.name; caption(l.text, l.who); }
-      me.textAt = l.at; if (l.who !== "chair") me.text = l.text;
-      apply(l);
-      if (l.who === "agency" && l.text.length >= 8) me.queue = me.queue.then(() => post(`live/${me.sid}/think`, { n: l.n })).then((r) => { if (live === me) apply(r.event); }).catch(() => {});
-    }
-    drawHeard(me, d); count(me);
+    took(me, d, me.fresh && Date.now() - me.fresh <= 2500);
   });
   ears.lost = (e, n) => {
     if (live !== me || me.over) return;
     if (n < 3) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
     ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
-    fail(new Error(`${e.message} 지금부터는 크롬의 음성 인식으로 낱말만 듣습니다.`)); recognize(track);
+    fail(new Error(`${e.message} 지금부터는 크롬의 음성 인식으로 이어서 듣습니다.`)); if (where) me.eyes = new Eyes(where); recognize(track);
   };
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다
@@ -181,13 +193,13 @@ async function playYouTube(h, at = 0) {
   await youtubeApi();
   const frame = el("iframe", { allow: "autoplay; encrypted-media; fullscreen", referrerPolicy: "strict-origin-when-cross-origin", title: h.title || "유튜브 영상" });
   const me = await opening(frame, "‘듣기 시작’을 누르고, 뜨는 창에서 ‘허용’을 눌러 주세요. 이 탭의 소리만 듣습니다.", h);
-  frame.src = `https://www.youtube.com/embed/${h.video}?enablejsapi=1&rel=0&playsinline=1${at ? "&start=" + at : ""}&origin=${encodeURIComponent(location.origin)}`;
+  frame.src = `https://www.youtube.com/embed/${h.video}?enablejsapi=1&rel=0&playsinline=1&autoplay=1${at ? "&start=" + at : ""}&origin=${encodeURIComponent(location.origin)}`;
   me.base = 0;                                           // 며칠째 이어지는 생중계는 시각이 너무 커서, 듣기 시작한 때를 0으로 셉니다
   me.now = () => { const t = me.player?.getCurrentTime?.() ?? at; if (!me.base && t > 90000) me.base = Math.floor(t); return Math.max(0, t - me.base); };
   me.length = () => Math.max(0, (me.player?.getDuration?.() || 0) - me.base);
   me.seek = (t) => { back(me); me.player?.seekTo?.(t + me.base, true); me.player?.playVideo?.(); };
   const playing = () => me.player?.getPlayerState?.() === 1;
-  new YT.Player(frame, { events: { onReady: (e) => { if (live === me) me.player = e.target; },
+  new YT.Player(frame, { events: { onReady: (e) => { if (live !== me) return; me.player = e.target; e.target.playVideo?.(); },
     onStateChange: (e) => { if (e.data === 0 && live === me && me.ears) finish(); },
     onError: () => { if (live !== me) return; $("#listen").textContent = "유튜브에서 열고 듣기"; $("#listen").onclick = () => { open(`https://www.youtube.com/watch?v=${h.video}${at ? "&t=" + at : ""}`, "_blank", "noopener"); run(() => playTab(h)); };
       $("#now").textContent = "이 영상은 다른 곳에서 틀지 못하게 막혀 있어요. ‘유튜브에서 열고 듣기’를 누른 다음, 뜨는 창에서 그 유튜브 탭을 고르세요."; } } });
@@ -198,17 +210,18 @@ async function playYouTube(h, at = 0) {
       if (live !== me || me.over) return s.getTracks().forEach((t) => t.stop());
       v.play().catch(() => {}); me.streams.push(s); s.getAudioTracks()[0].onended = () => { if (live === me) finish(); };
       $("#listen").hidden = true; $("#now").textContent = "듣고 있습니다. 화면이 멈춰 있으면 영상을 한 번 눌러 주세요."; me.player?.playVideo?.();
-      startEars(s.getAudioTracks()[0], () => snap(v, frame));
+      startEars(s.getAudioTracks()[0], () => snap(v, frame), () => area(v, frame));
     } catch (e) { fail(e); }
   };
   eachTick(me, playing); drawPast();
+  if (navigator.userActivation?.isActive && navigator.mediaDevices?.getDisplayMedia) $("#listen").click();      // 시작을 누른 김에 소리 허용까지 한 번에
 }
 async function playTab(h) {
   const s = await tabSound({}), v = el("video", { muted: true, autoplay: true, playsInline: true, srcObject: s });
   let me; try { me = await opening(v, "듣고 있습니다. 고른 탭에서 영상을 재생하세요.", { ...h, video: "" }); } catch (e) { s.getTracks().forEach((t) => t.stop()); throw e; }
   const t0 = Date.now(); me.now = () => (me.over ? me.stopped : (me.stopped = (Date.now() - t0) / 1000));
   me.streams.push(s); s.getAudioTracks()[0].onended = () => { if (live === me) finish(); };
-  startEars(s.getAudioTracks()[0], () => snap(v)); eachTick(me, () => true); drawPast();
+  startEars(s.getAudioTracks()[0], () => snap(v), () => area(v)); eachTick(me, () => true); drawPast();
 }
 async function playFile(file, h) {
   const v = el("video", { controls: true, playsInline: true, src: URL.createObjectURL(file) }), me = await opening(v, "재생을 누르면 듣기 시작합니다.", { ...h, video: "" });
@@ -219,7 +232,7 @@ async function playFile(file, h) {
     const s = (v.captureStream || v.mozCaptureStream)?.call(v), t = s?.getAudioTracks()[0];
     if (!t) return fail(new Error("이 영상에는 소리가 없거나 소리를 꺼낼 수 없어요."));
     on = true; me.streams.push(s); $("#now").textContent = "듣고 있습니다.";
-    try { startEars(t, () => snap(v)); } catch (e) { fail(e); }
+    try { startEars(t, () => snap(v), () => area(v)); } catch (e) { fail(e); }
   };
   v.onended = () => setTimeout(() => { if (live === me) finish(); }, 1500);
   v.onerror = () => fail(new Error("이 영상은 재생할 수 없어요. mp4 파일로 바꿔서 넣어 주세요."));

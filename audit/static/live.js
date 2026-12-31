@@ -100,6 +100,20 @@ async function mark() {
   r.node.querySelector("input")?.focus({ preventScroll: true });
 }
 
+/* ---------- 현장 기록: 회의장에서 본 것을 한 번 눌러 적습니다 ---------- */
+function drawScenes() {
+  const me = live, box = $("#scenes"); box.hidden = !(me.year && me.agency && (me.any || me.agency !== SAMPLE)); if (box.hidden) return;
+  box.replaceChildren(el("span", {}, "회의장에서 본 것"), ...Object.entries(state.scenes || {}).map(([k, name]) => el("button", { type: "button", onclick: () => scene(k).catch(fail) }, name)));
+}
+async function scene(kind) {
+  const me = live; if (!me || me.over) return;
+  const t = me.now?.() ?? null, near = me.blocks?.at(-1), who = me.reel?.on?.who || (near && t !== null && t - near.end < 90 ? near.who : ""), d = await post(`live/${me.sid}/scene`, { at: t, year: me.year, kind, who });
+  if (live !== me) return;
+  const memo = el("input", { maxLength: 200, placeholder: "메모 적기", ariaLabel: "메모", onchange: () => post(`scene/${d.id}`, { memo: memo.value }).catch(fail), onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) memo.blur(); } });
+  const li = el("li", { className: "own acted scene" }, el("p", { className: "at" }, me.seek ? el("button", { type: "button", onclick: () => me.seek(Math.max(0, t - 3)) }, clock(t)) : clock(t), "회의장에서 본 것", el("button", { type: "button", className: "undo", onclick: async () => { try { await api(`scene/${d.id}`, { method: "DELETE" }); li.remove(); } catch (e) { fail(e); } } }, "지우기")), el("b", {}, d.name + (who ? `, ${short(who)} 질의 중` : "")), memo);
+  $("#log").prepend(li);
+}
+
 /* ---------- 영상 위 판정 ---------- */
 let hideTimer;
 const title = (p, ev) => ev.status === "진전 있음" ? "작년보다 진전" : p.label === ev.label ? "작년에도 같은 답변" : `작년엔 ${p.label}, 지금은 ${ev.label}`;
@@ -153,16 +167,20 @@ function apply(ev) {
   }
   drawPast();
 }
-function hear(text, who = null, at = live.now?.() ?? null) {
-  const me = live;
+function hear(text, who = null, at = live.now?.() ?? null, span = null) {
+  const me = live, plates = me.eyes?.plates() || [];
   if (at !== null) at = Math.round(at * 10) / 10;
   caption(text, who);
   me.queue = me.queue.then(async () => {
     if (live !== me || me.over) return;
+    if (me.any && !me.ears) {                                  // 어떤 영상이든, 키 없이: 말한 사람까지 적습니다
+      const [from, sec] = span || [Math.max(0, at - 4), 4], d = await post(`live/${me.sid}/words`, { text, at: from, sec, plates, screen: me.eyes?.sign || "" });
+      if (live === me) took(me, d);
+      return;
+    }
     const ev = await post(`live/${me.sid}/hear`, { text, who, at });
     if (live !== me) return;
     apply(ev);
-    if (me.any && !me.ears) { $("#heardbox").hidden = $("#reelbox").hidden = false; line(me, { at, who: ev.type === "answer" ? "agency" : "member", name: ev.type === "answer" ? "답변" : "말", text }); }
     if (state.ai && who !== "member" && who !== "chair" && text.length >= 8 && ev.n !== undefined)
       post(`live/${me.sid}/think`, { n: ev.n }).then((d) => { if (live === me) apply(d.event); })
         .catch(() => { if (live === me && !me.rest) { me.rest = true; gloss({ word: "AI가 잠깐 쉬고 있어요.", means: "낱말로 계속 들을게요." }); } });     // 한도에 걸려도 시연은 멈추지 않습니다
@@ -179,9 +197,10 @@ function recognize(track, only = false) {                // only: 화면에 글�
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim();
-      if (e.results[i].isFinal && !only) { if (t) hear(t); } else if (!only || i >= e.results.length - 2) interim += t + " ";
+      if (e.results[i].isFinal && !only) { const z = me.now?.() ?? 0, a = Math.min(me.since ?? z, z); me.since = null; if (t) hear(t, null, undefined, me.now ? [a, Math.max(1, z - a)] : null); } else if (!only || i >= e.results.length - 2) interim += t + " ";
     }
     if (interim.trim()) {
+      if (!only) me.since ??= Math.max(0, (me.now?.() ?? 0) - 1);
       if (only) { me.fresh = Date.now(); $("#says").textContent = "지금 들리는 말"; me.textAt = me.now?.(); }
       const q = caption(interim.trim());
       if (!hall.target) hall.speak("agency");
@@ -216,7 +235,8 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   $("#media").replaceChildren(node || ""); $("#media").hidden = !node; $("#hall").hidden = !!node;
   $("#words").hidden = !!node; (node ? $(".now") : $("#words")).append($("#now"));
   $("#caption").hidden = false; $("#now").textContent = hint;
-  view("play"); scrollTo(0, 0);
+  tvStop(); view("play"); scrollTo(0, 0);
+  drawScenes();
   meet(d);
   drawPast(); count();
 }
@@ -227,7 +247,7 @@ function quiet() {
   clearInterval(live.timer);
   try { live.player?.pauseVideo(); } catch {}
   try { live.rec?.abort(); } catch {}
-  live.ears?.close();
+  live.ears?.close(); live.eyes?.close();
   live.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
   window.speechSynthesis?.cancel();
   clearTimeout(hideTimer); clearTimeout(live.hush); hall.speak(null);
@@ -241,7 +261,7 @@ async function finish() {
   quiet();
   me.cur = null; drawPast(); count(me);
   document.querySelector("#media video")?.pause();
-  for (const id of ["verdict", "caption", "words", "who", "clips"]) $("#" + id).hidden = true;
+  for (const id of ["verdict", "caption", "words", "who", "clips", "scenes"]) $("#" + id).hidden = true;
   if (me.real) return finishReal(me);
   const done = me.any && finishAny(me);
   if (me.any) $("#reelbox").hidden = true;
@@ -283,12 +303,12 @@ function greet() {
 function home() {
   quiet(); live = null;
   $("#media").replaceChildren(); $("#next").replaceChildren(); $("#log").replaceChildren();
-  for (const id of ["media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
+  for (const id of ["scenes", "media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
   $("#box").classList.remove("finding", "planning"); searching++;
   $("#box .ways").hidden = false;
   for (const id of ["box", "mode", "hall", "today"]) $("#" + id).hidden = false;
   view("home"); $("#text").value = "";
-  greet();
+  greet(); tvPlay();
 }
 
 /* ---------- 소리 듣기. 유튜브, 파일, 다른 탭은 ears.js 에 있습니다 ---------- */
@@ -316,12 +336,13 @@ async function playMic() {
 // 작년(2025) 답변은 회의록에서 미리 정리해 두었습니다. 올해(2026) 말은 국회 회의록 전체를 영상 시각에 맞춰 두어,
 // 영상을 어디로 옮겨도 그 자리의 말을 듣습니다. 판정과 대조는 말이 나오는 그 자리에서 합니다.
 // '소리로 직접 듣기'를 누르면 회의록 대신 실제 소리를 인식합니다.
-const youtubeApi = () => window.YT?.Player ? Promise.resolve() : new Promise((ok, no) => {
+let ytReady = null;
+const youtubeApi = () => window.YT?.Player ? Promise.resolve() : ytReady ||= new Promise((ok, no) => {
   const bad = () => no(new Error("유튜브에 연결하지 못했어요. 인터넷을 확인하거나 '다른 방법'에서 '연습용 대본'을 눌러 주세요."));
   window.onYouTubeIframeAPIReady = ok;
   document.head.append(el("script", { src: "https://www.youtube.com/iframe_api", onerror: bad }));
   setTimeout(bad, 10000);
-});
+}).catch((e) => { ytReady = null; throw e; });
 async function playReal(from = 0) {
   const [d, lines, reel] = await Promise.all([post("real"), api("real/lines"), api("reel"), youtubeApi()]);
   await refresh();
@@ -444,7 +465,7 @@ async function playSample() {
 /* ---------- 입력창 하나 ---------- */
 async function run(job) {
   fail(); $("#answer").hidden = true;
-  const btns = document.querySelectorAll("#box button, #box input[type=file], #full, #full2, #real");
+  const btns = document.querySelectorAll("#box button, #box input[type=file], #full, #now2, #real");
   btns.forEach((b) => { b.disabled = true; });
   try { await job(); } catch (e) { fail(e); if (e.need) $("#need").hidden = false; }
   btns.forEach((b) => { b.disabled = false; });
@@ -504,7 +525,7 @@ $("#file").onchange = (e) => {
   run(() => (video ? plan({ title: f.name.replace(/\.\w+$/, ""), go: (h) => playFile(f, h) }) : submit(f)));
 };
 $("#real").onclick = () => run(() => playReal());
-$("#full").onclick = $("#full2").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
+$("#full").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감
   try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : state.hearings[0]; if (h) await showReport(h.agency, h.year); } catch (e) { fail(e); }
@@ -512,6 +533,7 @@ $("#toreport").onclick = async () => {                 // 보고 있던 국감, 
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
 $("#find").onclick = () => run(() => tube("2026년 국정감사"));
+$("#now2").onclick = () => run(joinLive);
 $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
@@ -528,7 +550,7 @@ api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal
 async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();
-  $("#mode").textContent = state.ears ? "지금은 AI가 말한 사람의 이름과 질의 시간까지 적습니다." : state.ai ? "지금 연결된 AI는 글만 읽습니다. 영상 소리는 크롬의 음성 인식으로 듣습니다." : "영상 찾기, 받아 적기, 작년 답변 비교, 체크, 보고서는 바로 쓸 수 있습니다. 말한 사람의 이름과 질의 시간까지 적으려면 AI 키가 필요합니다.";
-  if (window.WEB) $("#mode").append(el("button", { type: "button", className: "link", onclick: () => { $("#aikey").value = WEB.key; $("#keybox").showModal(); } }, state.ai ? "AI 끄기" : "AI 켜기"));
+  $("#mode").textContent = state.ears ? "AI가 영상 소리를 듣고 있습니다. 이름과 판정이 더 정확합니다." : "말은 크롬의 음성 인식이, 이름은 화면의 이름표를 읽는 AI가 적습니다. 둘 다 바로 쓸 수 있습니다.";
+  if (window.WEB) $("#mode").append(el("button", { type: "button", className: "link", onclick: () => { $("#aikey").value = WEB.key; $("#keybox").showModal(); } }, state.ai ? "내 AI 키 빼기" : "내 AI 키로 더 정확하게 듣기"));
   drawDocs();
 }

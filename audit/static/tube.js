@@ -95,3 +95,25 @@ async function tuneIn(name, channel, back, at) {
     await plan({ video: d.video_id, title: d.title || "", channel: name, back, go: (h) => playYouTube(h) });
   } finally { frame.remove(); }
 }
+
+/* ---------- 첫 화면의 국회방송: 열자마자 지금 나오는 방송이 소리 없이 틀어져 있습니다. 검색을 쓰지 않습니다 ---------- */
+let onNow = null, tvTurn = 0;
+function tvStop() { tvTurn++; $("#tv iframe")?.remove(); }
+async function tvPlay() {
+  const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); $("#tvoff").hidden = true;
+  const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvoff").hidden = false; $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; };
+  try {
+    await youtubeApi(); if (n !== tvTurn || document.body.dataset.view !== "home") return;
+    const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "지금 국회방송", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
+    $("#tv").append(frame);
+    const p = new YT.Player(frame, { events: { onReady: async () => {
+      for (let i = 0; i < 40 && n === tvTurn; i++) { const v = p.getVideoData?.(); if (/^[\w-]{11}$/.test(v?.video_id || "") && v.video_id !== "live_stream" && v.title) { onNow = { video: v.video_id, title: v.title, channel: name }; $("#tvon").textContent = "국회방송 생중계"; $("#tvon").className = "on"; $("#tvtitle").textContent = v.title.replace(/^\[[^\]]*\]\s*/, ""); p.playVideo?.(); return; } await sleep(300); }
+      none();
+    }, onError: none } });
+  } catch { none(); }
+}
+async function joinLive() {                              // 지금 방송을 바로 같이 듣습니다. 제목에서 무슨 회의인지 알아냅니다
+  if (!onNow) return tube("", "live");
+  const d = await post("hearing/look", { video: onNow.video, title: onNow.title });
+  await playYouTube({ ...onNow, ...d, agency: d.agency || "국회", year: d.year || YEAR() });
+}
