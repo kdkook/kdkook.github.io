@@ -11,7 +11,11 @@ async function ready() {
     el("div", { className: "row" }, btn("연습 기록 지우러 가기", () => { box.close(); $("#know").showModal(); openKnow("test").then(() => $("#ktest").scrollTo({ top: 1e6 })).catch(kerr); }), el("button", { type: "button", className: "primary", onclick: () => box.close() }, "닫기")));
   box.onclose = () => { on = false; rec?.abort?.(); window.speechSynthesis?.cancel(); box.replaceChildren(); if (document.body.dataset.view === "home") tvPlay(); };
   box.showModal(); tvStop();
-  const net = async () => { set("net", "go", "켜지고 있습니다"); const t = Date.now(); try { const d = await api("stand"); await post("stand", { quick: 1, text: "검토하겠습니다" }); set("net", "ok", "켜졌습니다"); return d; } catch { set("net", "no", "켜지지 않았습니다. 인터넷을 확인하고 새로고침하세요", btn("다시", net)); } };
+  const net = async () => {
+    const t = Date.now(), sec = () => Math.round((Date.now() - t) / 1000);
+    while (on && window.WEB && !WEB.up) { set("net", "go", `받고 있습니다. ${sec()}초째입니다. 이 컴퓨터에서 처음이면 1분 넘게 걸릴 수 있습니다`); await sleep(500); }
+    try { await post("hint", { text: "검토하겠습니다", agency: "기상청" }); set("net", "ok", window.WEB ? "켜졌습니다. 이제 이 컴퓨터에서는 인터넷이 끊겨도 열립니다" : "켜졌습니다"); } catch { set("net", "no", "켜지지 않았습니다. 인터넷을 확인하고 새로고침하세요", btn("다시", net)); }
+  };
   const ai = async (d) => { set("ai", "go", "질문에 답을 하나 받아 봅니다"); const t = Date.now(), s = d.scenes[0]; try { const r = await post("stand", { topic: s.topic, question: s.call, text: "종합적으로 검토하겠습니다", turn: 1 }); const sec = Math.max(1, Math.round((Date.now() - t) / 1000)); if (r.ai) set("ai", "ok", `${sec}초 만에 답했습니다`); else set("ai", "no", "오늘은 AI가 쉬고 있습니다. 미리 적어 둔 말로 이어지므로 시연은 됩니다", btn("다시", () => ai(d))); } catch { set("ai", "no", "답을 받지 못했습니다", btn("다시", () => ai(d))); } };
   const speak1 = () => { if (!voice) { set("voice", "no", "이 브라우저에는 한국어 목소리가 없습니다. 글로만 나옵니다"); return; } const u = new SpeechSynthesisUtterance("소리가 들리시나요?"); Object.assign(u, { voice, lang: "ko-KR" }); speechSynthesis.cancel(); speechSynthesis.speak(u); set("voice", "go", "방금 “소리가 들리시나요?”라고 말했습니다", btn("들려요", () => set("voice", "ok", "들립니다")), btn("안 들려요", () => set("voice", "no", "컴퓨터 소리를 켜고, 스피커 선을 확인하세요", btn("다시", speak1)))); };
   const mic = () => {
@@ -28,7 +32,7 @@ async function ready() {
       await youtubeApi(); if (!on) return;
       const f = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: k === "now" ? "2026년 영상" : "2025년 영상", src: `https://www.youtube.com/embed/${id}?start=${Math.floor(at)}&autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` }); tubes.append(f);
       const p = new YT.Player(f, { events: { onReady: () => { p.mute?.(); p.playVideo?.(); }, onError: () => { state = "bad"; } } });
-      for (let i = 0; i < 50 && on && !state; i++) { await sleep(200); if ((p.getCurrentTime?.() || 0) > at + 0.4) state = "ok"; }
+      for (let i = 0; i < 125 && on && !state; i++) { await sleep(200); if ((p.getCurrentTime?.() || 0) > at + 0.4) state = "ok"; }
       if (on) p.pauseVideo?.();
     } catch { state = "bad"; }
     if (state === "ok") set(k, "ok", "나옵니다"); else set(k, "no", "나오지 않습니다. 시연에서는 글로 이어집니다. 광고 차단을 끄거나 다른 인터넷으로 해 보세요", btn("다시", () => tube(k, id, at)));
@@ -36,7 +40,7 @@ async function ready() {
   set("voice", "", "한마디를 읽어 드립니다", btn("들어 보기", speak1)); set("mic", "", "말로 답하기에 씁니다", btn("말해 보기", mic));
   twice ||= (await api("reel")).twice; if (!on) return;
   tube("now", twice.video, twice.items[0].at); tube("was", twice.prev_video, twice.items[0].was.at[0]);
-  const d = await net(); if (d && on) ai(d); else set("ai", "no", "앱이 켜진 다음에 해 볼 수 있습니다");
+  net(); api("stand").then((d) => on && ai(d)).catch(() => set("ai", "no", "인터넷을 확인하고 새로고침하세요"));
 }
 $("#toready").onclick = () => run(ready);
 if (location.hash === "#check") addEventListener("load", () => ready().catch(fail));

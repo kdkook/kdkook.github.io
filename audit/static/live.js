@@ -566,6 +566,13 @@ $("#home").onclick = $("#tohome").onclick = () => { home(); scrollTo(0, 0); };
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
   addEventListener("webready", () => refresh().catch(() => {}));
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => addEventListener("webready", async () => {
+    try {
+      const b = await caches.open("audit-1"), home = new URL("./", location).href, all = performance.getEntriesByType("resource").map((r) => r.name).filter((u) => u.startsWith(home) && (/\?v=/.test(u) || /\.woff2$/.test(u)));
+      if (!await b.match(home)) await b.add(home);
+      for (const u of new Set(all)) if (!await b.match(u)) { const r = await fetch(u, { cache: "force-cache" }); if (r.ok) await b.put(u, r); }
+    } catch { /* 저장 공간이 없으면 그냥 씁니다 */ }
+  }, { once: true })).catch(() => {});             // 한 번 연 컴퓨터에서는 인터넷이 느리거나 끊겨도 앱이 바로 열립니다
 } else setTimeout(() => { if (!state.ai && document.body.dataset.view === "home") refresh().catch(() => {}); }, 6000);      // 앱을 켠 뒤에 AI가 연결되면 화면에도 알립니다
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
 api("reel").then((d) => { drawTwice(d.twice); drawDesk(d.days); new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});

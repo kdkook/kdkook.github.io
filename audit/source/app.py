@@ -360,7 +360,7 @@ def senior_ask():
 
 @app.get("/api/stand")
 def stand_scenes():
-    return jsonify(scenes=stand.scenes(), turns=stand.TURNS)
+    return jsonify(scenes=stand.scenes(), turns=stand.TURNS, early=stand.early())
 
 
 @app.post("/api/stand")

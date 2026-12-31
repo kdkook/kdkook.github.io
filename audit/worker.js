@@ -1,5 +1,6 @@
 // 화면 뒤에서 파이썬을 돌리는 일꾼. 보는 사람의 브라우저 안에서만 돕니다
 import { loadPyodide } from "./py/pyodide.mjs";
+const FILES = {"lib.zip": "ad480b00f1", "app.zip": "d31668320f", "numpy.zip": "1c036d2fc2", "seed.db": "e82ec27a82"};           // 만들 때 채웁니다: 파일마다 제 번호를 붙여, 앱을 고쳐도 바뀐 것만 다시 받습니다
 let py, call, turn, saving = 0;
 const say = (text) => postMessage({ say: text });
 const save = () => { clearTimeout(saving); saving = setTimeout(() => py.FS.syncfs(false, () => {}), 400); };
@@ -19,7 +20,7 @@ self.rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 self.later = (f) => setTimeout(async () => { try { await f.callPromising(); } catch (e) { console.error(e); } f.destroy(); save(); }, 0);
 const promising = typeof WebAssembly.Suspending === "function";
 async function start({ ai, visitor, version }) {
-  const base = new URL("./py/", self.location), get = async (n) => new Uint8Array(await (await fetch(new URL(n + "?v=" + version, base))).arrayBuffer());
+  const base = new URL("./py/", self.location), get = async (n) => new Uint8Array(await (await fetch(new URL(n + "?v=" + (FILES[n] || version), base))).arrayBuffer());
   const open_ = ai_(ai), files = Promise.all(["lib.zip", "app.zip", "numpy.zip", "seed.db"].map(get));
   py = await loadPyodide({ indexURL: base.href, env: { STORAGE_DIR: "/keep", HOME: "/home/pyodide" } });
   const [lib, app, num, seed] = await files, F = py.FS;
@@ -36,7 +37,11 @@ async function ai_(url) {                                  // 가끔 첫 연결�
   for (const rest of url ? [500, 2000, 6000, 0] : []) { try { return !!(await (await fetch(url + "?ai=1", { signal: AbortSignal.timeout(12000) })).json()).ai; } catch { await self.rest(rest); } }
   return false;
 }
-const ready = new Promise((ok, no) => { self.first = async (m) => { try { await start(m); ok(); postMessage({ ready: true }); } catch (e) { no(e); postMessage({ dead: String(e).slice(-600) }); } }; });
+async function stash() {                                    // 다음에는 인터넷이 끊겨도 켜지게 이 브라우저에 둡니다
+  const names = ["./py/pyodide.mjs", "./py/pyodide.asm.mjs", "./py/pyodide.asm.wasm", "./py/python_stdlib.zip", "./py/pyodide-lock.json", ...Object.entries(FILES).map(([n, v]) => `./py/${n}?v=${v}`), self.location.href];
+  try { const b = await caches.open("audit-1"); for (const n of names) { const u = new URL(n, self.location).href; if (!await b.match(u)) { const r = await fetch(u, { cache: "force-cache" }); if (r.ok) await b.put(u, r); } } } catch { /* 자리가 없으면 그만둡니다 */ }
+}
+const ready = new Promise((ok, no) => { self.first = async (m) => { try { await start(m); ok(); postMessage({ ready: true }); stash(); } catch (e) { no(e); postMessage({ dead: String(e).slice(-600) }); } }; });
 onmessage = ({ data: m }) => {
   if (m.start) return self.first(m.start);
   ready.then(async () => {                                // AI를 기다리는 동안에도 다음 요청을 받습니다
