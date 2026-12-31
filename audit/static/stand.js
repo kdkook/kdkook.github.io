@@ -68,7 +68,7 @@ async function stand() {
     mic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
     let over = false, busy = false, last = ""; const t0 = Date.now();
     const end = (text) => { if (over || !text.trim()) return; over = true; clearInterval(tick); rec?.abort?.(); rec = null; row.remove(); ok(text.trim()); };
-    const tick = setInterval(() => { if (!on || id !== run1) { clearInterval(tick); over = true; rec?.abort?.(); return; } left = Math.max(0, 1 - (Date.now() - t0) / TIME); if (!left && inp.value.trim().length > 3 && !rec) end(inp.value); else if (!left) row.classList.add("late"); }, 60);
+    const tick = setInterval(() => { if (!on || id !== run1) { clearInterval(tick); over = true; rec?.abort?.(); return; } left = Math.max(0, 1 - (Date.now() - t0) / TIME); }, 60);
     const peek = async () => {                       // 말하는 동안에도 지금까지의 답을 봅니다
       const text = inp.value.trim(); if (busy || text === last || text.length < 4) return; busy = true; last = text;
       try { const r = await post("stand", { quick: 1, text }); if (!over) verdict(live1, r, true); } catch { /* 답을 마치면 다시 봅니다 */ }
