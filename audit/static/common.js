@@ -1,3 +1,5 @@
+// 유튜브 검색기와 AI 중계소의 주소(web/finder.gs)
+const FINDER = "https://script.google.com/macros/s/AKfycbwZ7TfwUq8isGGMD3-A87c9WmFBHIftQHlREYTj11UpT_il_D6CUqsDkQl0IITN6t6l/exec";
 const $ = (s) => document.querySelector(s);
 let state = { docs: [], signals: {} }, code = "";
 try { code = sessionStorage.getItem("code") || ""; } catch {}
@@ -88,7 +90,7 @@ function drawTest({ result, ai, human }) {
     human?.total ? el("p", {}, `영상을 보면서 사람이 체크한 판정 ${human.total}개 가운데 ${human.ok}개가 맞았습니다.`) : "",
     ...(result ? result.parts.map((p) => el("details", {}, el("summary", {}, `${p.name}: 틀린 문제 보기`),
       ...wrong(p).map((r) => el("p", { className: "miss" }, `“${r.q}”`, el("span", {}, `정답 ${r.right}. 낱말만 보기 ${r.easy}${r.ai === null ? "" : `, AI ${r.ai}`}`))))) : []),
-    el("div", { className: "row" }, ai ? "" : el("span", {}, "AI 칸은 키를 넣은 뒤에 잴 수 있습니다."), go),
+    el("div", { className: "row" }, ai ? "" : el("span", {}, "AI 칸은 AI가 연결되어 있을 때 잴 수 있습니다."), go),
     el("p", {}, "연습하면서 남긴 말, 배운 것, 체크, 고친 질문, 모니터 보고서에 적은 것, 직접 들은 국감의 받아 적은 글, 내 소개를 지우고 처음처럼 시작합니다. 회의록과 판정은 그대로 있습니다. ",
       el("button", { type: "button", className: "link", onclick: async () => {
         if (!confirm("연습 기록을 지울까요? 모니터 보고서에 적은 것도 지워지고 되돌릴 수 없습니다. 필요하면 먼저 엑셀로 받아 두세요.")) return;

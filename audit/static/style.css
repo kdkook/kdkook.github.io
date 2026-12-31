@@ -47,7 +47,6 @@ main { padding: 0 clamp(18px, 3vw, 44px); }
 #heard li { display: grid; grid-template-columns: 64px 150px minmax(0, 1fr); gap: 14px; padding: 9px 0; border-top: 1px solid rgb(255 255 255 / .07); font-size: 15.5px; line-height: 1.55; } #heard button { padding: 0; color: var(--faint); font-variant-numeric: tabular-nums; text-align: left; } #heard b { font-weight: 600; } #heard .chair { color: var(--faint); } #heard .agency b { color: #e8cd96; }
 @media (max-width: 700px) { #heard li { grid-template-columns: 56px minmax(0, 1fr); } #heard span { grid-column: 2; } }
 .rbar select { background: none; color: inherit; border: 1px solid var(--faint); border-radius: 8px; padding: 7px 10px; font: inherit; }
-#keybox input { width: 100%; margin-top: 8px; } #keybox p { line-height: 1.65; } #mode .link { margin-left: 8px; }
 body.warming #mode::before { content: "앱을 켜는 중입니다. "; color: var(--gold); }
 .need { display: flex; gap: 20px; margin-top: 18px; color: var(--soft); }
 .need input, .end input { width: 130px; background: none; border: 0; border-bottom: 1px solid var(--faint); padding: 5px 4px; margin-left: 8px; color: var(--ink); }
@@ -297,3 +296,16 @@ dialog .lesson .row { justify-content: flex-start; margin-top: 0; } #memobox .le
 .vnote a, .vnote .link { margin: 0 8px; }
 .probe { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; } #heard .other b { color: var(--soft); }
 @media (max-width: 700px) { .cards { grid-template-columns: 1fr 1fr; gap: 18px 10px; } .cards b { font-size: 14px; } }
+
+/* 지켜볼 말 */
+.watch { margin-top: 20px; } #watchhome .watch { width: fit-content; max-width: 100%; margin-left: -14px; padding: 10px 14px; border-radius: 30px; background: rgb(11 13 18 / .82); box-shadow: 0 0 34px 20px rgb(11 13 18 / .82); } .watch p { margin: 0; } .wtitle { color: var(--soft); font-size: 14.5px; } .wtitle b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+.wrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.wchip { display: inline-flex; align-items: center; border: 1px solid rgb(243 241 236 / .22); border-radius: 99px; } .wchip button { padding: 7px 4px 7px 15px; font-size: 15px; font-weight: 500; } .wchip .x { padding: 7px 13px 7px 7px; color: var(--faint); } .wchip .x:hover { color: var(--ink); } .wchip i { font-style: normal; color: var(--gold); margin-left: 7px; font-variant-numeric: tabular-nums; } .wchip.hot { border-color: var(--gold); }
+.watch form { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px 4px 2px 15px; background: rgb(11 13 18 / .55); } .watch form:focus-within { border-color: var(--gold); } .watch input { width: 118px; background: none; border: 0; outline: 0; font-size: 15px; } .watch input::placeholder { color: var(--faint); } .watch form button { color: var(--gold); font-weight: 600; font-size: 14.5px; padding: 6px 12px; }
+.wnote { color: var(--faint); font-size: 14px; line-height: 1.9; } .wnote:not(:empty) { margin-top: 8px; } .wnote button { color: var(--soft); margin-right: 12px; } .wnote button:hover { color: var(--ink); text-decoration: line-through; }
+[data-view=play] .watch { margin: 0 0 18px; } [data-view=play] .watch .wtitle { font-size: 15px; } #watchlive:empty { display: none; }
+.ping { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); margin: 0; display: flex; gap: 12px; align-items: baseline; white-space: nowrap; max-width: 94%; background: var(--metal); color: #1c1710; border-radius: 99px; padding: 10px 24px; font-size: clamp(15px, 1.7cqw, 21px); letter-spacing: -.02em; box-shadow: 0 14px 40px -10px #000; animation: drop .6s var(--ease) both; } .ping b { font-weight: 700; } .ping span { font-weight: 500; opacity: .8; } @keyframes drop { from { opacity: 0; transform: translate(-50%, -16px); } }
+#log .hit .at span { color: var(--gold); } #log .hit .with { color: var(--soft); }
+
+/* 이용 안내 */
+.guide { max-width: 720px; margin: 0 auto; padding: 40px 0 120px; } .guide h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.045em; line-height: 1.25; margin: 0 0 14px; } .guide h2 { font-size: 21px; font-weight: 600; letter-spacing: -.03em; margin: 44px 0 10px; } .guide p, .guide li { color: #c6c8cf; } .guide li { margin: 6px 0; } .guide ul { padding-left: 20px; } .guide a, .foot2 a { color: var(--ink); text-underline-offset: 4px; } .guide b { color: var(--ink); font-weight: 600; } .guide small { color: var(--faint); font-size: 14px; }

@@ -1,10 +1,7 @@
 // 유튜브에서 찾기. 유튜브 공식 검색(YouTube Data API)을 씁니다. 키가 없어도 되게, 공개된 검색 결과만 돌려주는 작은 검색기(web/finder.gs)에 묻습니다. 검색 결과 화면을 긁어 오지 않습니다.
-const FINDER = "https://script.google.com/macros/s/AKfycbwZ7TfwUq8isGGMD3-A87c9WmFBHIftQHlREYTj11UpT_il_D6CUqsDkQl0IITN6t6l/exec";
 const YT_API = "https://www.googleapis.com/youtube/v3/", LIVE = /생중계|생방송|라이브|실시간|지금\s*방송|\blive\b/gi;
 const ONAIR = [["국회방송", "UCL-WOj1FxKR8Hlzg5tvnWKg"], ["YTN", "UChlgI3UHCOnwUGzWzbJ3H5w", "ytnnews24"], ["연합뉴스TV", "UCTHCOPwqNfZ0uiKOvFyhGwg", "yonhapnewstv23"]];      // 국회방송은 키 없이 바로 틉니다. 이름이 붙은 두 곳은 채널로 찾는 것을 막아 두어서, 키가 없으면 유튜브에서 주소를 가져옵니다
-let ytkey = ""; try { ytkey = sessionStorage.getItem("ytkey") || ""; } catch {}
-function tubeUse(k) { ytkey = k || ""; try { ytkey ? sessionStorage.setItem("ytkey", ytkey) : sessionStorage.removeItem("ytkey"); } catch {} }
-const tubeKey = async () => ytkey || state.tube || (window.WEB ? await WEB.tube() : "");
+const tubeKey = async () => state.tube || (window.WEB ? await WEB.tube() : "");
 const canFind = async () => !!(FINDER || await tubeKey());
 const plain = (s) => new DOMParser().parseFromString(s || "", "text/html").documentElement.textContent;       // 제목 속의 &quot; 같은 표시를 글자로
 const long = (iso) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || ""); if (!m) return ""; const h = (+m[1] || 0) * 24 + (+m[2] || 0), n = +m[3] || 0, s = String(+m[4] || 0).padStart(2, "0"); return h ? `${h}:${String(n).padStart(2, "0")}:${s}` : `${n}:${s}`; };
@@ -16,7 +13,7 @@ async function ytGet(path, q) {
   if (r.ok) return d;
   const why = JSON.stringify(d.error || {});
   throw new Error(/quota|rateLimit/i.test(why) ? "오늘 쓸 수 있는 유튜브 검색을 다 썼어요. 링크를 붙여 넣는 것은 계속 됩니다."
-    : /SERVICE_DISABLED|accessNotConfigured/i.test(why) ? "이 키에 YouTube Data API v3이 켜져 있지 않아요. 구글 클라우드에서 켜 주세요."
+    : /SERVICE_DISABLED|accessNotConfigured/i.test(why) ? "유튜브 검색이 꺼져 있어요. 구글 클라우드에서 YouTube Data API v3을 켜 주세요."
     : /referer|referrer/i.test(why) ? `이 키는 다른 주소에서만 쓰게 되어 있어요. 구글 클라우드의 키 설정에 ${location.origin}/* 를 넣어 주세요.`
     : /API.?key|API_KEY/i.test(why) ? "유튜브 검색 키가 맞지 않아요. 키를 다시 넣어 주세요." : "유튜브 검색이 되지 않아요. 잠시 뒤에 다시 해 주세요.");
 }

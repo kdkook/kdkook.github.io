@@ -19,7 +19,7 @@ function openMemo(file) {
   let img = "";
   if (file) { img = el("img", { alt: "고른 메모 사진", src: URL.createObjectURL(file) }); img.onerror = () => img.replaceWith(el("p", {}, `${file.name} (이 브라우저에서는 미리 볼 수 없는 사진입니다)`)); }
   mshow(
-    el("p", {}, file ? (state.ai ? "사진은 글자를 읽으려고 AI 회사로 보내고, 이 앱에는 저장하지 않습니다. 다른 사람의 이름이나 전화번호가 보이면 가리고 찍어 주세요." : "사진을 읽으려면 AI 키가 필요해요. 지금은 사진을 보면서 직접 적어 주세요.") : "국감장에서 적은 메모를 찍어 넣거나 직접 적어 주세요."),
+    el("p", {}, file ? (state.ai ? "사진은 글자를 읽으려고 AI 회사로 보내고, 이 앱에는 저장하지 않습니다. 다른 사람의 이름이나 전화번호가 보이면 가리고 찍어 주세요." : "지금은 AI가 사진을 읽을 수 없어요. 사진을 보면서 직접 적어 주세요.") : "국감장에서 적은 메모를 찍어 넣거나 직접 적어 주세요."),
     img, file && state.ai ? "" : text, el("div", { className: "row" }, pick, mclose(), read));
 }
 function review(d) {

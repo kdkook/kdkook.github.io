@@ -7,7 +7,21 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='%23e8cd96'%3E%3Ccircle cx='16' cy='23' r='2.4'/%3E%3Ccircle cx='8' cy='20' r='1.7'/%3E%3Ccircle cx='11' cy='13.5' r='1.7'/%3E%3Ccircle cx='16' cy='11' r='1.7'/%3E%3Ccircle cx='21' cy='13.5' r='1.7'/%3E%3Ccircle cx='24' cy='20' r='1.7'/%3E%3C/g%3E%3C/svg%3E">
 <title>"검토하겠습니다" 추적기</title>
 <meta name="description" content="국정감사를 지켜보는 시민 모니터 봉사자의 앱. 영상을 틀어 두면 받아 적고, 작년 답변을 찾아 주고, 모니터 보고서를 채웁니다.">
-<link rel="stylesheet" href="static/style.css?v=2cd1f38f02">
+<link rel="canonical" href="https://kdkook.github.io/audit/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="“검토하겠습니다” 추적기">
+<meta property="og:description" content="국정감사를 틀어 두면 모니터 보고서가 채워집니다. 누가 몇 분 물었는지, 작년에도 한 말인지 AI가 듣고 적습니다.">
+<meta property="og:url" content="https://kdkook.github.io/audit/">
+<meta property="og:image" content="https://kdkook.github.io/audit/static/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [
+{"@type": "WebApplication", "name": "“검토하겠습니다” 추적기", "url": "https://kdkook.github.io/audit/", "applicationCategory": "GovernmentApplication", "operatingSystem": "Chrome", "inLanguage": "ko", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "description": "국정감사를 지켜보는 시민 모니터 위원을 위한 AI 앱. 생중계를 들으며 말한 사람과 질의 시간을 적고, 작년 답변과 비교하고, 모니터 보고서를 채웁니다.", "audience": {"@type": "Audience", "audienceType": "국정감사 시민 모니터 위원"}},
+{"@type": "FAQPage", "mainEntity": [
+{"@type": "Question", "name": "국정감사 모니터 보고서는 어떻게 쓰나요?", "acceptedAnswer": {"@type": "Answer", "text": "의원별 질의 시간과 질의 내용, 주요 이슈, 답을 피한 예, 작년 지적이 고쳐졌는지를 적습니다. 이 앱에 국정감사 영상을 틀어 두면 앞의 것들이 채워지고, 의원 평가와 소감은 위원이 직접 씁니다. 엑셀로 받을 수 있습니다."}},
+{"@type": "Question", "name": "“검토하겠습니다”가 작년에도 나온 답변인지 어떻게 아나요?", "acceptedAnswer": {"@type": "Answer", "text": "작년 회의록을 넣어 두면, 올해 같은 문제의 답변이 나올 때 두 해의 답을 나란히 보여 줍니다. 안 나왔다고 말하기 전에는 에이전트가 회의록 전체를 검색어를 바꿔 가며 다시 찾습니다."}},
+{"@type": "Question", "name": "설치나 가입이 필요한가요?", "acceptedAnswer": {"@type": "Answer", "text": "필요 없습니다. 컴퓨터의 크롬에서 주소를 열면 바로 쓸 수 있습니다."}}]}]}</script>
+<link rel="stylesheet" href="static/style.css?v=9059f839b9">
 </head>
 <body data-view="home">
 <header class="top">
@@ -46,12 +60,12 @@
           <div class="ways">
             <button type="button" id="onair"><i></i>다른 생중계</button>
             <button type="button" id="find">국감 목록에서 고르기</button>
-            <button type="button" id="memo">손메모 옮기기</button>
             <button type="button" id="more" aria-expanded="false" aria-controls="moreways">다른 방법</button>
           </div>
           <div class="ways small" id="moreways" hidden>
             <button type="button" id="tab">다른 탭의 영상 듣기</button>
             <button type="button" id="mic">마이크로 듣기</button>
+            <button type="button" id="memo">손메모 옮기기</button>
             <button type="button" id="sample">연습용 대본</button>
             <label class="base" id="basebox" hidden>비교할 지난 국감 <select id="base"></select></label>
           </div>
@@ -60,11 +74,13 @@
         <section id="screen" class="screen" aria-label="지금 국회방송">
           <div class="tv" id="tv"><p id="tvoff" hidden>지금은 국회방송 생중계가 없습니다.<br>지난 국감을 찾거나 다른 방송을 틀어 보세요.</p></div>
           <p class="nowon"><b id="tvon">국회방송 연결 중</b><span id="tvtitle"></span></p>
+          <div id="watchhome"><div id="watch" class="watch"></div></div>
         </section>
         <div id="media" class="media" hidden></div>
         <p id="who" class="who" hidden></p>
         <div id="words" class="words" hidden></div>
         <div id="verdict" class="verdict" hidden></div>
+        <p id="ping" class="ping" role="status" hidden></p>
         <div id="end" class="end" hidden></div>
       </div>
 
@@ -90,6 +106,7 @@
         <form id="sask"><input id="sq" maxlength="300" placeholder="선배에게 물어보기" aria-label="선배에게 물어보기" autocomplete="off"><button type="submit">묻기</button></form>
       </section>
       <section id="checks" class="checks" aria-label="보면서 체크하기">
+        <div id="watchlive"></div>
         <h2 id="ltitle">보면서 체크하기</h2>
         <p id="lcount"></p>
         <ul id="log"></ul>
@@ -170,7 +187,8 @@
 
     <footer class="foot2">
       <p id="mode" class="mode"></p>
-      <p>국정감사 모니터 봉사를 세 해 한 사람이 만들었습니다. 특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않으며, 기관이 정말 고쳤는지는 사람이 확인해야 합니다. 화면의 이름표는 이 컴퓨터 안에서만 읽고 저장하지 않습니다.</p>
+      <p>국정감사 모니터 봉사를 세 해 한 사람이 만들었습니다. 특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않으며, 기관이 정말 고쳤는지는 사람이 확인해야 합니다. </p>
+      <p><a href="static/guide.html?v=9059f839b9">이용 안내와 개인정보</a></p>
     </footer>
   </div>
 </main>
@@ -201,25 +219,18 @@
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
-<dialog id="keybox" aria-labelledby="keytitle">
-  <h2 id="keytitle">내 AI 키 넣기</h2>
-  <p>키가 없어도 다 쓸 수 있습니다. 내 OpenRouter 키를 넣으면 AI가 소리를 직접 듣고, 답변을 앞뒤 말까지 보고 판정합니다.</p>
-  <p class="note">키는 이 창에서만 쓰고 OpenRouter로만 보냅니다. 창을 닫으면 지워집니다. 쓰는 만큼 키 주인에게 요금이 나옵니다.</p>
-  <label>OpenRouter 키 <input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-"></label>
-  <label>유튜브 검색 키 <input id="ytkey" type="password" autocomplete="off" spellcheck="false" placeholder="없으면 비워 두세요"></label>
-  <div class="row"><button type="button" id="keysave" class="primary">켜기</button><button type="button" id="keyoff">키 지우기</button><button type="button" id="keyclose">닫기</button></div>
-</dialog>
-<script src="engine.js?v=2cd1f38f02" data-v="2cd1f38f02"></script>
-<script src="static/common.js?v=2cd1f38f02"></script>
-<script src="static/records.js?v=2cd1f38f02"></script>
-<script src="static/hall.js?v=2cd1f38f02"></script>
-<script src="static/reel.js?v=2cd1f38f02"></script>
-<script src="static/live.js?v=2cd1f38f02"></script>
-<script src="static/ears.js?v=2cd1f38f02"></script>
-<script src="static/eyes.js?v=2cd1f38f02"></script>
-<script src="static/tube.js?v=2cd1f38f02"></script>
-<script src="static/senior.js?v=2cd1f38f02"></script>
-<script src="static/report.js?v=2cd1f38f02"></script>
-<script src="static/memo.js?v=2cd1f38f02"></script>
+<script src="engine.js?v=9059f839b9" data-v="9059f839b9"></script>
+<script src="static/common.js?v=9059f839b9"></script>
+<script src="static/records.js?v=9059f839b9"></script>
+<script src="static/hall.js?v=9059f839b9"></script>
+<script src="static/reel.js?v=9059f839b9"></script>
+<script src="static/live.js?v=9059f839b9"></script>
+<script src="static/ears.js?v=9059f839b9"></script>
+<script src="static/eyes.js?v=9059f839b9"></script>
+<script src="static/tube.js?v=9059f839b9"></script>
+<script src="static/watch.js?v=9059f839b9"></script>
+<script src="static/senior.js?v=9059f839b9"></script>
+<script src="static/report.js?v=9059f839b9"></script>
+<script src="static/memo.js?v=9059f839b9"></script>
 </body>
 </html>

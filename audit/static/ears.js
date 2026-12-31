@@ -167,7 +167,7 @@ function startEars(track, picture, where) {
     if (live !== me || me.over) return;
     if (n < 3) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
     ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
-    fail(new Error(`${e.message} 지금부터는 크롬의 음성 인식으로 이어서 듣습니다.`)); if (where) me.eyes = new Eyes(where); recognize(track);
+    fail(new Error("지금부터는 크롬의 음성 인식으로 이어서 듣습니다. 하던 대로 보시면 됩니다.")); if (where) me.eyes = new Eyes(where); recognize(track);
   };
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다

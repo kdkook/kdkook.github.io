@@ -152,6 +152,7 @@ function apply(ev) {
   if (ev.type === "topic") { live.cur = ev.past_id; live.moves = live.moves || 1; }
   if (ev.say) senior(ev.say);
   if (ev.taught) taught(ev.taught);
+  if (ev.watch) watched(ev.watch, { at: ev.at ?? live.textAt, text: ev.text || live.text, name: ev.name ?? live.textWho });
   if (ev.gloss) gloss(ev.gloss);
   if (ev.type === "answer") {
     const before = live.segs[ev.seg] || {};
@@ -168,7 +169,7 @@ function apply(ev) {
   drawPast();
 }
 function hear(text, who = null, at = live.now?.() ?? null, span = null) {
-  const me = live, plates = me.eyes?.plates() || [];
+  const me = live, name = me.textWho || "", plates = me.eyes?.plates() || [];
   if (at !== null) at = Math.round(at * 10) / 10;
   caption(text, who);
   me.queue = me.queue.then(async () => {
@@ -178,7 +179,7 @@ function hear(text, who = null, at = live.now?.() ?? null, span = null) {
       if (live === me) took(me, d);
       return;
     }
-    const ev = await post(`live/${me.sid}/hear`, { text, who, at });
+    const ev = await post(`live/${me.sid}/hear`, { text, who, at, year: me.year, name });
     if (live !== me) return;
     apply(ev);
     if (state.ai && who !== "member" && who !== "chair" && text.length >= 8 && ev.n !== undefined)
@@ -227,7 +228,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   let [agency, prev] = ($("#base").value || "|0").split("|");
   if (real && agency === SAMPLE) [agency, prev] = ["", 0];      // 실제 영상을 지어낸 예시와 비교하지 않습니다
   const d = await post("live/start", { ...(h ? { hearing: true, agency: h.agency, year: h.year, video: h.video, title: h.title, committee: h.committee } : { agency, prev: Number(prev) }), me: mine("me"), name: mine("name") });
-  live = { ...d, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "" };
+  live = { ...d, eyes: null, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "" };
   $("#log").replaceChildren(); $("#says").textContent = "";
   fail();
   for (const id of ["box", "today", "end", "verdict", "listen", "who", "mode", "records", "answer", "reelbox", "heardbox"]) $("#" + id).hidden = true;
@@ -238,7 +239,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   tvStop(); view("play"); scrollTo(0, 0);
   drawScenes();
   meet(d);
-  drawPast(); count();
+  watchOpen = 0; drawPast(); count(); drawWatch();
 }
 function quiet() {
   if (!live) return;
@@ -261,7 +262,7 @@ async function finish() {
   quiet();
   me.cur = null; drawPast(); count(me);
   document.querySelector("#media video")?.pause();
-  for (const id of ["verdict", "caption", "words", "who", "clips", "scenes"]) $("#" + id).hidden = true;
+  for (const id of ["verdict", "ping", "caption", "words", "who", "clips", "scenes"]) $("#" + id).hidden = true;
   if (me.real) return finishReal(me);
   const done = me.any && finishAny(me);
   if (me.any) $("#reelbox").hidden = true;
@@ -278,6 +279,7 @@ async function finish() {
     el("ul", {}, ...weak.slice(0, 5).map((s) => el("li", {}, s.quote))),
     el("div", { className: "row" }, done?.any ? done.report : "", me.segs.length ? saver(me) : el("span", {}, "저장할 답변이 없습니다."), el("button", { type: "button", onclick: home }, "처음으로")));
   $("#end").hidden = false; view("end");
+  if (done?.any) await showReport(me.agency, me.year);      // 더 할 일이 없으니 보고서를 바로 펴 놓습니다
 }
 // 영상 기록 저장. 저장하면 에이전트가 처음부터 다시 확인합니다.
 function saver(me) {
@@ -303,12 +305,12 @@ function greet() {
 function home() {
   quiet(); live = null;
   $("#media").replaceChildren(); $("#next").replaceChildren(); $("#log").replaceChildren();
-  for (const id of ["scenes", "media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
+  for (const id of ["scenes", "media", "end", "verdict", "ping", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
   $("#box").classList.remove("finding", "planning"); searching++;
   $("#box .ways").hidden = false;
   for (const id of ["box", "mode", "hall", "today"]) $("#" + id).hidden = false;
   view("home"); $("#text").value = "";
-  greet(); tvPlay();
+  greet(); drawWatch(); tvPlay();
 }
 
 /* ---------- 소리 듣기. 유튜브, 파일, 다른 탭은 ears.js 에 있습니다 ---------- */
@@ -386,7 +388,7 @@ async function playReal(from = 0) {
     me.last = t; me.saw[1] = t; nowAsking(me, t);
     if (t - me.saw[0] > 15) me.keepSaw();
     if (!me.byCaption) return;
-    while (me.fed < lines.length && t >= end(me.fed) - 0.3) { const [at, who, , text] = lines[me.fed++]; me.textAt = at; hear(text, who, at); }
+    while (me.fed < lines.length && t >= end(me.fed) - 0.3) { const [at, who, name, text] = lines[me.fed++]; me.textAt = at; me.textWho = name; hear(text, who, at); }
     const l = lines[me.fed];
     if (l && t >= l[0]) {                             // 말하는 속도에 맞춰 한 낱말씩
       const w = l[3].split(" "), part = (t - l[0] + 0.4) / (end(me.fed) - l[0]);
@@ -502,7 +504,7 @@ $("#box").onsubmit = (e) => {
   e.preventDefault();
   if (/(^|\s)(AIza|AQ\.|sk-)[\w.-]{16,}/.test($("#text").value)) {          // 키를 잘못 붙여 넣었을 때: 어디로도 보내지 않고 지웁니다
     $("#text").value = "";
-    return fail(new Error("API 키는 여기에 넣지 마세요. 보내지 않고 지웠어요. 'add_key.command'나 'add_youtube_key.command'를 열어 거기에 넣어 주세요."));
+    return fail(new Error("비밀 키처럼 보여서 보내지 않고 지웠어요. 여기에는 찾을 국감이나 하고 싶은 말을 적어 주세요."));
   }
   const t = $("#text").value.trim(), y = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/|shorts\/))([\w-]{11})/.exec(t);
   run(() => {
@@ -544,15 +546,14 @@ $("#home").onclick = () => { home(); scrollTo(0, 0); };
 
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
-  const set = async (k, y) => { $("#keybox").close(); tubeUse(y); WEB.use(k); document.body.classList.add("warming"); home(); await refresh(); };
-  $("#keysave").onclick = () => set($("#aikey").value.trim(), $("#ytkey").value.trim()).catch(fail); $("#keyoff").onclick = () => set("", "").catch(fail); $("#keyclose").onclick = () => $("#keybox").close();
+  addEventListener("webready", () => refresh().catch(() => {}));
 }
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
 api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
 async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();
-  $("#mode").textContent = state.ears ? "AI가 영상 소리를 듣고 있습니다. 이름과 판정이 더 정확합니다." : "말은 크롬의 음성 인식이, 이름은 화면의 이름표를 읽는 AI가 적습니다. 둘 다 바로 쓸 수 있습니다.";
-  if (window.WEB) $("#mode").append(el("button", { type: "button", className: "link", onclick: () => { $("#aikey").value = WEB.key; $("#keybox").showModal(); } }, state.ai ? "내 AI 키 빼기" : "내 AI 키로 더 정확하게 듣기"));
+  $("#mode").textContent = state.ears ? "AI가 방송의 소리와 화면을 직접 듣고 보며 적습니다. 소리와 화면은 적는 동안만 AI에 보내고 저장하지 않습니다." : "말은 크롬의 음성 인식이, 이름은 화면의 이름표를 읽는 AI가 적습니다.";
+  if (document.body.dataset.view !== "report") drawWatch();
   drawDocs();
 }

@@ -1,12 +1,17 @@
 // 화면 뒤에서 파이썬을 돌리는 일꾼. 보는 사람의 브라우저 안에서만 돕니다
 import { loadPyodide } from "./py/pyodide.mjs";
-let py, call, saving = 0;
+let py, call, turn, saving = 0;
 const say = (text) => postMessage({ say: text });
 const save = () => { clearTimeout(saving); saving = setTimeout(() => py.FS.syncfs(false, () => {}), 400); };
-async function start({ key, version }) {
+// 파이썬이 부르는 것들: AI에게 묻고 기다리기, 잠깐 쉬기, 나중에 하기
+self.carry = async (url, body, wait) => (await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: AbortSignal.timeout(wait * 1000) })).text();
+self.rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+self.later = (f) => setTimeout(async () => { try { await f.callPromising(); } catch (e) { console.error(e); } f.destroy(); save(); }, 0);
+const promising = typeof WebAssembly.Suspending === "function";
+async function start({ ai, visitor, version }) {
   const base = new URL("./py/", self.location), get = async (n) => new Uint8Array(await (await fetch(new URL(n + "?v=" + version, base))).arrayBuffer());
-  const files = Promise.all(["lib.zip", "app.zip", "numpy.zip", "seed.db"].map(get));
-  py = await loadPyodide({ indexURL: base.href, env: { STORAGE_DIR: "/keep", HOME: "/home/pyodide", ...(key ? { OPENROUTER_API_KEY: key } : {}) } });
+  const open_ = ai_(ai), files = Promise.all(["lib.zip", "app.zip", "numpy.zip", "seed.db"].map(get));
+  py = await loadPyodide({ indexURL: base.href, env: { STORAGE_DIR: "/keep", HOME: "/home/pyodide" } });
   const [lib, app, num, seed] = await files, F = py.FS;
   F.mkdirTree("/keep"); F.mkdirTree("/srv"); F.mount(F.filesystems.IDBFS, {}, "/keep");
   await new Promise((ok) => F.syncfs(true, ok));
@@ -14,14 +19,16 @@ async function start({ key, version }) {
   if (!F.analyzePath("/keep/tracker.db").exists) F.writeFile("/keep/tracker.db", seed);
   py.runPython("import sys; sys.path[:0] = ['/srv/app', '/srv/site', '/srv/lib.zip']; import os; os.chdir('/srv/app')");
   call = py.runPython("exec(open('/srv/app/boot.py', encoding='utf-8').read(), globals()); call");
+  turn = py.globals.get("turn"); turn(false, visitor);
+  open_.then((on) => { if (on) { turn(true, visitor); postMessage({ ai: true }); } });          // 앱은 먼저 켜고, 중계소가 열려 있으면 그때부터 AI를 씁니다
 }
+const ai_ = (url) => (url ? fetch(url + "?ai=1", { signal: AbortSignal.timeout(20000) }).then((r) => r.json()).then((d) => !!d.ai).catch(() => false) : false);
 const ready = new Promise((ok, no) => { self.first = async (m) => { try { await start(m); ok(); postMessage({ ready: true }); } catch (e) { no(e); postMessage({ dead: String(e).slice(-600) }); } }; });
-let line = Promise.resolve();
 onmessage = ({ data: m }) => {
   if (m.start) return self.first(m.start);
-  line = line.then(() => ready).then(() => {
-    const r = call(m.method, m.path, m.body ?? undefined, m.kind ?? undefined, m.form ?? undefined).toJs();
-    postMessage({ id: m.id, status: r[0], type: r[1], body: r[2] });
+  ready.then(async () => {                                // AI를 기다리는 동안에도 다음 요청을 받습니다
+    const p = promising ? await call.callPromising(m.method, m.path, m.body ?? undefined, m.kind ?? undefined, m.form ?? undefined) : call(m.method, m.path, m.body ?? undefined, m.kind ?? undefined, m.form ?? undefined), r = p.toJs(); p.destroy();
+    postMessage({ id: m.id, status: r[0], type: r[1], body: r[2], ai: r[3] });
     if (m.method !== "GET") save();
   }).catch((e) => postMessage({ id: m.id, status: 500, type: "application/json", body: new TextEncoder().encode(JSON.stringify({ error: "문제가 생겼어요. 새로고침해 주세요." })), why: String(e).slice(-800) }));
 };

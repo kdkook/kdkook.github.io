@@ -26,7 +26,7 @@ class Reel {
     this.track.onpointerleave = () => { this.tip.hidden = true; };
     this.track.onclick = (e) => { const t = at(e), b = this.block(t); this.seek(b ? Math.max(b.at, t - 4) : t); };
     // 글쇠로도 한 사람씩 옮깁니다
-    Object.assign(this.track, { tabIndex: 0, role: "slider" }); this.track.setAttribute("aria-label", "국감 전체에서 자리 옮기기"); this.track.setAttribute("aria-valuemin", "0"); this.track.setAttribute("aria-valuemax", "100");
+    Object.assign(this.track, { tabIndex: 0, role: "slider" }); this.track.setAttribute("aria-label", "국감 전체에서 자리 옮기기"); this.track.setAttribute("aria-valuenow", "0"); this.track.setAttribute("aria-valuemin", "0"); this.track.setAttribute("aria-valuemax", "100");
     this.track.onkeydown = (e) => {
       const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
       e.preventDefault(); const bs = data.blocks, i = bs.findIndex((b) => b.end >= (this.now ?? a)), b = bs[Math.max(0, Math.min(bs.length - 1, i + d))]; if (b) this.seek(b.at);
