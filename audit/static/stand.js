@@ -5,7 +5,7 @@ async function stand() {
   const body = el("div", { className: "sbody" }), TIME = 20000;
   let W, H, on = true, heat = 0, lamp = 0, asking = 0, left = 1, run1 = 0, rec = null, hands = false, seat = 3, seats = [];
   box.replaceChildren(cv, body, el("div", { className: "splate", ariaHidden: "true" }, el("b", {}, "기상청장"), "연습"), el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"));
-  box.onclose = () => { on = false; run1++; rec?.abort?.(); window.speechSynthesis?.cancel(); ro.disconnect(); box.replaceChildren(); if (document.body.dataset.view === "home" && !$("#theater").open) tvPlay(); };
+  box.onclose = () => { on = false; run1++; rec?.abort?.(); window.speechSynthesis?.cancel(); ro.disconnect(); box.replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); };
   box.showModal(); tvStop(); window.speechSynthesis?.cancel();
 
   /* 증인석에서 올려다본 국감장. 자리와 사람은 그림이고, 실제 의원이 아닙니다 */
@@ -126,7 +126,7 @@ async function stand() {
     body.replaceChildren(el("h2", {}, got ? (k ? `${["", "한", "두"][k]} 번 되물으니 기한이 나왔습니다` : "첫 답에서 기한이 나왔습니다") : "끝까지 기한이 나오지 않았습니다"),
       el("ol", { className: "slog" }, ...log.map((x) => el("li", {}, el("p", {}, x.ask), el("p", { className: "a" }, `“${x.text}”`), el("p", { className: "sver t-" + word(x.r.label === "약속" ? "진전" : x.r.label) }, el("b", {}, x.r.label), el("span", {}, due(x.r)))))),
       s.was ? el("div", { className: "sreal" }, el("p", {}, el("b", {}, "실제 국감에서는")), el("p", {}, el("b", {}, "2025"), `“${s.was.text}”`), el("p", {}, el("b", {}, "2026"), s.now ? `“${s.now.text}”` : "회의록에서 이 문제를 묻는 말을 찾지 못했습니다")) : "",
-      el("p", { className: "row" }, el("button", { type: "button", className: "gold", onclick: pick }, "다른 질문 받아 보기"), it ? el("button", { type: "button", className: "link", onclick: () => { box.close(); theater(it).catch(fail); } }, "두 해의 영상 나란히 듣기") : "", keep));
+      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => { box.close(); const i = it || twice?.items[0]; run(() => playTwice(i, i?.topic)); } }, "앱이 이 말을 잡아내는 순간 보기"), el("button", { type: "button", className: "link", onclick: pick }, "다른 질문 받아 보기"), it ? el("button", { type: "button", className: "link", onclick: () => { box.close(); theater(it).catch(fail); } }, "두 해의 영상 나란히 듣기") : "", keep));
   };
   pick();
 }

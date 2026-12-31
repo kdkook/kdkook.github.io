@@ -43,7 +43,7 @@ function tubeHead(q, on) {
   const tab = (id, name) => el("button", { type: "button", ariaPressed: String(on === id), onclick: () => run(() => tube(q, id)) }, name);
   return el("div", { className: "chips tubetabs" }, tab("all", "유튜브"), tab("live", "지금 생중계"), tab("list", "국감 목록"));
 }
-function openPanel() { $("#plan").hidden = false; $("#box").classList.remove("planning"); $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
+function openPanel() { if ($("#plan").hidden) scrollTo(0, 0); $("#plan").hidden = false; $("#box").classList.remove("planning"); $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
 async function tube(text, tab = "", found = null, say = "") {
   const n = ++searching, key = await canFind(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
   tab ||= q !== said ? "live" : key ? "all" : found ? "list" : "all";

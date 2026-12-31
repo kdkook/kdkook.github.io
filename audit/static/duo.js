@@ -5,19 +5,21 @@ const apart = (d) => Math.round((new Date(d.days[d.year]) - new Date(d.days[d.pr
 const md = (s) => { const [, m, d] = s.split("-").map(Number); return `${m}월 ${d}일`; };
 const lit = (box, text, p) => { const w = text.split(" "), n = Math.ceil(w.length * Math.max(0, Math.min(1, p))); if (box.n !== n) { box.n = n; box.replaceChildren("“", el("b", {}, w.slice(0, n).join(" ")), n && n < w.length ? " " : "", w.slice(n).join(" "), "”"); } };
 
+const LEAD = 3;                // 그 말보다 3초 먼저 틀어, 유튜브 제목이 사라진 뒤에 말이 나오게 합니다
+
 function duoOff(me = live) { me?.duo?.(false); me?.old?.drop(); if (me) me.old = null; }
 // 그 말이 나오기 전에 작년 영상을 소리 없이 받아 두어, 갈라지는 순간 바로 나오게 합니다
 function duoReady(me, it) {
   if (me.old?.it === it) return me.old;
   me.old?.drop();
   const [from] = it.was.at, box = el("div", { className: "old", ariaHidden: "true" });
-  const frame = el("iframe", { tabIndex: -1, allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: `${twice.prev}년 ${twice.agency} 국정감사`, src: `https://www.youtube.com/embed/${twice.prev_video}?start=${from}&autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
+  const frame = el("iframe", { tabIndex: -1, allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: `${twice.prev}년 ${twice.agency} 국정감사`, src: `https://www.youtube.com/embed/${twice.prev_video}?start=${from - LEAD}&autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
   box.append(frame); (me.media || $("#media")).before(box);
   const old = me.old = { it, box, p: null, bad: false, drop() { this.gone = true; box.remove(); } };
   if (!window.YT?.Player) { old.bad = true; return old; }
   const p = new YT.Player(frame, { events: { onError: () => { old.bad = true; }, onReady: async () => {
-    old.p = p; p.mute?.(); p.playVideo?.();
-    for (let i = 0; i < 40 && !old.gone && !me.duo; i++) { if (p.getPlayerState?.() === 1) { p.pauseVideo(); p.seekTo(from, true); return; } await sleep(200); }
+    old.p = p; p.mute?.(); p.playVideo?.(); if (me.solo) return;
+    for (let i = 0; i < 40 && !old.gone && !me.duo; i++) { if (p.getPlayerState?.() === 1) { p.pauseVideo(); p.seekTo(from - LEAD, true); return; } await sleep(200); }
   } } });
   return old;
 }
@@ -48,13 +50,13 @@ async function duo(me, it, z) {
     if (resume && live === me && !me.over) { Object.assign(me, { goal: z, goalAt: Date.now(), hold: true }); p.seekTo(z, true); p.playVideo(); sleep(1800).then(() => { if (live === me && !me.over && !me.duo && !quiet && [2, 5, -1].includes(p.getPlayerState?.())) { p.mute?.(); p.playVideo(); } }); }
   };
   window.speechSynthesis?.cancel(); $("#verdict").hidden = true; stage.append(box); root.classList.add("duo"); if (!solo) scrollTo({ top: 0 }); back.focus({ preventScroll: true });
-  // 하나씩 소리로 듣습니다. 다른 쪽은 소리 없이 같은 말을 되풀이합니다
-  const turn = async (one, a, b, text, line, wait) => {
-    one.p.seekTo(a, true); one.p.playVideo(); if (!quiet) one.p.unMute?.(); one.p.setVolume?.(100);
+  // 하나씩 소리로 듣습니다. 다른 쪽은 소리 없이 이어 갑니다. 자리를 자꾸 옮기면 유튜브 제목과 단추가 화면을 가립니다
+  const turn = async (one, a, b, text, line, wait, start) => {
+    const at = one.p.getCurrentTime?.() || 0; if (at < a - LEAD - 1.5 || at > a - 0.2) one.p.seekTo(a - (start ? LEAD : 1), true); one.p.playVideo(); if (!quiet) one.p.unMute?.(); one.p.setVolume?.(100);
     const t0 = Date.now(); let ok = false, hush = false;
     while (live1()) {
       const t = one.p.getCurrentTime?.() || 0, moving = t > a + 0.15 && t < b + 2;
-      ok ||= moving;
+      if (!ok && moving) { ok = true; start?.(); }
       if (!ok && !hush && Date.now() - t0 > 2200 && one.p.getPlayerState?.() !== 1) { hush = true; one.p.mute?.(); one.p.playVideo(); }      // 소리를 저절로 켜지 못하게 하는 휴대폰에서는 소리 없이 글자와 함께 보여 줍니다
       if (one.p.bad || !ok && Date.now() - t0 > wait) return false;                 // 영상이 나오지 않으면 글로만 보여 줍니다
       if (ok) lit(line, text, (t - a + 0.4) / (b - a - 0.6));
@@ -63,25 +65,22 @@ async function duo(me, it, z) {
     }
     one.p.mute?.(); return live1();
   };
-  const loop = async (one, a, b, busy) => { while (live1()) { if (!busy() && (one.p.getCurrentTime?.() || 0) >= b - 0.2) one.p.seekTo(a, true); await sleep(200); } };
   const read = async (text, line) => { for (let i = 1; i <= 20 && live1(); i++) { lit(line, text, i / 20); await sleep(110); } };
   for (;;) {
-    let act = "old"; end.replaceChildren(el("p", { className: "gap" }, it.was.who === it.now.who ? `같은 사람에게 ${apart(d)}일 뒤 다시 들은 답입니다` : `${apart(d)}일 뒤 다시 들은 답입니다`)); box.classList.remove("done"); root.classList.add("first1"); root.classList.remove("last1"); was.n = now.n = -1; lit(was, it.was.text, 0); lit(now, it.now.text, 0);
-    p.mute?.(); p.seekTo(it.at, true); p.playVideo(); if (!on) return;
-    loop({ p }, it.at, z, () => act !== "old");
+    end.replaceChildren(el("p", { className: "gap" }, it.was.who === it.now.who ? `같은 사람에게 ${apart(d)}일 뒤 다시 들은 답입니다` : `${apart(d)}일 뒤 다시 들은 답입니다`)); box.classList.remove("done"); root.classList.add("first1"); root.classList.remove("last1"); was.n = now.n = -1; lit(was, it.was.text, 0); lit(now, it.now.text, 0);
+    const near = () => { p.mute?.(); p.seekTo(Math.max(0, it.at - (to - from) - 0.8), true); p.playVideo(); };          // 작년 말이 끝날 때쯤 올해 말이 나오도록 맞춰 둡니다
+    near(); if (!on) return;
     for (let i = 0; i < (solo ? 45 : 25) && !old.p && !old.bad && live1(); i++) await sleep(200);
-    const heard = old.p && !old.bad && await turn(old, from, to, it.was.text, was, 6000);
+    const heard = old.p && !old.bad && await turn(old, from, to, it.was.text, was, 9000, near);
     if (!live1()) return;
     if (!heard) { old.box.classList.add("bad"); old.box.replaceChildren(el("p", {}, `${d.prev}년 영상을 불러오지 못했습니다. `, el("a", { href: `https://www.youtube.com/watch?v=${d.prev_video}&t=${from}s`, target: "_blank", rel: "noopener" }, "유튜브에서 보기"))); await read(it.was.text, was); }
-    else loop(old, from, to, () => act === "old");
-    act = "now"; root.classList.replace("first1", "last1"); await sleep(350);
+    root.classList.replace("first1", "last1"); await sleep(350);
     if (!await turn({ p }, it.at, z, it.now.text, now, 6000) && live1()) await read(it.now.text, now);
     if (!live1()) return;
-    lit(was, it.was.text, 1); lit(now, it.now.text, 1); act = "end"; root.classList.remove("last1"); box.classList.add("done");
+    lit(was, it.was.text, 1); lit(now, it.now.text, 1); root.classList.remove("last1"); box.classList.add("done");
     let more = null; const left = el("i");
     const again = new Promise((go) => { more = go; });
-    end.replaceChildren(el("strong", {}, VERDICT[it.status]), el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
-    loop({ p }, it.at, z, () => act !== "end");
+    end.replaceChildren(el("strong", {}, VERDICT[it.status]), solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => { root.close(); rush().catch(fail); } }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
     const next = solo ? await again : await Promise.race([again, (async () => { for (let s = 0; s < 120 && live1(); s++) { if (box.matches(":hover")) s = Math.min(s, 40); left.style.width = `${100 - s / 1.2}%`; await sleep(100); } return "back"; })()]);
     if (!live1()) return;
     if (next === "back") return me.duo?.();
@@ -95,7 +94,7 @@ async function theater(it) {
   const root = $("#theater"), media = el("div", { className: "media" }), stage = el("div", { className: "tstage" }, media);
   const me = { solo: true, root, stage, media, did: new Set(), player: { bad: true, seekTo() {}, playVideo() {} } };
   root.replaceChildren(stage, el("button", { type: "button", className: "rx", onclick: () => root.close() }, "닫기"));
-  root.onclose = () => { me.over = true; me.old?.drop(); root.classList.remove("duo", "first1", "last1"); root.replaceChildren(); if (document.body.dataset.view === "home") tvPlay(); };
+  root.onclose = () => { me.over = true; me.old?.drop(); root.classList.remove("duo", "first1", "last1"); root.replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); };
   root.showModal(); tvStop();
   const still = () => { media.classList.add("bad"); media.replaceChildren(el("p", {}, `${twice.year}년 영상을 불러오지 못했습니다. `, el("a", { href: `https://www.youtube.com/watch?v=${twice.video}&t=${Math.floor(it.at)}s`, target: "_blank", rel: "noopener" }, "유튜브에서 보기"))); };
   try {

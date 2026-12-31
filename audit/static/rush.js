@@ -31,7 +31,7 @@ async function rush() {
     for (; li < lines.length; li++) { says++; if (lines[li][1] === "agency") wills += will(lines[li][3]); } names.forEach((n) => seen.add(n)); count1(); nSame.textContent = moments.length;
     fin.replaceChildren(el("h2", {}, `7시간에서 다시 볼 곳은 ${moments.length}군데입니다`), el("p", {}, `작년 답변 ${d.twice.items.length}개 가운데 ${moments.length}개가 올해 다시 나왔습니다. 누르면 두 해의 영상을 나란히 봅니다.`),
       el("ul", {}, ...moments.map((i) => el("li", {}, el("button", { type: "button", className: "t-" + word(i.status === "진전 있음" ? "진전" : "조건부"), onclick: () => { box.close(); theater(i).catch(fail); } }, el("small", {}, dayClock(i.at)), el("b", {}, i.topic), el("span", {}, SAME[i.status]))))),
-      el("p", { className: "row" }, el("button", { type: "button", className: "link", onclick: () => { box.close(); $("#full").click(); } }, "채워진 보고서 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); rush().catch(fail); } }, "다시 돌리기")));
+      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => { box.close(); stand().catch(fail); } }, "나라면 뭐라고 답할까요?"), el("button", { type: "button", className: "link", onclick: () => { box.close(); $("#full").click(); } }, "채워진 보고서 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); rush().catch(fail); } }, "다시 돌리기")));
   };
   const count1 = () => { nMem.textContent = `${seen.size}명`; nSay.textContent = says.toLocaleString(); nWill.textContent = `${wills}번`; };
   box.onclick = (ev) => { if (!ended && ev.target.tagName !== "BUTTON") hold = Math.min(hold, 1); };      // 누르면 멈춘 자리에서 바로 넘어갑니다
@@ -74,5 +74,5 @@ async function rush() {
   };
   requestAnimationFrame(draw);
 }
-$("#rush").addEventListener("close", () => { $("#rush").replaceChildren(); if (document.body.dataset.view === "home" && !$("#theater").open) tvPlay(); });
+$("#rush").addEventListener("close", () => { $("#rush").replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); });
 $("#torush").onclick = () => run(rush);
