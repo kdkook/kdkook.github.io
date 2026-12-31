@@ -23,7 +23,7 @@ function done() {
 }
 function progress() {
   const d = done(), left = PARTS.filter(([k]) => !d[k]).length;
-  $("#rleft").textContent = left ? `사람이 쓸 곳 ${left}군데가 남았습니다` : "다 채웠습니다";
+  $("#rleft").textContent = left ? `직접 쓸 칸이 ${left}개 남았습니다` : "다 채웠습니다";
   document.querySelectorAll("#rnav a").forEach((a) => a.classList.toggle("ok", d[a.dataset.k]));
 }
 const part = (k, title, note, ...kids) => el("section", { className: "part", id: "r-" + k }, el("h3", {}, title), note ? el("p", { className: "rnote" }, note) : "", ...kids);

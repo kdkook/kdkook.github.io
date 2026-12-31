@@ -143,12 +143,12 @@ function wrapUp(d, { agency, year, extra = [] }) {
   };
   draw();
   box.replaceChildren(el("h2", {}, `다시 확인할 문제 ${n}개가 남았어요`),
-    el("div", { className: "wrap" }, list, el("div", { className: "pad" }, el("p", { className: "cap" }, "기관에 보낼 질문 초안이에요. 내 생각대로 고쳐 쓰세요"), askBox, el("div", { className: "row" }, cp, again), trace, text, got,
+    el("div", { className: "wrap" }, list, el("div", { className: "pad" }, el("p", { className: "cap" }, "기관에 이렇게 물어보면 어떨까요? 생각대로 고쳐 쓰세요"), askBox, el("div", { className: "row" }, cp, again), trace, text, got,
       el("div", { className: "row" }, name, leave, next))),
     el("div", { className: "row foot" }, ...extra));
   const done = live?.log.filter(acted).length, kept = done ? `체크한 ${done}개는 기억해 둘게요. ` : "";
-  senior(kept + (d.minutes ? `올해 회의록과 미리 견줘 봤어요. ${n}개는 더 확인해야 해요. 질문 초안을 적어 뒀으니, 읽어 보고 고쳐 쓰세요.`
-    : `들은 부분에서는 ${n}개를 더 확인해야 해요. 질문 초안을 적어 뒀으니, 읽어 보고 고쳐 쓰세요.`));
+  senior(kept + (d.minutes ? `올해 회의록과 미리 비교해 봤어요. ${n}개는 더 확인해야 해요. 물어볼 말을 적어 뒀으니 읽어 보고 고쳐 쓰세요.`
+    : `오늘 들은 데까지는 ${n}개를 더 확인해야 해요. 물어볼 말을 적어 뒀으니 읽어 보고 고쳐 쓰세요.`));
 }
 
 // "없다"고 말하기 전에: 추적 에이전트가 회의록 전체를 다시 뒤지고, 검증 에이전트가 확인하는 과정을 그대로 보여 줍니다.

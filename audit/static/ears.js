@@ -93,7 +93,7 @@ function listVideos(d) {
   box.replaceChildren(tubeHead(d.q || "", "list"), el("p", { className: "ptitle" }, d.total ? `${d.what} 국감 영상 ${d.total}개` : `${d.what} 국감 영상은 목록에 없습니다`), d.note ? el("p", { className: "vnote" }, d.note) : "",
     el("div", { className: "chips" }, ...d.years.map((n) => chip(`${n}년`, d.year === n, () => pick(n, d.com)))), el("div", { className: "chips" }, ...d.coms.map((c) => chip(c + "위", d.com === c, () => pick(y, c)))),
     el("ul", { className: "videos" }, ...d.items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => open1(v) }, el("span", {}, `${d.year ? "" : v.year + "년 "}${v.date}`), el("em", {}, v.com + "위"), el("b", {}, v.org), el("i", {}, v.part ? v.part + "부" : ""))))),
-    el("p", { className: "vnote" }, ...(d.old ? [`${d.year}년 국감은 국회방송 유튜브에 ${d.total ? "일부만" : "거의"} ${d.total ? "있습니다" : "없습니다"}. `, el("a", { href: d.old, target: "_blank", rel: "noopener" }, "국회 영상회의록"), "에서 영상을 연 다음 이 앱의 ‘다른 방법’에서 ‘다른 탭의 영상’을 눌러 그 탭을 고르세요. "] : ["국회방송 유튜브의 2020~2026년 국감입니다. 생중계나 여기 없는 영상은 ", el("a", { href: d.search, target: "_blank", rel: "noopener" }, "유튜브에서 찾아"), " 주소를 붙여 넣으세요. "]), el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기")));
+    el("p", { className: "vnote" }, ...(d.old ? [`${d.year}년 국감은 국회방송 유튜브에 ${d.total ? "일부만" : "거의"} ${d.total ? "있습니다" : "없습니다"}. `, el("a", { href: d.old, target: "_blank", rel: "noopener" }, "국회 영상회의록"), "에서 영상을 연 다음 이 앱의 ‘다른 방법’에서 ‘다른 탭의 영상 듣기’를 눌러 그 탭을 고르세요. "] : ["국회방송이 유튜브에 올린 2020~2026년 국감입니다. 여기 없는 영상은 ", el("a", { href: d.search, target: "_blank", rel: "noopener" }, "유튜브에서 찾아"), " 주소를 붙여 넣으세요. "]), el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기")));
   openPanel();
 }
 async function plan(src) {
@@ -102,7 +102,7 @@ async function plan(src) {
   const agency = el("input", { value: d.agency || (d.kind === "국정감사" ? "" : src.channel || ""), placeholder: "예: 법무부", maxLength: 40, ariaLabel: "기관이나 회의" }), year = el("input", { value: d.year || YEAR(), inputMode: "numeric", maxLength: 4, ariaLabel: "연도" }), past = el("p", { className: "ppast", ariaLive: "polite" });
   const show = async () => {
     const r = agency.value.trim() ? await post("hearing/look", { title: planned.title || "-", agency: agency.value, year: Number(year.value) || 0 }) : { past: null };
-    past.replaceChildren(...(r.past ? [`${r.past.year}년 ${r.agency} 답변 ${r.past.n}개와 견주면서 듣습니다.`] : d.kind !== "국정감사" ? ["국정감사가 아닌 영상도 같은 방법으로 듣고 받아 적습니다. 기관의 답변이 나오면 판정합니다."] : ["지난 회의록이 없어도 듣고, 판정하고, 보고서를 씁니다. 넣으면 작년 답변과 견줍니다.", pastOffer(() => agency.value.trim(), () => Number(year.value), show)]));
+    past.replaceChildren(...(r.past ? [`${r.past.year}년 ${r.agency} 답변 ${r.past.n}개와 비교하면서 봅니다.`] : d.kind !== "국정감사" ? ["국정감사가 아니어도 똑같이 받아 적습니다. 보고서에는 위에 적은 이름으로 남습니다."] : ["작년 회의록이 있으면 넣어 주세요. 작년 답변과 비교해 드립니다. 없어도 시작할 수 있습니다.", pastOffer(() => agency.value.trim(), () => Number(year.value), show)]));
   };
   agency.onchange = year.onchange = () => show().catch(fail);
   const go = async () => {
@@ -113,10 +113,11 @@ async function plan(src) {
   box.replaceChildren(el("p", { className: "ptitle" }, planned.title || "제목을 읽지 못했습니다. 기관과 연도를 적어 주세요."),
     el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), el("button", { type: "button", className: "primary gold", onclick: () => run(go) }, "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), past);
   for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(go); } };
-  $("#box").classList.remove("finding"); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
+  if (src.video) box.prepend(el("img", { className: "shot", src: `https://i.ytimg.com/vi/${src.video}/mqdefault.jpg`, alt: "", onerror: (e) => e.target.remove() }));
+  $("#box").classList.remove("finding"); $("#box").classList.add("planning"); scrollTo(0, 0); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
   await show(); if (!agency.value) agency.focus();
 }
-function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").classList.remove("finding"); $("#plan").hidden = true; $("#box .ways").hidden = false; $("#hi").hidden = false; if (document.body.dataset.view === "home") $("#today").hidden = false; }
+function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").classList.remove("finding", "planning"); $("#plan").hidden = true; $("#box .ways").hidden = false; $("#hi").hidden = false; if (document.body.dataset.view === "home") $("#today").hidden = false; }
 
 /* ---------- 듣기 ---------- */
 function line(me, l) {

@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12141a">
+<meta name="theme-color" content="#f3f5f7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='%23e8cd96'%3E%3Ccircle cx='16' cy='23' r='2.4'/%3E%3Ccircle cx='8' cy='20' r='1.7'/%3E%3Ccircle cx='11' cy='13.5' r='1.7'/%3E%3Ccircle cx='16' cy='11' r='1.7'/%3E%3Ccircle cx='21' cy='13.5' r='1.7'/%3E%3Ccircle cx='24' cy='20' r='1.7'/%3E%3C/g%3E%3C/svg%3E">
 <title>"검토하겠습니다" 추적기</title>
-<link rel="stylesheet" href="static/style.css?v=200d284982">
+<meta name="description" content="국정감사를 지켜보는 시민 모니터 봉사자의 앱. 영상을 틀어 두면 받아 적고, 작년 답변을 찾아 주고, 모니터 보고서를 채웁니다.">
+<link rel="stylesheet" href="static/style.css?v=0146b5d65a">
 </head>
-<body data-view="home">
+<body data-view="home" class="first">
 <header class="top">
   <h1><button type="button" id="home">“검토하겠습니다” 추적기</button></h1>
   <nav>
     <button type="button" id="toreport" hidden>모니터 보고서</button>
     <button type="button" id="torecords" hidden>지난 기록</button>
-    <button type="button" id="toknow">선배의 기준</button>
+    <button type="button" id="toknow">판단 기준</button>
   </nav>
 </header>
 
@@ -25,12 +26,15 @@
         <canvas id="hall" aria-hidden="true"></canvas>
 
         <form id="box" class="intro">
-          <h2>작년 국감을 기억하는<br>선배가 옆에 앉습니다</h2>
+          <div class="say">
+            <h2>국정감사를 틀어 두면<br>모니터 보고서가 채워집니다</h2>
+            <p>국정감사를 지켜보는 시민 모니터 봉사자의 앱입니다. 받아 적기, 시간 재기, 작년 답변 찾기는 앱이 하고, 평가는 봉사자가 합니다.</p>
+          </div>
           <div class="bar">
             <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
-            <label class="sr" for="text">찾을 영상, 유튜브 링크, 또는 하고 싶은 말</label>
-            <textarea id="text" rows="1" placeholder="보고 싶은 국감이나 영상 찾기"></textarea>
-            <button type="submit" id="go">시작</button>
+            <label class="sr" for="text">찾을 국감, 유튜브 주소, 또는 하고 싶은 말</label>
+            <textarea id="text" rows="1" placeholder="어떤 국감을 보시나요?"></textarea>
+            <button type="submit" id="go">찾기</button>
           </div>
           <div id="plan" class="plan" hidden></div>
           <p id="hi" class="hi" aria-live="polite" hidden></p>
@@ -39,24 +43,28 @@
             <label>연도 <input id="year" inputmode="numeric" placeholder="2025"></label>
           </div>
           <div class="ways">
-            <button type="button" id="real"><svg viewBox="0 0 20 20"><path d="M7 4.8v10.4l8.4-5.2z"/></svg>예시로 보기: 기상청 국감</button>
-            <button type="button" id="onair">지금 생중계</button>
-            <button type="button" id="find">국감 영상 찾기</button>
-            <button type="button" id="memo">손메모 넣기</button>
+            <button type="button" id="onair"><i></i>지금 생중계</button>
+            <button type="button" id="find">국감 목록에서 고르기</button>
+            <button type="button" id="memo">손메모 옮기기</button>
             <button type="button" id="more" aria-expanded="false" aria-controls="moreways">다른 방법</button>
           </div>
           <div class="ways small" id="moreways" hidden>
-            <button type="button" id="tab">다른 탭의 영상</button>
+            <button type="button" id="tab">다른 탭의 영상 듣기</button>
             <button type="button" id="mic">마이크로 듣기</button>
-            <button type="button" id="sample">대본 예시</button>
+            <button type="button" id="sample">연습용 대본</button>
             <label class="base" id="basebox" hidden>비교할 지난 국감 <select id="base"></select></label>
           </div>
         </form>
 
-        <div id="today" class="today" hidden>
-          <p><span><b>예시: 2026년 10월 8일 기상청 국정감사</b> 막대 하나가 의원 한 사람의 질의입니다</span><span>누르면 거기부터 봅니다</span></p>
-          <div id="todayreel" class="reel"></div>
-        </div>
+        <section id="sheet" class="sheet" aria-label="앱이 채운 모니터 보고서의 예">
+          <p>2026년도 국정감사</p>
+          <h3>기상청 모니터 보고서</h3>
+          <div class="srow"><h4>질의 시간</h4><ul id="sbars"></ul></div>
+          <div class="srow"><h4>올해 답변</h4><div><blockquote>“지원할 수 있는 방안을 강구하도록 하겠습니다.”</blockquote><small><b class="t-조건부">조건부 검토</b>오후 12:08, 박정 위원 질의</small></div></div>
+          <div class="srow"><h4>작년 답변</h4><div><blockquote>“지원하는 체계들도 마련하도록 하겠습니다.”</blockquote><small><b class="t-조건부">조건부 검토</b>2025년 10월 17일, 같은 문제</small></div></div>
+          <div class="srow mine"><h4>평가와 소감</h4><p><span>봉사자가 직접 씁니다</span></p></div>
+          <button type="button" id="full" class="link">이 보고서 전체 보기</button>
+        </section>
         <div id="media" class="media" hidden></div>
         <p id="who" class="who" hidden></p>
         <div id="words" class="words" hidden></div>
@@ -73,7 +81,6 @@
       <div id="clips" class="clips" hidden></div>
       <p id="error" class="error" role="alert" hidden></p>
       <p id="progress" class="progress" aria-live="polite" hidden></p>
-      <p id="mode" class="mode"></p>
     </section>
 
     <aside class="list">
@@ -105,10 +112,59 @@
     <ul id="docs" class="docs"></ul>
     <div id="result"></div>
   </section>
+  <div id="work">
+    <section class="jobs" aria-labelledby="jobst">
+      <h2 id="jobst">봉사자가 하던 일이 이렇게 바뀝니다</h2>
+      <div class="job head" aria-hidden="true"><span></span><span>손으로 할 때</span><span>앱을 켜 두면</span></div>
+      <article class="job">
+        <h3>국감 전</h3>
+        <p class="was">작년에 무슨 답이 나왔는지 결과보고서를 찾아 읽습니다. 처음 온 봉사자는 어디서부터 봐야 할지 모릅니다.</p>
+        <div class="is"><p>작년 회의록을 넣으면 기관이 한 답변이 문제별로 정리됩니다.</p>
+          <ul class="ex ledger3"><li><b>슈퍼컴퓨터 6호기 도입</b><span>“내년 여름 정도에 6호기의 초기분을 들여오는 것을 목표로 하고 있습니다.”</span><em class="t-약속">약속</em></li><li><b>날씨 유튜버 대책</b><span>“제도권 안으로 들어올 수 있는 부분들도 검토를 하겠습니다.”</span><em class="t-조건부">조건부 검토</em></li></ul></div>
+      </article>
+      <article class="job">
+        <h3>보는 동안</h3>
+        <p class="was">화면을 보면서 말을 받아 적고, 의원마다 몇 분을 물었는지 시계로 잽니다. 적다가 다음 말을 놓칩니다.</p>
+        <div class="is"><p>누가 언제 무슨 말을 했는지 앱이 받아 적고 시간을 더합니다. 봉사자는 맞는지 눌러 줍니다.</p>
+          <div class="ex heard1"><small>오후 12:08</small><b>기상청장</b><span>“실패한 것도 다시 들여다보고 발굴하고 지원할 수 있는 방안을 강구하도록 하겠습니다.”</span><i>맞아요</i><i>달라요</i></div></div>
+      </article>
+      <article class="job">
+        <h3>같은 답이 나올 때</h3>
+        <p class="was">“검토하겠습니다”가 작년에도 나온 말인지 그 자리에서는 알기 어렵습니다.</p>
+        <div class="is"><p>작년에 들은 말이면 바로 알려 주고, 두 해의 답을 나란히 보여 줍니다.</p>
+          <div class="ex pair2"><div><small>2025년</small><span>“지원하는 체계들도 마련하도록 하겠습니다.”</span></div><div><small>2026년</small><span>“지원할 수 있는 방안을 강구하도록 하겠습니다.”</span></div><p>이 말, 2025년에도 했어요. 그런데 기관이 2026년 4월에 낸 처리결과에는 “기상장비 상용화를 위한 전주기 지원체계 수립 추진(’26.5.)”이라고 적혀 있어요. 어떻게 됐는지 물어볼 만해요.</p></div></div>
+      </article>
+      <article class="job">
+        <h3>보고서 쓸 때</h3>
+        <p class="was">메모를 다시 읽으면서 시간, 질의 내용, 답변 예를 한 칸씩 옮겨 적습니다.</p>
+        <div class="is"><p>아는 칸은 채워져 있습니다. 읽고 고친 다음 엑셀로 받아서 냅니다.</p>
+          <ul class="ex fill"><li>의원별 질의 시간</li><li>질의에서 나온 말</li><li>기관의 답변</li><li>작년 답변과 비교</li><li class="me">주요 이슈 고르기</li><li class="me">의원별 평가</li><li class="me">추천과 소감</li></ul>
+          <p class="key"><span>앱이 채우는 칸</span><span class="me">봉사자가 쓰는 칸</span></p></div>
+      </article>
+      <article class="job">
+        <h3>봉사가 끝나면</h3>
+        <p class="was">해마다 봉사자가 바뀌고, 배운 요령은 그 사람과 함께 떠납니다.</p>
+        <div class="is"><p>한마디 남겨 두면 다음 봉사자가 같은 말을 들을 때 앱이 대신 전합니다.</p>
+          <p class="ex left1">“강구하겠다고 하면 꼭 언제까지인지 물어보세요.”</p></div>
+      </article>
+    </section>
+
+    <section class="trial2" aria-labelledby="tryt">
+      <h2 id="tryt">국감 하나를 통째로 넣어 두었습니다</h2>
+      <p>2026년 10월 8일 기상청 국정감사입니다. 막대 하나가 의원 한 사람의 질의이고, 누르면 거기부터 재생됩니다.</p>
+      <div id="today" class="today" hidden><div id="todayreel" class="reel"></div></div>
+      <div class="row"><button type="button" id="real" class="primary">기상청 국감 틀어 보기</button><button type="button" id="full2">다 채워진 보고서 보기</button></div>
+    </section>
+
+    <footer class="foot2">
+      <p id="mode" class="mode"></p>
+      <p>국정감사 모니터 봉사를 세 해 한 사람이 만들었습니다. 특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않으며, 기관이 정말 고쳤는지는 사람이 확인해야 합니다.</p>
+    </footer>
+  </div>
 </main>
 
 <dialog id="know" aria-labelledby="ktitle">
-  <h2 id="ktitle">선배의 기준</h2>
+  <h2 id="ktitle">앱이 판단하는 기준</h2>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" data-know="criteria">판정 기준</button>
     <button type="button" role="tab" data-know="ontology">용어 사전</button>
@@ -129,7 +185,7 @@
 </dialog>
 
 <dialog id="memobox" aria-labelledby="mtitle">
-  <h2 id="mtitle">손메모를 선배의 기억으로</h2>
+  <h2 id="mtitle">손메모 옮기기</h2>
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
@@ -141,16 +197,16 @@
   <label>유튜브 검색 키 <input id="ytkey" type="password" autocomplete="off" spellcheck="false" placeholder="없으면 비워 두세요"></label>
   <div class="row"><button type="button" id="keysave" class="primary">켜기</button><button type="button" id="keyoff">키 지우기</button><button type="button" id="keyclose">닫기</button></div>
 </dialog>
-<script src="engine.js?v=200d284982" data-v="200d284982"></script>
-<script src="static/common.js?v=200d284982"></script>
-<script src="static/records.js?v=200d284982"></script>
-<script src="static/hall.js?v=200d284982"></script>
-<script src="static/reel.js?v=200d284982"></script>
-<script src="static/live.js?v=200d284982"></script>
-<script src="static/ears.js?v=200d284982"></script>
-<script src="static/tube.js?v=200d284982"></script>
-<script src="static/senior.js?v=200d284982"></script>
-<script src="static/report.js?v=200d284982"></script>
-<script src="static/memo.js?v=200d284982"></script>
+<script src="engine.js?v=0146b5d65a" data-v="0146b5d65a"></script>
+<script src="static/common.js?v=0146b5d65a"></script>
+<script src="static/records.js?v=0146b5d65a"></script>
+<script src="static/hall.js?v=0146b5d65a"></script>
+<script src="static/reel.js?v=0146b5d65a"></script>
+<script src="static/live.js?v=0146b5d65a"></script>
+<script src="static/ears.js?v=0146b5d65a"></script>
+<script src="static/tube.js?v=0146b5d65a"></script>
+<script src="static/senior.js?v=0146b5d65a"></script>
+<script src="static/report.js?v=0146b5d65a"></script>
+<script src="static/memo.js?v=0146b5d65a"></script>
 </body>
 </html>

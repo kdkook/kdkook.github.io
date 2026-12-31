@@ -57,7 +57,7 @@ async function watch(id) {
   } finally { box.hidden = true; }
 }
 
-/* ---------- 선배의 기준: 판정 기준, 용어 사전, 규칙, 시험 점수 ---------- */
+/* ---------- 판단 기준: 판정 기준, 용어 사전, 규칙, 시험 점수 ---------- */
 let know = null;
 const kerr = (e) => { $("#kerr").textContent = e ? e.message : ""; $("#kerr").hidden = !e; };
 async function openKnow(name) {

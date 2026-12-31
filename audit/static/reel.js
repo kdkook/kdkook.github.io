@@ -51,3 +51,12 @@ class Reel {
     }));
   }
 }
+
+// 첫 화면의 보고서: 실제로 채운 값에서 질의한 차례대로 네 사람만
+api("reel").then((d) => {
+  const by = new Map();
+  for (const b of d.blocks) by.set(b.who, (by.get(b.who) || 0) + b.end - b.at);
+  const top = [...by].slice(0, 4), max = Math.max(...top.map(([, t]) => t));
+  $("#sbars").replaceChildren(...top.map(([w, t], i) => { const bar = el("i"); bar.style.width = t / max * 100 + "%"; bar.style.setProperty("--n", i); return el("li", {}, el("b", {}, short(w)), el("span", {}, bar), el("small", {}, spoke(t))); }), el("li", { className: "rest2" }, `그 밖에 의원 ${by.size - 4}명`));
+}).catch(() => {});
+setTimeout(() => document.body.classList.remove("first"), 5000);

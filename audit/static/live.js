@@ -14,7 +14,7 @@ function drawPast() {
   $("#clips").hidden = (!me.past.length && (!me.any || me.kind !== "국정감사")) || me.over || !!pins;
   if (pins) return drawPins(me, first, row);
   if (!me.past.length) {
-    if (me.any && !me.over) $("#clips").replaceChildren(el("p", {}, "작년 회의록을 넣으면 여기서부터 작년 답변과 견줍니다."), pastOffer(() => me.agency, () => me.year, () => addPast(me)));
+    if (me.any && !me.over) $("#clips").replaceChildren(el("p", {}, "작년 회의록을 넣으면 지금부터 작년 답변과 비교합니다."), pastOffer(() => me.agency, () => me.year, () => addPast(me)));
     return;
   }
   const hot = (p) => 4 * (me.cur === p.id) + 3 * !!me.results[p.id] + 2 * first(p) + !!me.spots?.[p.topic], list = [...me.past].sort((a, b) => hot(b) - hot(a));
@@ -58,7 +58,7 @@ async function keep(me, r, ok, other = false) {                   // 누르는 �
   r.ok = ok; r.was = was; r.open = false;
   const d = await post(`live/${me.sid}/check`, { id: r.id, seg: r.seg, at: r.at ?? null, text: r.text, was, label: r.label || "", ok, other, memo: r.memo, year: me.year || YEAR() });
   r.id = d.id;
-  if (other) { delete me.results[r.past_id]; r.past_id = r.status = null; me.cur = null; $("#verdict").hidden = true; senior("고쳐 주셔서 고마워요. 작년 답변과는 견주지 않을게요."); }
+  if (other) { delete me.results[r.past_id]; r.past_id = r.status = null; me.cur = null; $("#verdict").hidden = true; senior("고쳐 주셔서 고마워요. 작년 답변과는 비교하지 않을게요."); }
   if (ok !== null && r.past_id) { r.status = d.status; if (d.status) me.results[r.past_id] = d.status; else delete me.results[r.past_id]; }
   me.reel?.dots(me.log);
   if (fresh && live === me && me.memory) { me.memory.checks += 1; dots($("#sface"), size(me.memory), 1); $("#smem").textContent = counted(me.memory); }
@@ -254,9 +254,9 @@ async function finish() {
   }
   const said = me.segs.filter(Boolean), weak = said.filter((s) => s.label === "조건부 검토" || s.label === "회피");
   $("#end").replaceChildren(
-    el("h2", {}, said.length ? `답변 ${said.length}개 중 ${weak.length}개는 조건부 검토나 회피였습니다` : "판정할 답변을 듣지 못했습니다"),
+    el("h2", {}, said.length ? `답변 ${said.length}개 중 ${weak.length}개는 조건부 검토나 회피였습니다` : "기관의 답변이 아직 나오지 않았습니다"),
     el("ul", {}, ...weak.slice(0, 5).map((s) => el("li", {}, s.quote))),
-    el("div", { className: "row" }, done?.any ? done.report : "", me.segs.length ? saver(me) : el("span", {}, "들은 답변이 없어 저장할 기록이 없습니다."), el("button", { type: "button", onclick: home }, "처음으로")));
+    el("div", { className: "row" }, done?.any ? done.report : "", me.segs.length ? saver(me) : el("span", {}, "저장할 답변이 없습니다."), el("button", { type: "button", onclick: home }, "처음으로")));
   $("#end").hidden = false; view("end");
 }
 // 영상 기록 저장. 저장하면 에이전트가 처음부터 다시 확인합니다.
@@ -275,14 +275,16 @@ function greet() {
   if (mine("hello") === "반가워요.") { mine("me", ""); mine("hello", ""); }          // 예전 버전이 인사만 하고 넘긴 말
   const used = state.thanks?.used, back = used ? `${mine("name")} 님, 또 오셨네요. 남겨 주신 말을 제가 ${used}번 썼어요. ` : "";
   const hello = back ? back + mine("hello").replace(/^(처음이시군요\. 어려운 말이 나오면 제가 바로 풀어 드릴게요\.|반가워요\.)\s*/, "") : mine("hello");
-  $("#hi").replaceChildren(...(hello ? [hello, " ", el("button", { type: "button", onclick: () => { mine("me", ""); mine("hello", ""); greet(); $("#text").focus(); } }, "소개 다시 하기")] : ["처음 오셨다면 소개해 주세요. ", el("button", { type: "button", onclick: () => { $("#text").value = "처음 왔고 재난 문제가 궁금해요"; $("#text").focus(); } }, "예: 처음 왔고 재난 문제가 궁금해요")]));
+  const eg = (t) => el("button", { type: "button", onclick: () => { $("#text").value = t; $("#box").requestSubmit(); } }, t);
+  $("#hi").replaceChildren(...(hello ? [hello, " ", el("button", { type: "button", onclick: () => { mine("me", ""); mine("hello", ""); greet(); $("#text").focus(); } }, "소개 다시 하기")] : ["이렇게 적어 보세요", eg("2026년 기재위 국감"), eg("기상청 국정감사"), eg("처음 왔고 재난 문제가 궁금해요")]));
+  $("#hi").classList.toggle("eg", !hello);
   $("#hi").hidden = false;
 }
 function home() {
   quiet(); live = null;
   $("#media").replaceChildren(); $("#next").replaceChildren(); $("#log").replaceChildren();
-  for (const id of ["media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan"]) $("#" + id).hidden = true;
-  $("#box").classList.remove("finding"); searching++;
+  for (const id of ["media", "end", "verdict", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
+  $("#box").classList.remove("finding", "planning"); searching++;
   $("#box .ways").hidden = false;
   for (const id of ["box", "mode", "hall", "today"]) $("#" + id).hidden = false;
   view("home"); $("#text").value = "";
@@ -315,7 +317,7 @@ async function playMic() {
 // 영상을 어디로 옮겨도 그 자리의 말을 듣습니다. 판정과 대조는 말이 나오는 그 자리에서 합니다.
 // '소리로 직접 듣기'를 누르면 회의록 대신 실제 소리를 인식합니다.
 const youtubeApi = () => window.YT?.Player ? Promise.resolve() : new Promise((ok, no) => {
-  const bad = () => no(new Error("유튜브에 연결하지 못했어요. 인터넷을 확인하거나 '다른 방법'에서 '대본 예시'를 눌러 주세요."));
+  const bad = () => no(new Error("유튜브에 연결하지 못했어요. 인터넷을 확인하거나 '다른 방법'에서 '연습용 대본'을 눌러 주세요."));
   window.onYouTubeIframeAPIReady = ok;
   document.head.append(el("script", { src: "https://www.youtube.com/iframe_api", onerror: bad }));
   setTimeout(bad, 10000);
@@ -442,7 +444,7 @@ async function playSample() {
 /* ---------- 입력창 하나 ---------- */
 async function run(job) {
   fail(); $("#answer").hidden = true;
-  const btns = document.querySelectorAll("#box button, #box input[type=file]");
+  const btns = document.querySelectorAll("#box button, #box input[type=file], #full, #full2, #real");
   btns.forEach((b) => { b.disabled = true; });
   try { await job(); } catch (e) { fail(e); if (e.need) $("#need").hidden = false; }
   btns.forEach((b) => { b.disabled = false; });
@@ -463,7 +465,7 @@ async function submit(file) {
   if (d.kind === "answer") {
     $("#text").value = "";
     const more = d.cites.length + d.notes.length + (d.spots || []).length;
-    $("#hi").replaceChildren(el("b", {}, d.answer), d.q ? el("button", { type: "button", onclick: () => run(() => tube(d.q)) }, "유튜브에서 찾기") : ""); $("#hi").hidden = false;                // 선배의 대답은 입력창 바로 아래에
+    $("#hi").classList.remove("eg"); $("#hi").replaceChildren(el("b", {}, d.answer), d.q ? el("button", { type: "button", onclick: () => run(() => tube(d.q)) }, "유튜브에서 찾기") : ""); $("#hi").hidden = false;                // 선배의 대답은 입력창 바로 아래에
     $("#answer").replaceChildren(el("div", { className: "reply" }, el("p", {}, d.answer), ...replies(d)));
     $("#answer").hidden = !more; if (more) $("#answer").scrollIntoView({ block: "center" });
     return;
@@ -486,7 +488,7 @@ $("#box").onsubmit = (e) => {
       const at = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
       return y[1] === "NnqpPyK58Ik" ? playReal(at) : plan({ video: y[1], go: (h) => playYouTube(h, at) });      // 회의록을 맞춰 둔 영상이면 바로 봅니다
     }
-    if (/^https?:\/\/\S+$/.test(t)) throw new Error("유튜브가 아닌 사이트는 그 사이트에서 영상을 연 다음 '다른 방법'에서 '다른 탭의 영상'을 눌러 주세요.");
+    if (/^https?:\/\/\S+$/.test(t)) throw new Error("유튜브가 아닌 사이트는 그 사이트에서 영상을 연 다음 '다른 방법'에서 '다른 탭의 영상 듣기'를 눌러 주세요.");
     if (!t && planned && !$("#plan").hidden) return;
     return submit(t ? null : waiting);
   });
@@ -502,6 +504,7 @@ $("#file").onchange = (e) => {
   run(() => (video ? plan({ title: f.name.replace(/\.\w+$/, ""), go: (h) => playFile(f, h) }) : submit(f)));
 };
 $("#real").onclick = () => run(() => playReal());
+$("#full").onclick = $("#full2").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감
   try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : state.hearings[0]; if (h) await showReport(h.agency, h.year); } catch (e) { fail(e); }
@@ -525,7 +528,7 @@ api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal
 async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();
-  $("#mode").textContent = state.ai ? `선배는 지난 기록으로 말하는 AI입니다. AI 연결됨: ${state.model}` : "선배는 실제 사람이 아니라 지난 기록으로 말하는 프로그램입니다. 지금은 AI 키 없이 낱말로만 듣습니다.";
+  $("#mode").textContent = state.ears ? "지금은 AI가 말한 사람의 이름과 질의 시간까지 적습니다." : state.ai ? "지금 연결된 AI는 글만 읽습니다. 영상 소리는 크롬의 음성 인식으로 듣습니다." : "영상 찾기, 받아 적기, 작년 답변 비교, 체크, 보고서는 바로 쓸 수 있습니다. 말한 사람의 이름과 질의 시간까지 적으려면 AI 키가 필요합니다.";
   if (window.WEB) $("#mode").append(el("button", { type: "button", className: "link", onclick: () => { $("#aikey").value = WEB.key; $("#keybox").showModal(); } }, state.ai ? "AI 끄기" : "AI 켜기"));
   drawDocs();
 }
