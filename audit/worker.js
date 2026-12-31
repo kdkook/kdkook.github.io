@@ -10,6 +10,11 @@ self.carry = async (url, body, wait) => {
     catch (e) { if (n || e.name === "TimeoutError") throw e; await self.rest(700); }                  // 한 번 끊기면 한 번 더
   }
 };
+self.carryAll = async (url, bodies, wait) => {               // 네 묶음씩 한꺼번에
+  const out = new Array(bodies.length); let n = 0;
+  await Promise.all([1, 2, 3, 4].map(async () => { while (n < bodies.length) { const i = n++; out[i] = await self.carry(url, bodies[i], wait); } }));
+  return out;
+};
 self.rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 self.later = (f) => setTimeout(async () => { try { await f.callPromising(); } catch (e) { console.error(e); } f.destroy(); save(); }, 0);
 const promising = typeof WebAssembly.Suspending === "function";
