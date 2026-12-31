@@ -42,16 +42,17 @@ async function duo(me, it, z) {
     if (!on) return; on = false; me.duo = null;
     box.remove(); document.body.classList.remove("duo", "first1", "last1"); old.drop(); me.old = null; hall.fit();
     if (!quiet) p.unMute?.();
-    if (resume && live === me && !me.over) { Object.assign(me, { goal: z, goalAt: Date.now(), hold: true }); p.seekTo(z, true); p.playVideo(); }
+    if (resume && live === me && !me.over) { Object.assign(me, { goal: z, goalAt: Date.now(), hold: true }); p.seekTo(z, true); p.playVideo(); sleep(1800).then(() => { if (live === me && !me.over && !me.duo && !quiet && [2, 5, -1].includes(p.getPlayerState?.())) { p.mute?.(); p.playVideo(); } }); }
   };
   window.speechSynthesis?.cancel(); $("#verdict").hidden = true; stage.append(box); document.body.classList.add("duo"); scrollTo({ top: 0 }); back.focus({ preventScroll: true });
   // 하나씩 소리로 듣습니다. 다른 쪽은 소리 없이 같은 말을 되풀이합니다
   const turn = async (one, a, b, text, line, wait) => {
     one.p.seekTo(a, true); one.p.playVideo(); if (!quiet) one.p.unMute?.(); one.p.setVolume?.(100);
-    const t0 = Date.now(); let ok = false;
+    const t0 = Date.now(); let ok = false, hush = false;
     while (live1()) {
       const t = one.p.getCurrentTime?.() || 0, moving = t > a + 0.15 && t < b + 2;
       ok ||= moving;
+      if (!ok && !hush && Date.now() - t0 > 2200 && one.p.getPlayerState?.() !== 1) { hush = true; one.p.mute?.(); one.p.playVideo(); }      // 소리를 저절로 켜지 못하게 하는 휴대폰에서는 소리 없이 글자와 함께 보여 줍니다
       if (!ok && Date.now() - t0 > wait) return false;                 // 영상이 나오지 않으면 글로만 보여 줍니다
       if (ok) lit(line, text, (t - a + 0.4) / (b - a - 0.6));
       if (ok && t >= b - 0.15) break;
