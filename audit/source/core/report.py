@@ -8,7 +8,7 @@ import functools
 import json
 import re
 from collections import Counter, defaultdict
-from . import config, db, hearing, knowledge, learn, llm, service, watch
+from . import config, db, eyes, hearing, knowledge, learn, llm, service, watch
 from .parse import contains, flat
 
 CALL = re.compile(r"위원님.{0,14}질의\s*(?:해|하(?!신|실|고|는))|간사님 질의하|보충질의를 하|제가 몇 가지 물어보")
@@ -329,7 +329,7 @@ def is_real(agency, year):
 
 def build(agency, year):
     mine, seen = saved(agency, year), learn.checks(agency, year)
-    head = dict(agency=agency, year=year, kind="국정감사", real=is_real(agency, year), mine=mine, checks=seen, ai=bool(config.PROVIDER), scenes=scenes(agency, year), watched=watch.hits(agency, year), pace=None)
+    head = dict(agency=agency, year=year, kind="국정감사", real=is_real(agency, year), mine=mine, checks=seen, ai=bool(config.PROVIDER), scenes=scenes(agency, year), watched=watch.hits(agency, year), pace=None, eyes=eyes.rows(agency, year), kinds=eyes.kinds())
     if head["real"]:
         r = recess()
         return dict(head | dict(pace=pace(service.lines(), blocks())), committee="기후에너지환경노동위원회", date="2026년 10월 8일", place="기후에너지환경노동위원회 회의실", short="기후에너지환경노동1008",

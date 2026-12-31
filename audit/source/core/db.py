@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS watches(
 CREATE TABLE IF NOT EXISTS hits(
   id INTEGER PRIMARY KEY, agency TEXT, year INTEGER, sec REAL, word TEXT, term TEXT, who TEXT DEFAULT '', name TEXT DEFAULT '', text TEXT,
   at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE IF NOT EXISTS eyes(
+  id INTEGER PRIMARY KEY, agency TEXT, year INTEGER, who TEXT, kind TEXT, quote TEXT, sec REAL, ok INTEGER,
+  at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE IF NOT EXISTS reports(
   id INTEGER PRIMARY KEY, agency TEXT, year INTEGER, body TEXT, at TEXT DEFAULT (datetime('now','localtime')), UNIQUE(agency, year));
 CREATE TABLE IF NOT EXISTS hearings(

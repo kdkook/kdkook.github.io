@@ -147,23 +147,28 @@ class Chamber {
 
 /* ---------- 첫 화면의 장면: 작년 말, 올해 말, 판정이 차례로 나옵니다. 누르면 그 두 해의 영상을 듣습니다 ---------- */
 let dome = null, sceneTurn = 0, showing = null;
-const TONES = { "같은 답변 반복": [.98, .82, .52], "기한 미뤄짐": [1, .62, .42], "진전 있음": [.58, .78, 1] };
+const TONES = { "조건부 검토": [.98, .82, .52], 약속: [.62, .88, .72], 회피: [1, .62, .56], "단순 설명": [.8, .82, .9] };
 const atFront = () => document.body.dataset.view === "home" && document.body.dataset.tab === "front" && $("#records").hidden && $("#answer").hidden && !document.querySelector("dialog[open]");
+const hours = (s) => `${Math.floor(s / 3600)}시간 ${Math.floor(s / 60) % 60}분`;
+// 실제 국감에서 고른 질의와 답변이 한 줄씩 적히는 모습입니다. 질의한 자리와 답한 자리에 차례로 불이 켜집니다
 async function playFront() {
   const n = ++sceneTurn, here = () => n === sceneTurn && atFront(), still = matchMedia("(prefers-reduced-motion: reduce)").matches, box = $("#show1");
   if (!dome && dome !== false) try { dome = new Chamber($("#chamber")); } catch { dome = false; document.body.classList.add("flat3d"); }
   dome && dome.play(atFront()); if (!atFront()) return;
-  let d; try { d = twice || (await api("reel")).twice; } catch { return; } if (!here()) return;
-  const l = d.items.filter((i) => i.now), pause = async (ms) => { for (let t = 0; t < ms && here(); t += 100) await sleep(100); while (here() && document.hidden) await sleep(400); return here(); };
+  let d; try { d = (await api("reel")).front; } catch { return; } if (!here()) return;
+  const l = d.scenes, pause = async (ms) => { for (let t = 0; t < ms && here(); t += 100) await sleep(100); while (here() && document.hidden) await sleep(400); return here(); };
   const words = (p, t) => { p.replaceChildren(...`“${t}”`.split(" ").map((w) => el("span", {}, w + " "))); return [...p.children]; };
+  $("#sver").textContent = `의원 ${d.members}명, 질의 ${d.turns}번, ${hours(d.sec)}`; $("#stopic").textContent = "앱이 적은 예시, 2026년 기상청 국감 하루";
   for (let k = 0; here(); k = (k + 1) % l.length) {
-    const it = l[k], a = words($("#s25"), it.was.text), b = words($("#s26"), it.now.text), v = $("#sver"), speak = async (spans) => { for (const x of spans) { x.className = "on"; if (!await pause(still ? 0 : 1500 / spans.length)) return false; } return true; };
-    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.status].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `${it.topic}. 2025년 “${it.was.text}” 2026년 “${it.now.text}” ${verdict(it)}. 눌러서 영상으로 듣기`);
-    v.textContent = verdict(it); $("#stopic").textContent = `${it.topic}${LINK[it.link] ? `, ${LINK[it.link]}` : ""}`; $("#q25").textContent = it.was.q || ""; $("#q26").textContent = it.now.q || "";
-    if (still) { box.classList.add("a", "b", "c"); [...a, ...b].forEach((x) => { x.className = "on"; }); dome && (dome.tell(1, TONES[it.status], k), dome.tell(2), dome.tell(3)); return; }
-    if (!await pause(k || dome.told ? 350 : 1500)) return;
-    box.classList.add("a"); dome && dome.tell(1, TONES[it.status], k); if (!await speak(a) || !await pause(500)) return;
-    box.classList.add("b"); dome && dome.tell(2); if (!await speak(b) || !await pause(450)) return;
+    const it = l[k], a = words($("#s25"), it.q), b = words($("#s26"), it.a), clock1 = (p) => { $("#ftime").textContent = `${it.turn}차 질의 ${spoke(it.sec * p)}`; };
+    const speak = async (spans, each = () => {}) => { let i = 0; for (const x of spans) { x.className = "on"; each(++i / spans.length); if (!await pause(still ? 0 : 1700 / spans.length)) return false; } return true; };
+    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.label].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `${it.who}의 질의 “${it.q}” ${it.kind}. ${it.by}의 답변 “${it.a}” ${it.label}. 눌러서 영상으로 보기`);
+    $("#fwho").textContent = it.who; $("#fkind").textContent = it.kind; $("#fby").textContent = it.by; $("#flabel").textContent = `${it.label}, ${it.note}`; clock1(still ? 1 : 0);
+    if (still) { box.classList.add("a", "a2", "b", "c"); [...a, ...b].forEach((x) => { x.className = "on"; }); dome && (dome.tell(1, TONES[it.label], k), dome.tell(2), dome.tell(3)); return; }
+    if (!await pause(k || dome.told ? 350 : 1300)) return;
+    box.classList.add("a"); dome && dome.tell(1, TONES[it.label], k); if (!await speak(a, clock1) || !await pause(250)) return;
+    box.classList.add("a2"); if (!await pause(700)) return;
+    box.classList.add("b"); dome && dome.tell(2); if (!await speak(b) || !await pause(300)) return;
     box.classList.add("c"); dome && (dome.tell(3), dome.told = true); if (!await pause(4600)) return;
     box.classList.add("bye"); if (!await pause(420)) return;
   }
@@ -177,11 +182,12 @@ function goto1(tab, keep = true) {
   if (keep && history.state?.tab !== tab) history.pushState({ tab }, "");
   tab === "find" ? tvPlay() : tvStop(); playFront(); marks();
 }
-function marks() { const v = document.body.dataset.view, t = document.body.dataset.tab, on = v === "about" ? "toabout" : v === "report" ? "toreport" : v !== "home" ? "" : !$("#records").hidden ? "tomore" : { front: "tohome", find: "tofind", twice: "totwice" }[t] || "tomore"; for (const b of document.querySelectorAll(".top nav button")) b.id === on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); }
+function marks() { const v = document.body.dataset.view, t = document.body.dataset.tab, on = v === "about" ? "toabout" : v === "report" ? "toreport" : v !== "home" ? "" : !$("#records").hidden ? "tomore" : { front: "tohome", find: "tofind" }[t] || "tomore"; for (const b of document.querySelectorAll(".top nav button")) b.id === on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); }
 new MutationObserver(() => { marks(); if (!atFront()) { sceneTurn++; dome && dome.play(false); } }).observe(document.body, { attributes: true, attributeFilter: ["data-view", "data-tab"] });
 { const w = new MutationObserver(() => (atFront() ? playFront() : (sceneTurn++, dome && dome.play(false)))); for (const d of document.querySelectorAll("dialog")) w.observe(d, { attributes: true, attributeFilter: ["open"] }); }          // 다른 창이 열려 있는 동안에는 그리지 않습니다
 history.replaceState({ tab: "front" }, ""); addEventListener("popstate", (e) => { const open = document.querySelector("dialog[open]"); if (open) { open.close(); history.pushState({ tab: document.body.dataset.tab }, ""); return; } goto1(e.state?.tab || "front", false); });
-for (const [id, tab] of [["home", "front"], ["tohome", "front"], ["tofind", "find"], ["totwice", "twice"], ["tomore", "more"], ["mask", "ask"], ["mwatch", "ask"], ["askback", "more"]]) $("#" + id).onclick = () => goto1(tab);
-$("#show1").onclick = () => theater(showing || undefined).catch(fail);
+for (const [id, tab] of [["home", "front"], ["tohome", "front"], ["pick1", "find"], ["tofind", "find"], ["totwice", "twice"], ["tomore", "more"], ["mask", "ask"], ["mwatch", "ask"], ["askback", "more"]]) $("#" + id).onclick = () => goto1(tab);
+$("#show1").onclick = () => showing && run(() => playReal(Math.max(0, showing.at - 6)));
+for (const id of ["learn1", "tolearn", "mlearn"]) $("#" + id).onclick = () => learn().catch(fail);
 $("#mabout").onclick = () => $("#toabout").click(); $("#mlive").onclick = () => { goto1("find"); $("#now2").click(); };
 playFront(); marks();

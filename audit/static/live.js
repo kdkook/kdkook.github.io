@@ -36,7 +36,7 @@ function drawPins(me, first, row) {
 }
 // 지금 누가 몇 번째 질의를 얼마나 하고 있는지
 function nowAsking(me, t) {
-  const b = me.reel.move(t);
+  const b = me.reel.move(t); seeNow(me, b, t);
   $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : "진행"; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = dayClock(t);
 }
 
@@ -415,7 +415,7 @@ async function playReal(from = 0, skip = "") {
     try { fail(); await capture({ preferCurrentTab: true }); me.byCaption = false; me.textAt = null; $("#listen").hidden = true; $("#says").textContent = "소리로 듣는 중"; $("#now").textContent = "듣고 있습니다."; }
     catch (e) { fail(e); }
   };
-  drawPast();
+  seeLoad(me, d.agency, d.year); drawPast();
   me.timer = setInterval(tick, 200);
 }
 async function finishReal(me) {

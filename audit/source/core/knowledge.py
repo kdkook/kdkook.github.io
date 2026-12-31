@@ -3,7 +3,7 @@ import re
 from . import config, db
 from .parse import flat
 
-NAMES = {"criteria": "판정 기준", "ontology": "용어 사전", "agent": "에이전트 규칙"}
+NAMES = {"criteria": "판정 기준", "ontology": "용어 사전", "agent": "에이전트 규칙", "eyes": "질의를 보는 눈"}
 
 
 def default(name):

@@ -3,7 +3,7 @@ async function rush() {
   const [d, lines] = await Promise.all([api("reel"), api("real/lines")]); twice ||= d.twice;
   const box = $("#rush"), cv = el("canvas", { ariaHidden: "true" }), g = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const when = el("b"), who = el("span"), said = el("p", { className: "rsaid" }), card = el("div", { className: "rcard", hidden: true }), fin = el("div", { className: "rfin", hidden: true });
-  const num = (name) => { const b = el("dd", {}, "0"); return [b, el("div", {}, el("dt", {}, name), b)]; }, [nMem, a] = num("질의한 의원"), [nSay, b] = num("들은 말"), [nWill, c] = num("‘하겠습니다’"), [nSame, e] = num("작년과 이어진 답변");
+  const num = (name) => { const b = el("dd", {}, "0"); return [b, el("div", {}, el("dt", {}, name), b)]; }, [nMem, a] = num("질의한 의원"), [nTurn, b] = num("질의"), [nAsk, c] = num("질의 시간"), [nWill, e] = num("‘하겠습니다’");
   box.replaceChildren(cv, el("header", {}, el("p", { className: "rwhen" }, when, who), el("dl", {}, a, b, c, e)), said, card, fin, sound.button(), el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"));
   box.showModal(); tvStop(); sound.start();
   const [t0, t1] = d.span, [r0, r1] = d.recess || [t1, t1], names = [...new Set(d.blocks.map((x) => x.who))], moments = d.twice.items.filter((i) => i.now).sort((x, y) => x.at - y.at);
@@ -19,21 +19,21 @@ async function rush() {
     });
   };
   fit(); const ro = new ResizeObserver(fit); ro.observe(box);
-  let real = 0, last = performance.now(), hold = 0, li = 0, mi = 0, ended = false, block = null, says = 0, wills = 0, seen = new Set(), shown = 0, agencyOn = 0;
+  let real = 0, last = performance.now(), hold = 0, li = 0, mi = 0, ended = false, block = null, says = 0, turns = 0, asked = 0, wills = 0, seen = new Set(), shown = 0, agencyOn = 0;
   const total = t1 - t0 - (r1 - r0), at = (p) => { const t = t0 + p * total; return t < r0 ? t : t + r1 - r0; }, X = (t) => (Math.min(t, r0) - t0 + Math.max(0, t - r1)) / total;
   const flash = (it) => {
-    hold = HOLD; sound.hit(it.status === "진전 있음"); waves.push({ x: pod.x, y: pod.y, at: performance.now(), big: true }); nSame.textContent = mi;
+    hold = HOLD; sound.hit(it.status === "진전 있음"); waves.push({ x: pod.x, y: pod.y, at: performance.now(), big: true });
     card.className = "rcard t-" + word(it.status === "진전 있음" ? "진전" : "조건부"); card.hidden = true; void card.offsetWidth; card.hidden = false;
     card.replaceChildren(el("strong", {}, verdict(it)), el("p", {}, el("b", {}, String(d.twice.prev)), `“${it.was.text}”`), el("p", { className: "n" }, el("b", {}, String(d.twice.year)), `“${it.now.text}”`));
   };
   const finish1 = () => {
     ended = true; sound.end(); real = RUN; said.hidden = true; card.hidden = true; fin.hidden = false; who.textContent = "";
-    for (; li < lines.length; li++) { says++; if (lines[li][1] === "agency") wills += will(lines[li][3]); } names.forEach((n) => seen.add(n)); count1(); nSame.textContent = moments.length;
-    fin.replaceChildren(el("h2", {}, `7시간에서 다시 볼 곳은 ${moments.length}군데입니다`), el("p", {}, `작년 답변 ${d.twice.items.length}개 가운데 ${moments.length}개가 올해 다시 나왔습니다. 누르면 두 해의 영상을 나란히 봅니다.`),
-      el("ul", {}, ...moments.map((i) => el("li", {}, el("button", { type: "button", className: "t-" + word(i.status === "진전 있음" ? "진전" : "조건부"), onclick: () => { box.close(); theater(i).catch(fail); } }, el("small", {}, dayClock(i.at)), el("b", {}, i.topic), el("span", {}, same1(i)))))),
-      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(box, stand, "#stand") }, "나라면 뭐라고 답할까요?"), el("button", { type: "button", className: "link", onclick: () => { box.close(); $("#full").click(); } }, "채워진 보고서 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); rush().catch(fail); } }, "다시 돌리기")));
+    for (; li < lines.length; li++) { says++; if (lines[li][1] === "agency") wills += will(lines[li][3]); } names.forEach((n) => seen.add(n)); turns = d.blocks.length; asked = d.blocks.reduce((s, v) => s + v.end - v.at, 0); count1();
+    fin.replaceChildren(el("h2", {}, `의원 ${names.length}명이 ${turns}번, ${hours(asked)} 동안 물었습니다`), el("p", {}, "손으로는 시계를 보며 하나씩 적던 것입니다. 질의에 무엇이 들어 있었는지도 근거와 함께 찾아 두었습니다."),
+      el("ul", { className: "rfive" }, ...d.front.five.map((k) => el("li", {}, el("button", { type: "button", onclick: () => { box.close(); $("#full").click(); } }, el("b", {}, k.name), el("span", {}, `의원 ${k.members}명`))))),
+      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => { box.close(); run(() => playReal(d.front.scenes[1].at - 30)); } }, "이제 영상으로 같이 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); $("#full").click(); } }, "채워진 보고서 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); goto1("twice"); } }, `지난 지적과 이어진 답 ${moments.length}군데`), el("button", { type: "button", className: "link", onclick: () => { box.close(); rush().catch(fail); } }, "다시 돌리기")));
   };
-  const count1 = () => { nMem.textContent = `${seen.size}명`; nSay.textContent = says.toLocaleString(); nWill.textContent = `${wills}번`; };
+  const count1 = () => { nMem.textContent = `${seen.size}명`; nTurn.textContent = `${turns}번`; nAsk.textContent = hours(asked); nWill.textContent = `${wills}번`; };
   box.onclick = (ev) => { if (!ended && ev.target.tagName !== "BUTTON") hold = Math.min(hold, 1); };      // 누르면 멈춘 자리에서 바로 넘어갑니다
   const draw = (n) => {
     if (!box.open) { ro.disconnect(); return; }
@@ -43,7 +43,8 @@ async function rush() {
     if (!ended) {
       while (li < lines.length && lines[li][0] <= t) { const [, k, , x] = lines[li++]; says++; if (k === "agency") { agencyOn = 1; const w = will(x); wills += w; for (let i = 0; i < w; i++) sound.drop(i, X(t) * 1.4 - 0.7), sparks.push({ x: pod.x, y: pod.y, to: X(t), at: n, dx: (Math.random() - 0.5) * 60 }); } }
       const now = d.blocks.find((v) => t >= v.at && t <= v.end) || null;
-      if (now && now !== block) { seen.add(now.who); const s = own.get(now.who); s.lit = 1; waves.push({ x: s.x, y: s.y, at: n }); }
+      asked = d.blocks.reduce((s, v) => s + Math.max(0, Math.min(t, v.end) - v.at), 0);
+      if (now && now !== block) { turns++; seen.add(now.who); const s = own.get(now.who); s.lit = 1; waves.push({ x: s.x, y: s.y, at: n }); }
       block = now; if (n - shown > 110 && hold <= 0 && li) { shown = n; const l = lines[li - 1]; said.replaceChildren(el("b", {}, short(l[2]).replace(/^기상청장 .*/, "기상청장")), l[3].length > 58 ? l[3].slice(0, 58) + "…" : l[3]); }
       when.textContent = dayClock(t); who.textContent = now ? `${short(now.who)} ${now.turn}차 질의` : "진행"; count1();
       if (mi < moments.length && t >= moments[mi].at) flash(moments[mi++]);

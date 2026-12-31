@@ -87,15 +87,19 @@ def make(agency, year):
         for s in d["watched"]:
             p.row([s["word"], t(s["sec"]), s["name"], s["text"], "", "", "", ""], wide=4); p.w.merge_cells(start_row=p.w.max_row, start_column=4, end_row=p.w.max_row, end_column=8)
 
-    p = Page(wb, "2 이슈와 질의", [16, 30, 52, 60], "주요 이슈와 의원별 질의 내용", "오른쪽 칸은 의원이 실제로 한 말입니다. 요지는 모니터 위원이 씁니다.")
-    p.row(["번호", "이슈", "내용", ""], head=True)
+    p = Page(wb, "2 이슈와 질의", [16, 26, 46, 52, 60], "주요 이슈와 의원별 질의 내용", "오른쪽 칸은 의원이 실제로 한 말입니다. 요지는 모니터 위원이 씁니다.")
+    p.row(["번호", "이슈", "내용", "", ""], head=True)
     for i in range(5):
         x = (m.get("issues") or [{}] * 5)[i] if i < len(m.get("issues") or []) else {}
-        p.row([i + 1, x.get("word", ""), x.get("text", ""), ""], mine=(1, 2))
+        p.row([i + 1, x.get("word", ""), x.get("text", ""), "", ""], mine=(1, 2))
     p.gap("의원별 질의 내용")
-    p.row(["의원", "많이 쓴 말", "질의 요지", "실제로 한 말"], head=True)
+    p.row(["의원", "많이 쓴 말", "질의 요지", "실제로 한 말", "질의에 들어 있는 것 (근거)"], head=True)
+    seen = {}
+    for e in d.get("eyes") or []:
+        if e["ok"] != 0:                                               # 위원이 아니라고 한 것은 빼고 적습니다
+            seen.setdefault(e["who"], []).append(f"{e['kind']}: {t(e['sec'])} “{e['quote']}”")
     for x in d["members"]:
-        p.row([x["who"].replace(" 위원", ""), ", ".join(x["words"]), (m.get("gist") or {}).get(x["who"], ""), "\n".join(f"{t(s['at'])} “{s['text']}”".strip() for s in x["says"])], mine=(2,))
+        p.row([x["who"].replace(" 위원", ""), ", ".join(x["words"]), (m.get("gist") or {}).get(x["who"], ""), "\n".join(f"{t(s['at'])} “{s['text']}”".strip() for s in x["says"]), "\n".join(seen.get(x["who"], []))], mine=(2,))
 
     p = Page(wb, "3 의원별 평가", [16] + [17] * 5 + [44], "의원별 평가", "앱은 점수를 매기지 않습니다. 모니터 위원이 1점에서 5점으로 적습니다. 해당 없으면 비워 둡니다.")
     p.row(["의원"] + SCORES + ["적어 둘 것"], head=True)

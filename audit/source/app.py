@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, evaluate, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
+from core import agent, classify, config, db, evaluate, eyes, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -480,6 +480,32 @@ def report_gist():
     return jsonify(text=report.gist(str(b.get("agency", "")), int(b.get("year") or 0), str(b.get("who", ""))))
 
 
+@app.get("/api/eyes")
+def eyes_all():
+    """질의를 보는 눈: 다섯 가지와, 이 국감에서 찾은 것"""
+    return jsonify(kinds=eyes.kinds(), items=eyes.rows(request.args.get("agency", ""), request.args.get("year", 0, type=int)))
+
+
+@app.post("/api/eyes")
+def eyes_look():
+    b = request.get_json(force=True)
+    num = lambda k: b[k] if isinstance(b.get(k), (int, float)) else None
+    a, z = num("from"), num("to")
+    return jsonify(items=eyes.look(str(b.get("agency", ""))[:40], int(b.get("year") or 0), str(b.get("who", ""))[:30], a, z if a is None or z is not None else a + 3600))
+
+
+@app.post("/api/eyes/<int:row_id>")
+def eyes_judge(row_id):
+    ok = request.get_json(force=True).get("ok")
+    eyes.judge(row_id, ok if ok is None else bool(ok))
+    return jsonify(ok=True)
+
+
+@app.get("/api/practice")
+def practice():
+    return jsonify(**eyes.practice(), kinds=[{k: x[k] for k in ("name", "see")} for x in eyes.kinds()])
+
+
 @app.get("/api/report.xlsx")
 def report_file():
     f, name = sheet.make(request.args.get("agency", ""), request.args.get("year", 0, type=int))
@@ -489,7 +515,8 @@ def report_file():
 @app.delete("/api/hearing")
 def drop_hearing():
     """직접 들은 국감의 받아 적은 글을 지웁니다."""
-    db.run("DELETE FROM hits WHERE agency=? AND year=?", request.args.get("agency", ""), request.args.get("year", 0, type=int))
+    for t in ("hits", "eyes"):
+        db.run(f"DELETE FROM {t} WHERE agency=? AND year=?", request.args.get("agency", ""), request.args.get("year", 0, type=int))
     db.run("DELETE FROM hearings WHERE agency=? AND year=?", request.args.get("agency", ""), request.args.get("year", 0, type=int))
     return jsonify(ok=True)
 
@@ -506,7 +533,7 @@ def add_watched():
 @app.get("/api/reel")
 def reel():
     """7시간 국감 전체를 한 줄로 그릴 때 쓰는 자료: 의원마다 질의한 자리와 정회"""
-    return jsonify(blocks=report.blocks(), recess=report.recess(), span=[service.lines()[0][0], service.lines()[-1][0]], twice=service.twice(), days=[[r["year"], r["video"], r["com"], r["part"], r["org"], r["md"]] for r in videos.every()])
+    return jsonify(blocks=report.blocks(), recess=report.recess(), span=[service.lines()[0][0], service.lines()[-1][0]], twice=service.twice(), front=eyes.front(), days=[[r["year"], r["video"], r["com"], r["part"], r["org"], r["md"]] for r in videos.every()])
 
 
 @app.post("/api/<any(pair,track):kind>/<int:row_id>")
@@ -522,12 +549,12 @@ def delete(doc_id):
     return jsonify(ok=True)
 
 
-@app.get("/api/knowledge/<any(criteria,ontology,agent):name>")
+@app.get("/api/knowledge/<any(criteria,ontology,agent,eyes):name>")
 def read_knowledge(name):
     return jsonify(title=knowledge.NAMES[name], body=knowledge.get(name), default=knowledge.default(name))
 
 
-@app.post("/api/knowledge/<any(criteria,ontology,agent):name>")
+@app.post("/api/knowledge/<any(criteria,ontology,agent,eyes):name>")
 def save_knowledge(name):
     body = str(request.get_json(force=True).get("body", "")).strip()
     if not 10 <= len(body) <= 20000:

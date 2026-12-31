@@ -48,13 +48,24 @@ function issuePart() {
     el("div", { className: "cands" }, ...rep.issues.map((w) => el("button", { type: "button", onclick: () => { const i = rep.mine.issues.findIndex((o) => !o.word); if (i < 0) return; rep.mine.issues[i].word = w.word; rows[i].querySelector("input").value = w.word; rows[i].querySelector("textarea").focus(); saveReport(); } }, w.word, el("small", {}, `의원 ${w.members}명`)))),
     ...rows);
 }
+// 질의에 들어 있는 것: 앱은 근거가 된 말을 찾아 주고, 맞는지는 위원이 봅니다
+const found = (m) => (rep.eyes || []).filter((e) => e.who === m.who);
+function seenBox(m) {
+  const box = el("div", { className: "seenbox" }), draw = () => {
+    const l = found(m); rep.redraw?.();
+    box.replaceChildren(l.length ? el("p", { className: "seent" }, "질의에 들어 있는 것") : "", ...l.map((e) => el("p", { className: "seen1" + (e.ok === 0 ? " off" : "") }, el("b", {}, e.kind), el("span", {}, go(e.sec), ` “${e.quote}”`),
+      el("button", { type: "button", className: "link", onclick: async () => { const ok = e.ok === 0 ? null : false; try { await post(`eyes/${e.id}`, { ok }); e.ok = ok === false ? 0 : null; draw(); } catch (x) { fail(x); } } }, e.ok === 0 ? "되돌리기" : "아니에요"))),
+      !l.length && (rep.heard || rep.real) ? el("button", { type: "button", className: "link", onclick: async (ev) => { const b = ev.currentTarget; b.disabled = true; b.textContent = "질의를 읽는 중입니다"; try { const d = await post("eyes", { agency: rep.agency, year: rep.year, who: m.who }); rep.eyes = [...rep.eyes.filter((e) => e.who !== m.who), ...d.items]; if (d.items.length) draw(); else b.textContent = "뚜렷한 것을 찾지 못했습니다"; } catch (x) { fail(x); b.disabled = false; b.textContent = "질의에 들어 있는 것 찾기"; } } }, "질의에 들어 있는 것 찾기") : "");
+  };
+  draw(); return box;
+}
 function askPart() {
   rep.mine.gist ||= {};
   const row = (m) => {
     const box = field(rep.mine.gist, m.who, { placeholder: "질의 요지를 내 말로 적으세요", ariaLabel: `${m.who} 질의 요지`, rows: 3 });
     const ai = rep.ai ? el("button", { type: "button", className: "link", onclick: async () => { ai.disabled = true; ai.textContent = "원문을 읽는 중입니다"; try { box.value = rep.mine.gist[m.who] = (await post("report/gist", { agency: rep.agency, year: rep.year, who: m.who })).text; saveReport(); ai.textContent = "초안입니다. 고쳐 쓰세요"; } catch (e) { ai.textContent = e.message; } ai.disabled = false; } }, "AI 초안 받기") : "";
     return el("article", { className: "arow" }, el("div", {}, el("h4", {}, short(m.who)), el("p", { className: "terms" }, m.words.join(", "))),
-      el("div", {}, ...m.says.map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`))), el("div", {}, box, ai));
+      el("div", {}, ...m.says.slice(0, found(m).length ? 2 : 9).map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`)), seenBox(m)), el("div", {}, box, ai));
   };
   const list = el("div", {}, ...rep.members.slice(0, 5).map(row)), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...rep.members.slice(5).map(row)); more.remove(); } }, `나머지 의원 ${rep.members.length - 5}명 보기`);
   const all = rep.ai && rep.members.length ? el("button", { type: "button", className: "moreline", onclick: async () => {       // 빈칸만 채웁니다. 이미 적은 것은 건드리지 않습니다
@@ -62,7 +73,7 @@ function askPart() {
     for (const m of left) { all.textContent = `초안을 쓰는 중입니다. ${++n} / ${left.length}`; try { rep.mine.gist[m.who] = (await post("report/gist", { agency: rep.agency, year: rep.year, who: m.who })).text; const b = list.querySelector(`textarea[aria-label="${m.who} 질의 요지"]`); if (b) b.value = rep.mine.gist[m.who]; } catch {} }
     saveReport(); all.textContent = "초안을 다 썼습니다. 읽고 고쳐 쓰세요";
   } }, "빈칸에 요지 초안 받기") : "";
-  return part("asks", "의원별 질의 내용", "가운데는 의원이 실제로 한 말입니다. 시각을 누르면 영상이 그 자리로 갑니다. 요지는 오른쪽에 씁니다.", all, list, rep.members.length > 5 ? more : "");
+  return part("asks", "의원별 질의 내용", "가운데는 의원이 실제로 한 말과, 그 안에 들어 있는 것을 앱이 찾은 것입니다. 틀렸으면 ‘아니에요’를 누르세요. 시각을 누르면 영상이 그 자리로 갑니다. 요지는 오른쪽에 씁니다.", all, list, rep.members.length > 5 ? more : "");
 }
 function flowPart() {
   const p = rep.pace, num = (k, v) => el("div", {}, el("dt", {}, k), el("dd", {}, v)), rows = rep.scenes || [];
@@ -110,10 +121,10 @@ function lastPart() {
     el("p", { className: "rnote" }, "‘관련된 말’은 정해 둔 낱말로 찾은 것이라 같은 문제인지는 영상에서 확인해야 합니다. 원문: ", el("a", { href: rep.source, target: "_blank", rel: "noopener" }, "국회 의안정보시스템 2217771")));
 }
 function ratePart() {
-  rep.mine.scores ||= {};
-  return part("rate", "의원별 평가", "앱은 점수를 매기지 않습니다. 직접 1점에서 5점으로 적고, 해당 없으면 비워 두세요.",
+  rep.mine.scores ||= {}; const marks1 = []; rep.redraw = () => marks1.forEach((f) => f());
+  return part("rate", "의원별 평가", "앱은 점수를 매기지 않습니다. 칸 아래에는 앱이 찾은 근거가 있는지만 적었습니다. 직접 1점에서 5점으로 적고, 해당 없으면 비워 두세요.",
     el("details", {}, el("summary", {}, `점수표 펴기 (${rep.members.length}명)`), el("div", { className: "scroll" }, el("table", { className: "scores" }, el("thead", {}, el("tr", {}, el("th", {}, "의원"), ...rep.scores.map((s) => el("th", {}, s)))),
-      el("tbody", {}, ...rep.members.map((m) => { const v = rep.mine.scores[m.who] ||= []; return el("tr", {}, el("th", {}, short(m.who)), ...rep.scores.map((s, i) => { const n = el("input", { inputMode: "numeric", maxLength: 1, value: v[i] || "", ariaLabel: `${short(m.who)}, ${s}`, oninput: () => { n.value = n.value.replace(/[^1-5]/g, ""); v[i] = n.value; saveReport(); } }); return el("td", {}, n); })); }))))));
+      el("tbody", {}, ...rep.members.map((m) => { const v = rep.mine.scores[m.who] ||= []; return el("tr", {}, el("th", {}, short(m.who)), ...rep.scores.map((s, i) => { const n = el("input", { inputMode: "numeric", maxLength: 1, value: v[i] || "", ariaLabel: `${short(m.who)}, ${s}`, oninput: () => { n.value = n.value.replace(/[^1-5]/g, ""); v[i] = n.value; saveReport(); } }); const near = el("small"), kind = rep.kinds?.[i]?.name, put = () => { near.textContent = found(m).some((e) => e.kind === kind && e.ok !== 0) ? "근거 있음" : ""; }; put(); marks1.push(put); return el("td", {}, n, near); })); }))))));
 }
 function feelPart() {
   const m = rep.mine, three = (k) => (m[k] = [...(m[k] || []), {}, {}, {}].slice(0, 3)).map((o, i) => el("div", { className: "irow" }, el("em", {}, String(i + 1)), field(o, "who", { placeholder: "의원 이름", ariaLabel: "의원" }, "input"), field(o, "why", { placeholder: "이유를 구체적으로", ariaLabel: "이유", rows: 1 })));

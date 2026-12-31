@@ -280,6 +280,7 @@ def forget_practice():
     db.run("DELETE FROM checks")
     db.run("DELETE FROM reports")
     db.run("DELETE FROM scenes")
+    db.run("DELETE FROM eyes")
     db.run("DELETE FROM hits")
     db.run("DELETE FROM watches")
     db.run("DELETE FROM hearings")                          # 직접 들은 국감의 받아 적은 글도 함께
