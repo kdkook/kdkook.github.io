@@ -19,7 +19,7 @@ function drawTwice(d) {
     bs.forEach((b) => { b.disabled = false; });
   } }, i.topic)));
   $("#twice").replaceChildren(
-    el("div", { className: "tw yrs", ariaHidden: "true" }, el("span"), el("b", {}, String(d.prev)), el("b", {}, String(d.year)), el("span")),
+    el("div", { className: "tw yrs" }, el("span"), ...[d.prev, d.year].map((y) => el("b", {}, String(y), el("a", { href: d.sources[y], target: "_blank", rel: "noopener", ariaLabel: `${y}년 회의록 원문` }, "회의록 원문"))), el("span")),
     ...said.map((i) => el("div", { className: "tw t-" + word(i.status === "진전 있음" ? "진전" : "조건부") },
       el("button", { type: "button", className: "hit", ariaLabel: `${i.topic}, ${clock(i.at)}부터 보기`, onclick: () => run(() => playTwice(i)) }),
       el("p", { className: "tp" }, el("b", {}, i.topic), el("span", {}, SAME[i.status])),

@@ -65,7 +65,8 @@ async function tube(text, tab = "", found = null, say = "") {
     return;
   }
   note.textContent = `‘${ask}’ ${live ? "생중계를" : "영상을"} 유튜브에서 찾는 중입니다.`;
-  let items; try { items = await ytSearch(ask, live); } catch (e) { if (n === searching) { note.replaceChildren(e.message + " ", link("유튜브에서 직접 찾기")); body.remove(); } return; }
+  let items; try { items = await ytSearch(ask, live); } catch (e) { if (n === searching && found && !live) return listVideos({ ...found, q: said });      // 유튜브 검색이 안 되면 넣어 둔 국감 목록에서 보여 줍니다
+    if (n === searching) { note.replaceChildren(e.message + " ", link("유튜브에서 직접 찾기")); body.remove(); } return; }
   if (n !== searching) return;
   note.textContent = items.length ? `‘${ask}’ ${live ? "지금 생중계 중인 영상" : "유튜브 영상"} ${items.length}개` : `‘${ask}’ ${live ? "생중계는 지금 없습니다. 다른 말로 찾거나 위의 방송을 틀어 보세요." : "영상을 찾지 못했습니다. 다른 말로 찾아 보세요."}`;
   const again = () => tube(text, tab);

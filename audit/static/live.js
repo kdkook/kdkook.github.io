@@ -236,7 +236,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   $("#listen").classList.remove("lead");
   $("#media").replaceChildren(node || ""); $("#media").hidden = !node; $("#hall").hidden = !!node;
   $("#words").hidden = !!node; (node ? $(".now") : $("#words")).append($("#now"));
-  $("#caption").hidden = false; $("#now").textContent = hint;
+  $("#caption").hidden = false; $("#mark").hidden = false; $("#now").textContent = hint;
   tvStop(); view("play"); scrollTo(0, 0);
   drawScenes();
   meet(d); drawWhisper();
@@ -549,6 +549,7 @@ $("#toreport").onclick = async () => {                 // 보고 있던 국감, 
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
 $("#now2").onclick = () => run(joinLive);
+if (!CAN_HEAR) { $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; }
 $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };

@@ -35,6 +35,7 @@ const mine = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); 
 const word = (label) => (label || "").split(" ")[0];
 const flat = (s) => (s || "").replace(/\s+/g, "");
 const josa = (w) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? "이" : "가");
+const CAN_HEAR = !!navigator.mediaDevices?.getDisplayMedia;                       // 방송 소리를 직접 듣는 것은 컴퓨터의 크롬에서만 됩니다
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 띄어쓰기가 달라도 인용문을 찾아 형광펜을 긋습니다.
