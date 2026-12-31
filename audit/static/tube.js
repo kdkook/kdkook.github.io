@@ -43,7 +43,7 @@ function tubeHead(q, on) {
   const tab = (id, name) => el("button", { type: "button", ariaPressed: String(on === id), onclick: () => run(() => tube(q, id)) }, name);
   return el("div", { className: "chips tubetabs" }, tab("all", "유튜브"), tab("live", "지금 생중계"), tab("list", "국감 목록"));
 }
-function openPanel() { if ($("#plan").hidden) scrollTo(0, 0); $("#plan").hidden = false; $("#box").classList.remove("planning"); $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
+function openPanel() { if (document.body.dataset.tab !== "find") goto1("find"); if ($("#plan").hidden) scrollTo(0, 0); $("#plan").hidden = false; $("#box").classList.remove("planning"); $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
 async function tube(text, tab = "", found = null, say = "") {
   const n = ++searching, key = await canFind(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
   tab ||= q !== said ? "live" : key ? "all" : found ? "list" : "all";
@@ -98,6 +98,7 @@ async function tuneIn(name, channel, back, at) {
 let onNow = null, tvTurn = 0;
 function tvStop() { tvTurn++; $("#tv iframe")?.remove(); $("#tvsay").hidden = true; }
 async function tvPlay() {
+  if (document.body.dataset.tab !== "find") return tvStop();          // 방송은 '국감 찾기'에서만 틉니다
   const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); $("#tvoff").hidden = $("#tvsay").hidden = true;
   const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvoff").hidden = false; $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; document.body.classList.add("nolive"); tvAgain(n); };
   try {

@@ -35,6 +35,7 @@ const mine = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); 
 const word = (label) => (label || "").split(" ")[0];
 const flat = (s) => (s || "").replace(/\s+/g, "");
 const josa = (w) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? "이" : "가");
+const nextTo = async (now, go, id) => { go().catch(fail); for (let i = 0; i < 80 && !$(id).open; i++) await sleep(50); now.close(); };      // 다음 창이 뜬 뒤에 닫아야 첫 화면이 비치지 않습니다
 const CAN_HEAR = !!navigator.mediaDevices?.getDisplayMedia && /Chrome\//.test(navigator.userAgent), PHONE = matchMedia("(pointer: coarse) and (hover: none)").matches;      // 탭의 소리를 넘겨주는 것은 컴퓨터의 크롬과 엣지뿐입니다. 사파리와 파이어폭스는 화면만 넘겨줍니다
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

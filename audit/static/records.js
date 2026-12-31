@@ -86,7 +86,6 @@ async function showRecord(agency, year, stay) {
 function drawDocs() {
   const seen = [...new Map(state.docs.map((d) => [d.agency + d.year, d])).values()];
   $("#torecords").hidden = !seen.length;
-  $("#toreport").hidden = !state.hearings?.length;
   $("#docs").replaceChildren(...seen.map((d) => el("li", {}, el("button", { type: "button",
     ariaCurrent: String(!!now && now.agency === d.agency && now.year === d.year),
     onclick: () => showRecord(d.agency, d.year).catch(fail) }, `${d.agency} ${d.year}년`))));

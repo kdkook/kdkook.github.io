@@ -80,7 +80,7 @@ async function duo(me, it, z) {
     lit(was, it.was.text, 1); lit(now, it.now.text, 1); root.classList.remove("last1"); box.classList.add("done"); if (!quiet) sound.hit(it.status === "진전 있음");
     let more = null; const left = el("i");
     const again = new Promise((go) => { more = go; });
-    end.replaceChildren(el("strong", {}, VERDICT[it.status]), solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => { root.close(); rush().catch(fail); } }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
+    end.replaceChildren(el("strong", {}, VERDICT[it.status]), solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(root, rush, "#rush") }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
     const next = solo ? await again : await Promise.race([again, (async () => { for (let s = 0; s < 120 && live1(); s++) { if (box.matches(":hover")) s = Math.min(s, 40); left.style.width = `${100 - s / 1.2}%`; await sleep(100); } return "back"; })()]);
     if (!live1()) return;
     if (next === "back") return me.duo?.();

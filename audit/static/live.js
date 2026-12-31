@@ -545,7 +545,7 @@ $("#same").onclick = () => theater().catch(fail);
 $("#full").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감
-  try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : state.hearings[0]; if (h) await showReport(h.agency, h.year); } catch (e) { fail(e); }
+  try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : state.hearings[0]; if (h) await showReport(h.agency, h.year); else $("#full").click(); } catch (e) { fail(e); }
 };
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
@@ -556,14 +556,12 @@ $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();
-$("#towhy").onclick = () => $("#toabout").click();
 $("#seerule").onclick = () => $("#toknow").click();
 $("#seeagent").onclick = () => {                        // 첫 화면으로 가서 에이전트를 실제로 돌립니다
-  home(); const b = $("#twice .chips button"); if (!b) return;
+  goto1("twice"); const b = $("#twice .chips button"); if (!b) return;
   $("#twice .twrest").scrollIntoView({ block: "center" }); b.click();
 };
 $("#toabout").onclick = () => { home(); tvStop(); view("about"); scrollTo(0, 0); };
-$("#home").onclick = $("#tohome").onclick = () => { home(); scrollTo(0, 0); };
 
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
