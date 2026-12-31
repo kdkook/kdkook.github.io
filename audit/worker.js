@@ -1,6 +1,6 @@
 // 화면 뒤에서 파이썬을 돌리는 일꾼. 보는 사람의 브라우저 안에서만 돕니다
 import { loadPyodide } from "./py/pyodide.mjs";
-const FILES = {"lib.zip": "ad480b00f1", "app.zip": "d31668320f", "numpy.zip": "1c036d2fc2", "seed.db": "e82ec27a82"};           // 만들 때 채웁니다: 파일마다 제 번호를 붙여, 앱을 고쳐도 바뀐 것만 다시 받습니다
+const FILES = {"lib.zip": "ad480b00f1", "app.zip": "d31668320f", "numpy.zip": "1c036d2fc2", "seed.db": "e07c7fdd2f"};           // 만들 때 채웁니다: 파일마다 제 번호를 붙여, 앱을 고쳐도 바뀐 것만 다시 받습니다
 let py, call, turn, saving = 0;
 const say = (text) => postMessage({ say: text });
 const save = () => { clearTimeout(saving); saving = setTimeout(() => py.FS.syncfs(false, () => {}), 400); };
@@ -20,7 +20,9 @@ self.rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 self.later = (f) => setTimeout(async () => { try { await f.callPromising(); } catch (e) { console.error(e); } f.destroy(); save(); }, 0);
 const promising = typeof WebAssembly.Suspending === "function";
 async function start({ ai, visitor, version }) {
-  const base = new URL("./py/", self.location), get = async (n) => new Uint8Array(await (await fetch(new URL(n + "?v=" + (FILES[n] || version), base))).arrayBuffer());
+  const base = new URL("./py/", self.location), get = async (n) => {                  // 받다가 끊기면 다시 받습니다
+    for (let k = 0; ; k++) { try { const r = await fetch(new URL(n + "?v=" + (FILES[n] || version), base)); if (!r.ok) throw new Error(n + " " + r.status); return new Uint8Array(await r.arrayBuffer()); } catch (e) { if (k > 3) throw e; await self.rest(1500 * (k + 1)); } }
+  };
   const open_ = ai_(ai), files = Promise.all(["lib.zip", "app.zip", "numpy.zip", "seed.db"].map(get));
   py = await loadPyodide({ indexURL: base.href, env: { STORAGE_DIR: "/keep", HOME: "/home/pyodide" } });
   const [lib, app, num, seed] = await files, F = py.FS;
