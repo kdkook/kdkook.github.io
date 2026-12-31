@@ -180,7 +180,7 @@ def twice():
         ls = lines()
         k = next((i for i, r in enumerate(ls) if q and r[1] == "agency" and q[:14] in parse.flat(r[3])), None)
         at = ls[k][0] if k is not None else None
-        end = round(min(ls[k + 1][0], at + max(2, len(ls[k][3]) * 0.3)), 1) if k is not None else None
+        end = round(min(ls[k + 1][0], at + max(1.2, len(ls[k][3]) * 0.165 + 0.3)), 1) if k is not None else None
         out.append(dict(topic=it["topic"], status=it["status"], ask=it["ask"], at=at, end=end, was=dict(label=it["label"], text=it.get("short") or it["quote"], at=it.get("was_at"), who=it["speaker"]),
                         now=dict(label=n["label"], text=n["short"], who=n["speaker"]) if at is not None else None))
     order = ["같은 답변 반복", "기한 미뤄짐", "진전 있음"]

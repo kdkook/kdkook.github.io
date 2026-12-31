@@ -361,7 +361,7 @@ async function playReal(from = 0, skip = "") {
   const first = Math.floor(from || d.spots[fav?.topic || d.start]);
   Object.assign(me, { skip, real: d, year: d.year, spots: d.spots, byCaption: true, moves: 0, fed: 0, last: null, goal: first, goalAt: Date.now() });
   frame.src = `https://www.youtube.com/embed/${d.video}?enablejsapi=1&autoplay=1&rel=0&playsinline=1&start=${first}&origin=${encodeURIComponent(location.origin)}`;
-  const end = (i) => Math.min(lines[i + 1]?.[0] ?? Infinity, lines[i][0] + Math.max(2, lines[i][3].length * 0.3));
+  const end = (i) => Math.min(lines[i + 1]?.[0] ?? Infinity, lines[i][0] + Math.max(1.2, lines[i][3].length * 0.165 + 0.3));      // 국감장의 말은 한 글자에 0.15초쯤입니다
   me.now = () => me.last ?? first;
   const endOf = (at) => end(lines.findIndex((l) => l[0] === at));
   me.seek = (t) => {
@@ -400,10 +400,11 @@ async function playReal(from = 0, skip = "") {
     if (me.duo) return;
     while (me.fed < lines.length && t >= end(me.fed) - 0.3) { const [at, who, name, text] = lines[me.fed++]; me.textAt = at; me.textWho = name; hear(text, who, at); }
     const l = lines[me.fed];
-    if (l && t >= l[0]) {                             // 말하는 속도에 맞춰 한 낱말씩
-      const w = l[3].split(" "), part = (t - l[0] + 0.4) / (end(me.fed) - l[0]);
+    if (l && t >= l[0]) {                             // 문장을 통째로 띄우고, 말하는 데까지 한 낱말씩 밝힙니다
+      const w = l[3].split(" "), part = (t - l[0] + 0.15) / (end(me.fed) - l[0]), k = Math.max(1, Math.ceil(w.length * Math.min(1, part)));
       $("#says").textContent = l[2]; me.textAt = l[0];
-      caption(w.slice(0, Math.max(1, Math.ceil(w.length * Math.min(1, part)))).join(" "), l[1], l[3]);
+      caption(w.slice(0, k).join(" "), l[1], l[3]);
+      if (k < w.length) $("#now").append(el("span", { className: "soon" }, " " + w.slice(k).join(" ").slice(0, 90)));          // 아직 안 한 말은 흐리게 먼저 보여, 문장을 한눈에 읽게 합니다
     }
   };
   new YT.Player(frame, { events: { onReady: (e) => { if (live === me) { me.player = e.target; e.target.playVideo(); $("#now").textContent = "화면이 멈춰 있으면 영상을 한 번 눌러 주세요."; } },
