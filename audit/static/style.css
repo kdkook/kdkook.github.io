@@ -462,3 +462,4 @@ html:has(#rush[open]), html:has(#stand[open]) { overflow: hidden; }
 @media (min-width: 761px) { .theater .dend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.1cqw 28px; } .theater .dend strong { flex-basis: 100%; font-size: clamp(26px, 3.9cqw, 62px); } .theater .dend :is(p, .next1) { margin: 0; padding: 0; align-items: center; } }
 
 .soon { color: rgb(243 241 236 / .36); font-weight: inherit; }
+@media (max-width: 1240px) { .under { flex-wrap: wrap; gap: 10px 20px; } .now { flex-basis: 100%; } #mark { margin-left: auto; } }
