@@ -15,4 +15,6 @@
 
 - 유튜브 검색도 같은 스크립트에 묻습니다. 주소는 `static/common.js`의 `FINDER`와 `core/config.py`의 `RELAY`에 있습니다. `youtube-key.txt`에 유튜브 검색 키를 적으면 검색기 대신 그 키를 씁니다. 누구나 볼 수 있는 파일이니, 이 주소에서만 쓰이게 막아 둔 키만 적습니다.
 
+`source/`에는 읽어 볼 수 있게 설명서(README.md, AGENT.md)와 코드를 두었습니다. 키와 쓰던 기록은 들어 있지 않습니다.
+
 `build.py`가 이 폴더의 파일과 앱을 묶어 웹에 올릴 폴더를 만듭니다. 함께 쓰는 공개 소프트웨어: Pyodide(MPL-2.0), NumPy(BSD), Flask(BSD), pypdf(BSD), openpyxl(MIT), Pretendard(OFL), Tesseract.js(Apache-2.0).

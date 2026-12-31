@@ -554,6 +554,12 @@ $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();
+$("#towhy").onclick = () => $("#toabout").click();
+$("#seerule").onclick = () => $("#toknow").click();
+$("#seeagent").onclick = () => {                        // 첫 화면으로 가서 에이전트를 실제로 돌립니다
+  home(); const b = $("#twice .chips button"); if (!b) return;
+  $("#twice .twrest").scrollIntoView({ block: "center" }); b.click();
+};
 $("#toabout").onclick = () => { home(); tvStop(); view("about"); scrollTo(0, 0); };
 $("#home").onclick = $("#tohome").onclick = () => { home(); scrollTo(0, 0); };
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='none' stroke='%23e8cd96' stroke-width='2.6'%3E%3Cpath d='M5.5 22.5a10.5 10.5 0 0 1 21 0' stroke-dasharray='4.4 2.2'/%3E%3Cpath d='M10.8 22.5a5.2 5.2 0 0 1 10.4 0' stroke-dasharray='4.2 1.85'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="manifest" href="static/app.webmanifest?v=339bd3bd25">
-<link rel="apple-touch-icon" href="static/icon-192.png?v=339bd3bd25">
+<link rel="manifest" href="static/app.webmanifest?v=d2c720c874">
+<link rel="apple-touch-icon" href="static/icon-192.png?v=d2c720c874">
 <title>"검토하겠습니다" 추적기</title>
 <meta name="description" content="국정감사를 지켜보는 시민 모니터 봉사자의 앱. 영상을 틀어 두면 받아 적고, 작년 답변을 찾아 주고, 모니터 보고서를 채웁니다.">
 <link rel="canonical" href="https://kdkook.github.io/audit/">
@@ -23,7 +23,7 @@
 {"@type": "Question", "name": "국정감사 모니터 보고서는 어떻게 쓰나요?", "acceptedAnswer": {"@type": "Answer", "text": "의원별 질의 시간과 질의 내용, 주요 이슈, 답을 피한 예, 작년 지적이 고쳐졌는지를 적습니다. 이 앱에 국정감사 영상을 틀어 두면 앞의 것들이 채워지고, 의원 평가와 소감은 위원이 직접 씁니다. 엑셀로 받을 수 있습니다."}},
 {"@type": "Question", "name": "“검토하겠습니다”가 작년에도 나온 답변인지 어떻게 아나요?", "acceptedAnswer": {"@type": "Answer", "text": "작년 회의록을 넣어 두면, 올해 같은 문제의 답변이 나올 때 두 해의 답을 나란히 보여 줍니다. 안 나왔다고 말하기 전에는 에이전트가 회의록 전체를 검색어를 바꿔 가며 다시 찾습니다."}},
 {"@type": "Question", "name": "설치나 가입이 필요한가요?", "acceptedAnswer": {"@type": "Answer", "text": "필요 없습니다. 컴퓨터의 크롬에서 주소를 열면 바로 쓸 수 있습니다."}}]}]}</script>
-<link rel="stylesheet" href="static/style.css?v=339bd3bd25">
+<link rel="stylesheet" href="static/style.css?v=d2c720c874">
 </head>
 <body data-view="home">
 <header class="top">
@@ -46,7 +46,7 @@
         <form id="box" class="intro">
           <div class="say">
             <h2>“검토하겠습니다”, 작년에도 한 말인지 알려 드립니다</h2>
-            <p>국정감사를 틀어 두면 AI 선배가 작년 답변을 찾아 나란히 들려주고, 모니터 보고서를 채워 둡니다.</p>
+            <p>국정감사를 틀어 두면 AI 선배가 작년 답변을 찾아 나란히 들려주고, 모니터 보고서를 채워 둡니다. <button type="button" class="link" id="towhy">만든 이유와 AI를 쓴 방법</button></p>
           </div>
           <div class="bar">
             <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md,.json"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
@@ -144,14 +144,22 @@
       <div id="twice" class="twice"></div>
       <p class="dayhead"><b>지난 국감 바로 보기</b>2026년 10월 8일 하루입니다. 막대를 누르면 그 의원의 질의부터 나옵니다.</p>
       <div id="today" class="today" hidden><div id="todayreel" class="reel"></div></div>
-      <div class="row"><button type="button" id="real">기상청 국감 틀어 보기</button><button type="button" id="rush7" class="link">7시간을 30초로 보기</button></div>
+      <div class="row"><button type="button" id="real">기상청 국감 틀어 보기</button></div>
     </section>
     <footer class="foot2">
       <p id="mode" class="mode"></p>
-      <p>특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않습니다. <a href="static/guide.html?v=339bd3bd25">이용 안내와 개인정보</a></p>
+      <p>특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않습니다. <a href="static/guide.html?v=d2c720c874">이용 안내와 개인정보</a></p>
     </footer>
   </div>
   <div id="work">
+    <section class="why" aria-labelledby="whyt">
+      <h2 id="whyt">세 해를 지켜봤지만<br>작년에 한 말은<br>찾기 어려웠습니다</h2>
+      <div>
+        <p>저는 2019년에는 국감장에서, 2020년과 2021년에는 온라인으로 국정감사를 지켜보고 보고서를 냈습니다. 보고서에는 기관장이 “검토하겠다”며 답을 피한 예를 적는 칸과, 작년 지적이 고쳐졌는지 묻는 칸이 있었습니다.</p>
+        <p>그런데 작년에 뭐라고 했는지는 결과보고서를 직접 찾아 읽어야 알 수 있었습니다. 봉사자는 해마다 바뀌고, 들은 것은 사람과 함께 떠납니다.</p>
+        <p class="point">그래서 작년을 기억하는 선배 한 사람을 옆자리에 앉혔습니다.</p>
+      </div>
+    </section>
     <section class="paperside" aria-labelledby="papert">
       <div>
         <h2 id="papert">끝나면 이런 보고서가 남습니다</h2>
@@ -203,7 +211,43 @@
       </article>
     </section>
 
-    <p class="aboutnote">국정감사 모니터 봉사를 세 해 한 사람이 만들었습니다. 특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않으며, 기관이 정말 고쳤는지는 사람이 확인해야 합니다.</p>
+    <section class="ways2" aria-labelledby="ait">
+      <h2 id="ait">AI는 일의 성격에 맞게 나눠 썼습니다</h2>
+      <p class="lead2">모니터 위원의 하루를 단계로 쪼개고, 답이 정해진 일에는 AI를 쓰지 않았습니다. 에이전트는 스스로 다음 행동을 정해야 하는 한 곳에만 있습니다.</p>
+      <ol class="flow">
+        <li><b>듣고 받아 적기</b><span>소리와 화면의 이름표를 함께 읽습니다</span><em>멀티모달 AI</em></li>
+        <li><b>질의 시간 재기</b><span>답이 정해진 계산입니다</span><em>함수</em></li>
+        <li><b>약속, 검토, 회피 나누기</b><span>사람이 글로 적은 기준에 맞춥니다</span><em>분류기</em></li>
+        <li><b>작년의 같은 문제 찾기</b><span>낱말이 달라도 뜻이 같으면 찾습니다</span><em>Vector DB</em></li>
+        <li class="agent"><b>“올해는 안 나왔다” 확인하기</b><span>앞의 결과를 보고 다음 검색어를 정하며 회의록 전체를 뒤지고, 다른 에이전트가 원문과 대조합니다. 세 번 안에 근거를 못 찾으면 사람에게 넘깁니다.</span><em>추적 에이전트, 검증 에이전트</em></li>
+        <li><b>평가, 추천, 소감</b><span>이 칸은 앱이 채우지 않습니다</span><em>사람</em></li>
+      </ol>
+      <p class="row"><button type="button" id="seeagent">에이전트가 찾는 과정 보기</button><button type="button" class="link" id="seerule">판단 기준 읽고 고치기</button></p>
+    </section>
+
+    <section class="score" aria-labelledby="scoret">
+      <h2 id="scoret">AI가 정말 나은지 재 봤습니다</h2>
+      <table>
+        <thead><tr><th scope="col">맞힌 개수</th><th scope="col">낱말만 볼 때</th><th scope="col">AI</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">뜻이 비슷한 문제 찾기</th><td>16개 중 4개</td><td>16개 중 16개</td></tr>
+          <tr><th scope="row">답변 판정</th><td>10개 중 4개</td><td>10개 중 10개</td></tr>
+          <tr><th scope="row">처음 보는 답변 판정</th><td>17개 중 12개</td><td>17개 중 14개</td></tr>
+        </tbody>
+      </table>
+      <div class="learn"><p>AI도 처음에는 10개 중 5개였습니다. 틀린 것을 읽어 보니 판정 기준이 모호했습니다. “기한이 있으면 약속”이라고 사람이 분명하게 고치자 10개가 됐습니다.</p><p>처음 보는 답변은 아직 3개를 틀립니다. 그래서 모든 판정 옆에 “달라요”가 있고, 고치면 그 자리에서 배웁니다.</p><small>2026년 12월 30일, 기상청 회의록으로 잰 결과입니다. 문제 수가 적어 다른 기관에서는 다를 수 있습니다.</small></div>
+    </section>
+
+    <section class="limits2" aria-labelledby="limt">
+      <h2 id="limt">하지 않는 일</h2>
+      <ul>
+        <li>의원이나 정당에 점수를 매기지 않습니다. 질의 시간만 재고 평가는 위원이 합니다.</li>
+        <li>기관이 약속을 지켰는지 단정하지 않습니다. 회의록에서 확인되는 말까지만 보여 줍니다.</li>
+        <li>원문에 없는 문장은 인용하지 않습니다. AI가 옮긴 문장은 원문과 글자를 맞춰 보고 다르면 버립니다.</li>
+        <li>얼굴이나 목소리로 사람을 알아맞히지 않습니다. 소리와 화면은 저장하지 않습니다.</li>
+      </ul>
+      <p class="aboutnote">국정감사 모니터 봉사를 세 해 한 사람이 만들었습니다. 특정 단체의 공식 앱이 아닙니다. <a href="https://github.com/kdkook/kdkook.github.io/tree/main/audit/source" target="_blank" rel="noopener">설명서와 코드 보기</a></p>
+    </section>
   </div>
 </main>
 
@@ -238,23 +282,23 @@
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
-<script src="engine.js?v=339bd3bd25" data-v="339bd3bd25"></script>
-<script src="static/common.js?v=339bd3bd25"></script>
-<script src="static/records.js?v=339bd3bd25"></script>
-<script src="static/hall.js?v=339bd3bd25"></script>
-<script src="static/reel.js?v=339bd3bd25"></script>
-<script src="static/twice.js?v=339bd3bd25"></script>
-<script src="static/duo.js?v=339bd3bd25"></script>
-<script src="static/desk.js?v=339bd3bd25"></script>
-<script src="static/live.js?v=339bd3bd25"></script>
-<script src="static/ears.js?v=339bd3bd25"></script>
-<script src="static/eyes.js?v=339bd3bd25"></script>
-<script src="static/tube.js?v=339bd3bd25"></script>
-<script src="static/watch.js?v=339bd3bd25"></script>
-<script src="static/grow.js?v=339bd3bd25"></script>
-<script src="static/senior.js?v=339bd3bd25"></script>
-<script src="static/report.js?v=339bd3bd25"></script>
-<script src="static/memo.js?v=339bd3bd25"></script>
-<script src="static/rush.js?v=339bd3bd25"></script>
+<script src="engine.js?v=d2c720c874" data-v="d2c720c874"></script>
+<script src="static/common.js?v=d2c720c874"></script>
+<script src="static/records.js?v=d2c720c874"></script>
+<script src="static/hall.js?v=d2c720c874"></script>
+<script src="static/reel.js?v=d2c720c874"></script>
+<script src="static/twice.js?v=d2c720c874"></script>
+<script src="static/duo.js?v=d2c720c874"></script>
+<script src="static/desk.js?v=d2c720c874"></script>
+<script src="static/live.js?v=d2c720c874"></script>
+<script src="static/ears.js?v=d2c720c874"></script>
+<script src="static/eyes.js?v=d2c720c874"></script>
+<script src="static/tube.js?v=d2c720c874"></script>
+<script src="static/watch.js?v=d2c720c874"></script>
+<script src="static/grow.js?v=d2c720c874"></script>
+<script src="static/senior.js?v=d2c720c874"></script>
+<script src="static/report.js?v=d2c720c874"></script>
+<script src="static/memo.js?v=d2c720c874"></script>
+<script src="static/rush.js?v=d2c720c874"></script>
 </body>
 </html>

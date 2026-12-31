@@ -1,0 +1,605 @@
+"""API 키 없이 예시 회의록으로 전체 흐름을 확인합니다."""
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+os.environ.update(STORAGE_DIR=tempfile.mkdtemp(), GEMINI_API_KEY="", OPENAI_API_KEY="", ACCESS_CODE="", AI_RELAY="off")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import app  # noqa: E402
+from core import config, db, parse, service  # noqa: E402
+
+A = "가상기상원"
+
+
+class Flow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = app.app.test_client()
+        cls.job = cls.wait(cls.c.post("/api/sample").json["job"])
+
+    @classmethod
+    def wait(cls, jid):
+        while True:
+            j = cls.c.get(f"/api/job/{jid}").json
+            if j["state"] in ("done", "error"):
+                return j
+            time.sleep(0.1)
+
+    def test_twice(self):
+        """첫 화면의 장부: 두 해의 말은 원문 그대로이고, 올해 말은 그 시각에 정말 나옵니다."""
+        d = self.c.get("/api/reel").json["twice"]
+        src = {i["topic"]: i for i in json.loads((config.DATA / "real" / "kma.json").read_text(encoding="utf-8"))["items"]}
+        self.assertEqual([bool(i["now"]) for i in d["items"]], [True] * 4 + [False] * 4)
+        self.assertEqual(d["items"][0]["status"], "같은 답변 반복")
+        for i in d["items"]:
+            self.assertIn(parse.flat(i["was"]["text"]), parse.flat(src[i["topic"]]["answer"]))
+            if i["now"]:
+                heard = "".join(x for s, who, _, x in service.lines() if who == "agency" and i["at"] <= s < i["at"] + 40)
+                self.assertIn(parse.flat(i["now"]["text"]), parse.flat(heard))
+                a, b = i["was"]["at"]                      # 작년 영상에서 틀 자리: 5초에서 15초 사이
+                self.assertTrue(5 <= b - a <= 15)
+                self.assertEqual(i["was"]["who"], i["now"]["who"])
+
+    def test_near(self):
+        """듣고 있는 국감이 없을 때 물으면, 넣어 둔 회의록에서 가까운 자리를 찾고 누르면 갈 시각을 돌려줍니다."""
+        from core import config, llm, senior
+        rows = service.near("슈퍼컴퓨터는 왜 늦어졌어요?")
+        self.assertTrue(any("여섯 차례 유찰" in r[3] for r in rows)); self.assertLessEqual(len(rows), 64)
+        self.assertEqual(service.near("??"), [])
+        n = next(i for i, r in enumerate(rows) if "여섯 차례 유찰" in r[3]); keep = config.PROVIDER, llm.ask_json
+        try:
+            config.PROVIDER, old = "fake", senior.vectors.search
+            senior.vectors.search = lambda *a, **k: []
+            llm.ask_json = lambda *a, **k: {"answer": "여섯 차례 유찰됐다고 해요.", "cites": [], "heard": [n]}
+            d = self.c.post("/api/senior/ask", json={"q": "슈퍼컴퓨터는 왜 늦어졌어요?", "agency": "기상청"}).json
+            self.assertIn("유찰", d["answer"]); self.assertEqual(d["spots"][0]["at"], rows[n][0]); self.assertNotIn("video", d["spots"][0])
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+            senior.vectors.search = old
+
+    def test_1_tracks(self):
+        self.assertEqual(self.job["state"], "done", self.job["error"])
+        got = {t["past"]["topic"]: t["status"] for t in service.result(A, 2026)["tracks"]}
+        self.assertEqual(sorted(got.values()), sorted(["올해 침묵"] * 2 + ["같은 답변 반복"] * 2 + ["진전 있음"]))
+        self.assertEqual(got["음성 안내"], "올해 침묵")
+
+    def test_2_quotes_are_in_source(self):
+        for p in db.rows("SELECT * FROM pairs"):
+            self.assertTrue(parse.contains(p["answer"], p["quote"]))
+
+    def test_3_human_edit_survives_reanalysis(self):
+        t = service.result(A, 2026)["tracks"][0]
+        self.assertEqual(self.c.post(f"/api/track/{t['id']}", json={"value": "미확인", "note": "확인 필요"}).status_code, 200)
+        from core import agent
+        agent.track(A, 2026)
+        self.assertEqual(db.one("SELECT status FROM tracks WHERE past_id=?", t["past_id"])["status"], "미확인")
+
+    def test_4_criteria_edit_applies(self):
+        body = self.c.get("/api/knowledge/criteria").json["body"].replace("- 신호: 유념하겠습니다,", "- 신호: 만전을 기하겠습니다,")
+        self.assertEqual(self.c.post("/api/knowledge/criteria", json={"body": body}).status_code, 200)
+        r = self.c.post("/api/input", data={"text": "질의: 대책은?\n답변: 만전을 기하겠습니다.", "agency": "시험청", "year": "2026"}).json
+        self.assertEqual(self.wait(r["job"])["state"], "done")
+        self.assertEqual(service.result("시험청", 2026)["pairs"][0]["label"], "회피")
+
+    def test_5_question_and_errors(self):
+        self.assertTrue(self.c.post("/api/input", data={"text": "예보관 인력은 어떻게 됐나요?"}).json["cites"])
+        self.assertEqual(self.c.post("/api/input", data={"text": "질의: 가나다\n답변: 검토하겠습니다."}).json["need"], ["agency", "year"])
+        self.assertEqual(self.c.post("/api/input", data={"text": ""}).status_code, 422)
+
+    def test_6_live(self):
+        s = self.c.post("/api/live/start", json={"agency": A, "prev": 2025}).json
+        hear = lambda t, who=None: self.c.post(f"/api/live/{s['sid']}/hear", json={"text": t, "who": who}).json
+        ids = {p["topic"]: p["id"] for p in s["past"]}
+        self.assertEqual(hear("오늘 날씨가 좋습니다")["type"], "talk")
+        # 마침표도 없고 질의와 답변이 한 덩어리로 들려도 나눠서 판정합니다
+        e = hear("예보관 교대근무 인력을 늘릴 계획이 있습니까 네 예산이 확보되면 검토 하겠습니다")
+        self.assertEqual((e["label"], e["past_id"], e["status"]), ("조건부 검토", ids["예보관 인력 충원"], "같은 답변 반복"))
+        self.assertEqual(hear("산간 지역 노후 관측장비 교체는 끝났습니까", "member")["past_id"], ids["노후 관측장비 148대"])
+        self.assertEqual(hear("148대 가운데 131대를 교체했습니다", "agency")["status"], "진전 있음")
+        self.assertEqual(self.c.post(f"/api/live/{s['sid']}/save", json={"year": 2025}).status_code, 422)
+        r = self.c.post(f"/api/live/{s['sid']}/save", json={"year": 2027}).json
+        self.assertEqual(self.wait(r["job"])["state"], "done")
+        self.assertTrue(service.result(A, 2027)["clip"])
+
+    def test_7_live_without_past(self):
+        s = self.c.post("/api/live/start", json={"agency": "", "prev": 0}).json
+        self.assertEqual(s["past"], [])
+        e = self.c.post(f"/api/live/{s['sid']}/hear", json={"text": "대책이 있습니까 종합적으로 검토하겠습니다"}).json
+        self.assertEqual((e["label"], e["status"]), ("조건부 검토", None))
+        # 짧은 새 질문이 이어져도 앞 답변을 덮어쓰지 않습니다
+        e = self.c.post(f"/api/live/{s['sid']}/hear", json={"text": "언제 교체합니까 내년까지 완료하겠습니다"}).json
+        self.assertEqual((e["label"], e["seg"]), ("약속", 1))
+        self.assertEqual(self.c.post(f"/api/live/{s['sid']}/save", json={"year": 2026}).status_code, 422)
+        r = self.c.post(f"/api/live/{s['sid']}/save", json={"year": 2026, "agency": "새기관"}).json
+        self.assertEqual(self.wait(r["job"])["state"], "done")
+
+    def test_8_real_audit(self):
+        """실제 기상청 국감: 영상의 어느 자리로 옮겨도 그 자리의 말이 작년 답변에 맞게 이어지는지 봅니다."""
+        d = self.c.post("/api/real").json
+        self.assertEqual(self.c.post("/api/real").status_code, 200)          # 두 번 눌러도 한 벌만 저장
+        self.assertEqual(len(db.rows("SELECT id FROM docs WHERE kind='curated'")), 2)
+        s = self.c.post("/api/live/start", json={"agency": d["agency"], "prev": d["prev"]}).json
+        topic, got = {p["id"]: p["topic"] for p in s["past"]}, {}
+        lines = self.c.get("/api/real/lines").json
+        for at in d["spots"].values():
+            self.c.post(f"/api/live/{s['sid']}/jump", json={"at": at})
+            for t, who, _, line in (x for x in lines if at <= x[0] < at + 75):
+                e = self.c.post(f"/api/live/{s['sid']}/hear", json={"text": line, "who": who, "at": t}).json
+                if e["type"] == "answer" and e["status"]:
+                    got[topic[e["past_id"]]] = e["status"]
+        self.assertEqual(got, {"재생에너지 예측 정보 서비스": "진전 있음", "기상장비 국산화 지원": "같은 답변 반복", "슈퍼컴퓨터 6호기 도입": "같은 답변 반복", "날씨 유튜버 대책": "진전 있음"})
+        text = re.sub(r"\([^)]*\)", "", (config.DATA / "real" / "kma_2026_1008.txt").read_text(encoding="utf-8"))
+        text = parse.flat(re.sub("…+", "", text))
+        self.assertTrue(all(parse.flat(re.sub(r"…+|\([^)]*\)", "", x[3]))[:16] in text for x in lines))     # 화면에 나오는 말은 모두 회의록에 있는 말입니다
+        self.assertEqual([x[0] for x in lines], sorted(x[0] for x in lines))
+        r = service.result("기상청", 2026)
+        self.assertEqual([t["status"] for t in r["tracks"]].count("올해 침묵"), 4)
+        from core import agent
+        agent.track("기상청", 2026)                                            # 정리해 둔 판정은 덮어쓰지 않습니다
+        self.assertEqual([t["status"] for t in service.result("기상청", 2026)["tracks"]], [t["status"] for t in r["tracks"]])
+
+    def test_8b_check_while_watching(self):
+        """보면서 누른 체크: 그 자리에서 판정이 고쳐지고, 같은 말에 다시 틀리지 않습니다."""
+        self.c.post("/api/real")
+        s = self.c.post("/api/live/start", json={"agency": "기상청", "prev": 2025}).json
+        post = lambda path, **k: self.c.post(f"/api/live/{s['sid']}/{path}", json=k).json
+        self.assertEqual(post("jump", at=7974.9)["type"], "topic")                            # 옮기자마자 작년 문제를 알아봅니다
+        said = "그렇게 지원할 수 있는 방안을 강구하도록 하겠습니다."
+        e = post("hear", text=said, who="agency", at=8013.0)
+        self.assertEqual((e["label"], e["status"], e["at"]), ("조건부 검토", "같은 답변 반복", 8013.0))
+        c = post("check", seg=e["seg"], at=8013.0, text=said, was=e["label"], label=e["label"], ok=True, year=2026)
+        self.assertEqual((c["ok"], c["status"]), (1, "같은 답변 반복"))
+        self.assertEqual(self.c.get("/api/evaluate").json["human"], {"ok": 1, "total": 1})
+        c = post("check", id=c["id"], seg=e["seg"], at=8013.0, text=said, was=e["label"], label="약속", ok=False, year=2026)
+        self.assertEqual((c["label_ai"], c["label"], c["status"]), ("조건부 검토", "약속", "진전 있음"))
+        self.assertEqual(post("hear", text=said, who="agency", at=8013.0)["seg"], e["seg"])     # 되돌려 봐도 한 줄
+        post("jump", at=20000)
+        self.assertEqual(post("hear", text=said, who="agency", at=20100.0)["label"], "약속")    # 고쳐 준 대로 듣습니다
+        from core import learn
+        self.assertIn("→ 약속", learn.examples())                                               # AI에게도 본보기로 갑니다
+        mine = post("check", at=8001.5, text="예산이 얼마입니까?", memo="숫자 확인", year=2026)
+        self.assertEqual((mine["ok"], mine["memo"]), (None, "숫자 확인"))
+        c = post("check", id=c["id"], seg=e["seg"], at=8013.0, text=said, was=e["label"], label="약속", ok=False, other=True, year=2026)
+        self.assertEqual((c["past_id"], c["status"]), (None, None))                             # 작년과 다른 이야기라고 하면 견주지 않습니다
+        self.assertIn("error", post("check", text="", year=2026))
+        self.assertEqual(len(self.c.get("/api/result?agency=기상청&year=2026").json["checks"]), 2)
+        self.assertEqual(post("hear", text="예산 확보에 노력하겠습니다", who="chair", at=1.0)["type"], "talk")
+        self.c.post("/api/forget")
+        self.assertEqual(learn.checks("기상청", 2026), [])
+
+    def test_8c_monitor_report(self):
+        """모니터 보고서: 누가 언제 얼마나 물었는지는 앱이, 평가는 사람이."""
+        import io
+        from openpyxl import load_workbook
+        self.c.post("/api/real")
+        d = self.c.get("/api/report?agency=기상청&year=2026").json
+        self.assertEqual((len(d["members"]), d["present"]), (25, 25))                          # 출석한 25명 모두. 한자로 적힌 이름과 직접 물은 위원장도 찾습니다
+        self.assertIn("이헌승 위원", [m["who"] for m in d["members"]])
+        bs = d["blocks"]
+        self.assertTrue(all(a["end"] <= b["at"] + 1 for a, b in zip(bs, bs[1:])))
+        text = re.sub(r"\s", "", " ".join(x[3] for x in self.c.get("/api/real/lines").json))
+        self.assertTrue(all(re.sub(r"\s", "", s["text"]) in text for m in d["members"] for s in m["says"]))      # 요지 대신 본인이 한 말만 보여 줍니다
+        self.assertEqual((len(d["demands"]), [x["no"] for x in d["demands"] if x["hits"] == 0]), (15, [1, 9, 15]))
+        self.assertTrue(d["demands"][7]["due"])
+        body = dict(name="윤주해", feel="=1+1", scores={"박정 위원": ["5"]}, best=[dict(who="박정 위원", why="대안을 냄")])
+        self.c.post("/api/report", json=dict(agency="기상청", year=2026, body=body))
+        for a, b in ((100, 200), (195, 260), (900, 950)):
+            self.c.post("/api/watched", json={"agency": "기상청", "year": 2026, "from": a, "to": b})
+        mine = self.c.get("/api/report?agency=기상청&year=2026").json["mine"]
+        self.assertEqual((mine["name"], mine["watched"]), ("윤주해", [[100, 260], [900, 950]]))
+        self.c.post("/api/report", json=dict(agency="기상청", year=2026, body=dict(body, watched=[])))
+        self.assertEqual(len(self.c.get("/api/report?agency=기상청&year=2026").json["mine"]["watched"]), 2)          # 적은 것을 저장해도 본 구간은 남습니다
+        f = self.c.get("/api/report.xlsx?agency=기상청&year=2026")
+        self.assertIn("1008", f.headers["Content-Disposition"])
+        wb = load_workbook(io.BytesIO(f.data))
+        self.assertEqual(len(wb.sheetnames), 6)
+        cells = [c for w in wb for r in w.iter_rows() for c in r]
+        self.assertFalse([c for c in cells if c.data_type == "f"])                            # 글이 계산식으로 바뀌지 않습니다
+        blank = [r for r in wb["3 의원별 평가"].iter_rows(min_row=5, values_only=True) if r[0] != "박정"]
+        self.assertTrue(all(not any(r[1:]) for r in blank))                                   # 앱은 점수를 채우지 않습니다
+        self.assertIn("AI가", self.c.post("/api/report/gist", json=dict(agency="기상청", year=2026, who="박정 위원")).json["error"])
+        self.c.post("/api/forget")
+        self.assertEqual(self.c.get("/api/report?agency=기상청&year=2026").json["mine"], {})
+
+    def test_9_senior(self):
+        """옆자리 선배: 기록에 있는 것만 말하고, 남긴 한마디를 다음 해에 전합니다."""
+        from core import config, llm, senior
+        d = self.c.post("/api/real").json
+        s = self.c.post("/api/live/start", json={"agency": "기상청", "prev": 2025}).json
+        db.run("DELETE FROM notes")
+        said = [self.c.post(f"/api/live/{s['sid']}/hear", json={"text": t}).json["say"] for t in ("국산화에 실패한 과제도 다시 봐야 합니다", "지원할 수 있는 방안을 강구하도록 하겠습니다")]
+        self.assertIn("2025년에", said[0])
+        self.assertIn("전주기 지원체계 수립 추진(’26.5.)", said[1])            # 기관이 낸 처리결과를 떠올립니다
+        items = self.c.get(f"/api/live/{s['sid']}/todo?year=2026").json["items"]
+        self.assertEqual([i["status"] for i in items], ["올해 침묵"] * 4 + ["같은 답변 반복", "기한 미뤄짐"])
+        pid = next(i["past_id"] for i in items if "돌발가뭄" in i["topic"])
+        self.assertEqual(self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "past_id": pid, "text": " "}).status_code, 422)
+        self.assertEqual(self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "past_id": 0, "text": "꼭 확인"}).status_code, 422)
+        nid = self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "past_id": pid, "name": "윤주해", "text": "꼭 확인해 주세요"}).json["id"]
+        h = self.c.get("/api/handover?agency=기상청&year=2026").json
+        self.assertEqual((h["next"], h["notes"][0]["name"], h["notes"][0]["status"], h["memory"]["notes"]), (2027, "윤주해", "올해 침묵", 1))
+        self.assertEqual(senior.memory("기상청", 2025)["notes"], 0)                 # 지난해 화면에는 올해 남긴 말이 없습니다
+        past = {1: dict(id=1, year=2026, topic="돌발가뭄 대책", label="약속", asker="", due="", quote="", answer="")}
+        self.assertIn("윤주해", senior.say(dict(type="topic", past_id=1), past, senior.notes("기상청", 2026)))      # 내년 국감 영상에서 전합니다
+        a = self.c.post("/api/senior/ask", json={"q": "돌발가뭄은 어떻게 됐어요?", "agency": "기상청"}).json
+        self.assertTrue(a["cites"] and a["notes"])
+        self.assertIn("기억에 없어요", self.c.post("/api/senior/ask", json={"q": "대통령 선거 결과는?", "agency": "기상청"}).json["answer"])
+        keep = config.PROVIDER, llm.ask_json                                      # AI가 지어낸 인용과 숫자는 버립니다
+        try:
+            config.PROVIDER = "fake"
+            llm.ask_json = lambda *_: {"answer": "했다고 합니다", "cites": [{"id": pid, "quote": "이미 끝냈습니다"}]}
+            db.run("DELETE FROM notes WHERE id=?", nid)
+            old, senior.vectors.search = senior.vectors.search, lambda *a, **k: []
+            self.assertIn("기억에 없어요", senior.ask("돌발가뭄은?", "기상청")["answer"])
+            senior.vectors.search = old
+            ts = db.rows("SELECT id FROM tracks WHERE agency='기상청' ORDER BY id LIMIT 2")
+            db.run("UPDATE tracks SET ask='' WHERE agency='기상청'")
+            llm.ask_json = lambda *_: {"items": [{"id": ts[0]["id"], "ask": "예산 999억 원은 어디에 썼습니까?"}, {"id": ts[1]["id"], "ask": "지원 방안은 언제까지 나옵니까?"}]}
+            senior.write_questions("기상청", 2026)
+            self.assertEqual([t["ask"] for t in db.rows("SELECT ask FROM tracks WHERE agency='기상청' ORDER BY id LIMIT 2")], ["", "지원 방안은 언제까지 나옵니까?"])
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+
+
+    def test_a_learns_from_note(self):
+        """남긴 한마디가 선배의 보는 눈이 됩니다. 배우기 전에는 지나친 말을 배운 뒤에는 짚습니다."""
+        self.c.post("/api/real")
+        db.run("DELETE FROM notes")
+        line = "그 부분은 만전을 다해 강구하겠습니다"
+        s = self.c.post("/api/live/start", json={"agency": "기상청", "prev": 2025}).json
+        hear = lambda t, who=None: self.c.post(f"/api/live/{s['sid']}/hear", json={"text": t, "who": who}).json["taught"]
+        self.assertEqual(hear(line), "")
+        n = self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "past_id": 0, "anywhere": True, "name": "주해", "text": "강구하겠다고 하면 꼭 언제까지인지 물어보세요"}).json
+        self.assertEqual((n["words"], n["look"]), ("강구", "기한"))
+        self.assertIn("언제까지인지가 나오지 않았어요", hear(line))
+        self.assertIn("‘내년’", hear("지원 방안은 내년 상반기에 나오도록 강구하겠습니다"))
+        self.assertEqual(hear("대책을 강구해야 하지 않겠습니까"), "")                     # 의원의 질문에는 반응하지 않습니다
+        self.assertEqual(hear("대책을 강구하겠다고 했습니다", "member"), "")
+        again = self.c.post("/api/live/start", json={"agency": "기상청", "prev": 2025, "name": "주해"}).json
+        self.assertEqual(again["thanks"], {"notes": 1, "used": 2})
+        self.assertEqual(self.c.post(f"/api/note/{n['id']}", json={"words": "만전, 최선", "look": "담당"}).json["words"], "만전, 최선")      # 사람이 고칩니다
+        h = self.c.post("/api/hint", json={"agency": "기상청", "text": line}).json
+        self.assertTrue(h["taught"] and "누가 하는지가" in h["after"] and h["before"] != h["after"])
+        self.assertEqual(db.one("SELECT used FROM notes")["used"], 2)                        # 시험해 보기는 세지 않습니다
+
+    def test_b_knows_me(self):
+        self.c.post("/api/real")
+        r = self.c.post("/api/input", data={"text": "처음 왔고 재난 문제가 궁금해요", "base": "|0"}).json
+        self.assertEqual((r["kind"], r["me"]["first"], len(r["me"]["likes"])), ("hello", True, 2))
+        self.assertEqual(self.c.post("/api/input", data={"text": "처음 왔고 재난 문제가 궁금해요", "base": "기상청|2026"}).json["me"], r["me"])
+        s = self.c.post("/api/live/start", json={"agency": "기상청", "prev": 2025, "me": r["me"]["line"]}).json
+        self.assertEqual(s["me"]["likes"], r["me"]["likes"])
+        hear = lambda: self.c.post(f"/api/live/{s['sid']}/hear", json={"text": "돌발가뭄이 걱정입니다"}).json["gloss"]
+        self.assertEqual(hear()["word"], "돌발가뭄")
+        self.assertIsNone(hear())                                                              # 한 번만 풀어 줍니다
+        say = lambda t: self.c.post("/api/input", data={"text": t}).json
+        self.assertTrue(say("돌발가뭄이 어떻게 됐는지 궁금해요")["cites"])
+        self.assertEqual(len(say("재난")["me"]["likes"]), 2)                                 # 한 낱말만 적어도 알아듣습니다
+        self.assertIn("옆자리 선배", say("안녕하세요")["answer"])
+        r = say("법사위 김태규 의원 궁금해요")                                                   # 모르는 의원은 모른다고 말하고 유튜브에서 찾습니다
+        self.assertEqual((r["kind"], r["q"]), ("search", "법사위 김태규 의원"))
+        self.assertIn("김태규 의원이 나오는 영상을 유튜브에서", r["say"])
+        self.assertEqual(say("김태규 의원 국감 보여줘")["q"], "김태규 의원 국감")
+        r = say("나경원 의원 궁금해요")
+        self.assertTrue("질의했어요" in r["answer"] and r["spots"])
+        self.assertEqual((say("양자컴퓨터가 궁금해요")["kind"], say("양자컴퓨터가 궁금해요")["q"]), ("search", "양자컴퓨터"))
+        self.assertEqual(say("저는 대학생이에요")["kind"], "hello")
+        self.assertEqual(say("점심 메뉴 추천")["kind"], "search")                          # 모르는 말에도 무엇을 할 수 있는지 답합니다
+
+    def test_c_memo_and_scores(self):
+        from core import config, evaluate, llm
+        r = self.c.post("/api/memo", data={"text": "1. 돌발가뭄은 강릉과 같이 보기\n- 노력하겠다고 하면 숫자를 받기"}).json
+        self.assertEqual([bool(i["past_id"]) for i in r["items"]], [True, False])
+        png = lambda: {"file": (__import__("io").BytesIO(b"\x89PNG\r\n" + b"0" * 50), "memo.png")}
+        self.assertIn("AI가", self.c.post("/api/memo", data=png()).json["error"])
+        self.assertEqual(self.wait(self.c.post("/api/evaluate").json["job"])["state"], "done")
+        got = self.c.get("/api/evaluate").json["result"]
+        self.assertTrue(all(p["ai"] is None for p in got["parts"]))                          # 재지 않은 것은 비워 둡니다
+        keep, seen = (config.PROVIDER, llm.ask_json), []
+        try:
+            config.PROVIDER = "fake"
+            llm.ask_json = lambda s, u, **k: seen.append(u) or {"items": [{"text": "담당자 □□ 확인", "sure": True, "past_id": 99999}]}
+            i = self.c.post("/api/memo", data=png()).json["items"][0]
+            self.assertEqual((i["sure"], i["past_id"]), (False, 0))                          # 안 보이는 글자는 사람에게 묻고, 없는 번호는 버립니다
+            self.assertTrue(seen[0][1]["image_url"]["url"].startswith("data:image/png;base64,"))
+            llm.ask_json = lambda s, u, **k: {"words": ["강구", "방안을 찾", "하겠습니다", 3], "look": "기한"}
+            n = self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "anywhere": True, "text": "강구하겠다고 하면 언제인지 묻기"}).json
+            self.assertEqual(n["words"], "강구, 방안을 찾")                                    # 어디서나 나오는 말은 빼고 배웁니다
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+            db.run("DELETE FROM notes")
+
+
+    def test_d_agent_searches_full_minutes(self):
+        """'없다'고 말하기 전에 회의록 전체를 다시 뒤집니다. 한 번만 찾고 끝내려 하면 검증 에이전트가 돌려보냅니다."""
+        from types import SimpleNamespace as N
+        from core import config, llm
+        self.c.post("/api/real")
+        pid = db.one("SELECT p.id FROM pairs p JOIN tracks t ON t.past_id=p.id WHERE p.topic LIKE '돌발가뭄%'")["id"]
+        def go():
+            j = self.c.post(f"/api/agent/{pid}").json["job"]
+            while True:
+                r = self.c.get(f"/api/job/{j}").json
+                if r["state"] != "run":
+                    return r
+                time.sleep(0.05)
+        r = go()
+        self.assertEqual((r["state"], r["result"]["status"]), ("done", "미확인"))                    # 키가 없으면 단정하지 않습니다
+        self.assertNotIn("전체", " ".join(d["agency"] for d in self.c.get("/api/state").json["docs"]))
+        self.assertEqual(len(self.c.post("/api/senior/ask", json={"q": "돌발가뭄은 어떻게 됐어요?"}).json["cites"]), 1)
+        say = lambda name, args: N(tool_calls=[N(id="1", function=N(name=name, arguments=args))], content="", model_dump=lambda **k: {"role": "assistant"})
+        end = '{"status":"올해 침묵","now_id":0,"quote":"","reason":"없음"}'
+        steps = iter([say("finish", end), say("search", '{"query":"강릉 가뭄 대응"}'), say("finish", end)])
+        keep = config.PROVIDER, llm.call, llm.ask_json
+        try:
+            config.PROVIDER, llm.call, llm.ask_json = "fake", lambda *a, **k: next(steps), lambda *a, **k: {"found": 0, "same_issue": False}
+            r = go()
+        finally:
+            config.PROVIDER, llm.call, llm.ask_json = keep
+        self.assertEqual(r["result"]["status"], "올해 침묵")
+        text = [f"{x['who']} {x['text']}" for x in r["log"]]
+        self.assertTrue(any("돌려보냄" in t for t in text) and any("강릉 가뭄 대응" in t for t in text), text)
+        self.assertEqual(db.one("SELECT status FROM tracks WHERE past_id=?", pid)["status"], "올해 침묵")
+        self.assertEqual(self.c.post(f"/api/ask/{pid}", json={"year": 2026, "text": "돌발가뭄 시범운영은 어느 부서가 맡았습니까?"}).status_code, 200)      # 사람이 고친 질문이 다음 해로 갑니다
+        self.c.post("/api/note", json={"agency": "기상청", "year": 2026, "past_id": pid, "text": "꼭 확인해 주세요"})
+        self.assertIn("어느 부서", self.c.get("/api/handover?agency=기상청&year=2026").json["notes"][0]["ask"])
+        self.c.post("/api/forget")                                                            # 발표 전에 연습 기록 지우기
+        self.assertEqual(db.rows("SELECT * FROM notes"), [])
+        self.assertNotIn("어느 부서", db.one("SELECT ask FROM tracks WHERE past_id=?", pid)["ask"])
+
+    def test_e_word_file_and_numbers(self):
+        import io, zipfile
+        from core import config, llm, senior
+        w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("word/document.xml", f"<w:document {w}><w:body><w:p><w:r><w:t>질의: 대책은?</w:t></w:r></w:p><w:p><w:r><w:t>답변: 검토하겠</w:t></w:r><w:r><w:t>습니다.</w:t></w:r></w:p></w:body></w:document>")
+        self.assertEqual(parse.read_file("a.docx", z.getvalue()), "질의: 대책은?\n답변: 검토하겠습니다.")
+        self.assertIn("워드로 저장", self.c.post("/api/input", data={"file": (io.BytesIO(b"x"), "a.hwp")}).json["error"])
+        self.c.post("/api/real")
+        p = db.one("SELECT * FROM pairs WHERE agency='기상청' AND topic LIKE '돌발가뭄%'")
+        keep = config.PROVIDER, llm.ask_json
+        try:
+            config.PROVIDER, old = "fake", senior.vectors.search
+            senior.vectors.search = lambda *a, **k: []
+            llm.ask_json = lambda *a, **k: {"answer": "예산 777억 원으로 한다고 했어요.", "cites": [{"id": p["id"], "quote": p["quote"]}]}
+            self.assertNotIn("777", senior.ask("돌발가뭄은?", "기상청")["answer"])                       # 기록에 없는 숫자는 말하지 않습니다
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+            senior.vectors.search = old
+
+    def test_f_find_videos(self):
+        """'2026년 기재위 국감'처럼 적으면 영상 목록이 나옵니다."""
+        ask = lambda t: self.c.post("/api/input", data={"text": t}).json
+        r = ask("2026년 기재위 국감")
+        self.assertEqual((r["kind"], r["com"], {i["year"] for i in r["items"]}), ("videos", "재경", {2026}))
+        self.assertIn("재정경제기획위원회", r["note"])
+        self.assertTrue(all("국세청" in i["org"] for i in ask("올해 국세청 국감")["items"]))
+        self.assertEqual([i["video"] for i in ask("2026년 10월 13일 복지위 2부")["items"]], ["R1iOmt5zmd8"])
+        self.assertEqual(ask("2031년 법사위 국감")["total"], 0)
+        for t in ("예보관 인력은 어떻게 됐나요?", "안녕하세요", "법사위 김태규 의원 궁금해요", "종합적으로 검토하겠습니다"):
+            self.assertNotEqual(ask(t)["kind"], "videos", t)
+        from core import hearing, videos
+        ids = [v["video"] for v in videos.every()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(hearing.guess(v["title"])["committee"] and hearing.guess(v["title"])["year"] == v["year"] for v in videos.every()))
+
+    def test_g_other_videos(self):
+        """국감이 아닌 회의와 뉴스: 유튜브에서 찾고, 진행자의 말도 받아 적습니다."""
+        from unittest import mock
+        from core import hearing, llm
+        ask = lambda t: self.c.post("/api/input", data={"text": t}).json
+        self.assertEqual((ask("무제한토론")["kind"], ask("경제부총리 청문회")["kind"], ask("돌발가뭄")["kind"] != "search"), ("search", "search", True))
+        g = hearing.guess("[국회방송 생중계] 5부 - 지방세기본법 무제한토론 - 제440회 국회(임시회) 제3차 본회의 (26.12.30.)")
+        self.assertEqual((g["kind"], g["agency"], g["year"]), ("본회의", "국회", 2026))
+        for t, k in (("뉴스특보 / YTN", "영상"), ("2026년 국정감사 법사위", "국정감사"), ("[LIVE] 환경부 장관 후보자 인사청문회", "인사청문회"), ("", "국정감사")):
+            self.assertEqual(hearing.kind_of(t), k)
+        s = self.c.post("/api/live/start", json={"hearing": True, "agency": "YTN", "year": 2026, "video": "abcdefghijz", "title": "뉴스특보 / YTN"}).json
+        self.assertEqual(s["kind"], "영상")
+        with mock.patch.object(hearing, "can_hear", return_value=True), mock.patch.object(llm, "ask_json", return_value=dict(lines=[dict(who="other", name="진행자", text="정부가 대책을 검토하겠다고 밝혔습니다.")])):
+            r = self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "", "at": 5, "sec": 8}).json
+        self.assertEqual([(x["who"], x["name"], x["type"]) for x in r["lines"]], [("other", "진행자", "talk")])      # 기자가 옮긴 말은 기관의 답변으로 보지 않습니다
+        d = self.c.get("/api/report?agency=YTN&year=2026").json
+        self.assertEqual((d["heard"], d["kind"]), (True, "영상"))
+        self.assertEqual(self.c.get("/api/report.xlsx?agency=YTN&year=2026").status_code, 200)
+        self.c.delete("/api/hearing?agency=YTN&year=2026")
+
+    def test_z_any_hearing(self):
+        """예시가 아닌 국감: 제목에서 기관을 알아보고, 받아 적은 말로 판정하고, 보고서까지 만듭니다."""
+        from unittest import mock
+        from core import hearing, llm, report
+        g = hearing.guess("[국회방송 생중계] 2부 - 2026년 국정감사 복지위 - 식품의약품안전처 등 (26.10.13.)")
+        self.assertEqual((g["agency"], g["committee"], g["year"], g["date"]), ("식품의약품안전처", "보건복지위원회", 2026, "2026년 10월 13일"))
+        self.assertEqual(hearing.guess("[LIVE] 2026 국회 보건복지위원회 국정감사(식약처 등)")["agency"], "식품의약품안전처")
+        self.assertEqual(self.c.post("/api/live/start", json={"hearing": True, "agency": "", "year": 2026}).status_code, 422)
+        with mock.patch.object(hearing, "title_of", return_value=""):
+            s = self.c.post("/api/live/start", json={"hearing": True, "agency": "식약처", "year": 2026, "video": "abcdefghijk", "title": "2부 국정감사 (26.10.13.)"}).json
+        self.assertEqual((s["agency"], s["part"]), ("식품의약품안전처", 1))
+        said = [[dict(who="chair", name="박주민 위원장", text="다음은 김영배 위원님 질의해 주시기 바랍니다"), dict(who="member", name="김영배 의원", text="의약품 부작용 피해 구제 인력이 너무 적습니다. 언제까지 늘리시겠습니까? 피해자들은 몇 년을 기다립니다."),
+                 dict(who="agency", name="식품의약품안전처장 오유경", text="예산이 확보되면 피해 구제 인력을 늘리는 방안을 검토하겠습니다.")],
+                [dict(who="member", name="", text="검토만 하시면 안 됩니다."), dict(who="other", name="", text="광고입니다")], [dict(who="agency", name="", text="가" * 900)]]
+        with mock.patch.object(hearing, "can_hear", return_value=True), mock.patch.object(llm, "ask_json", side_effect=[dict(lines=x, committee="보건복지위원회") for x in said]):
+            send = lambda at: self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "", "at": at, "sec": 20}).json
+            a, b, c = send(100), send(120), send(140)
+        self.assertEqual([x["name"] for x in a["lines"]], ["위원장 박주민", "김영배 위원", "식품의약품안전처장 오유경"])
+        self.assertEqual(a["lines"][2]["label"], "조건부 검토")
+        self.assertEqual([x["name"] for x in b["lines"]], ["김영배 위원"])                     # 이어서 묻는 같은 의원, 광고는 빼기
+        self.assertEqual(c["lines"], [])                                                       # 사람이 말할 수 없는 빠르기면 버립니다
+        # 보다가 작년 회의록을 넣으면 앞에서 들은 답변도 견줍니다
+        self.assertEqual(self.c.post(f"/api/live/{s['sid']}/past").status_code, 422)
+        r = self.c.post("/api/input", data={"text": "질의: 의약품 부작용 피해 구제 인력이 적습니다. 언제까지 늘리시겠습니까?\n답변: 예산이 확보되면 피해 구제 인력을 늘리는 방안을 검토하겠습니다.", "agency": "식품의약품안전처", "year": "2025"}).json
+        self.assertEqual(self.wait(r["job"])["state"], "done")
+        late = self.c.post(f"/api/live/{s['sid']}/past").json
+        self.assertEqual((late["prev"], [e["status"] for e in late["late"]]), (2025, ["같은 답변 반복"]))
+        d = self.c.get("/api/report?agency=식품의약품안전처&year=2026").json
+        self.assertEqual((d["heard"], d["committee"], d["date"], d["members"][0]["who"], d["past"][0]["now"]["label"]), (True, "보건복지위원회", "2026년 10월 13일", "김영배 위원", "조건부 검토"))
+        self.assertEqual(report.tape(d["blocks"][0]["at"])[:5], "2번 영상")
+        self.assertEqual(self.c.get("/api/report.xlsx?agency=식품의약품안전처&year=2026").status_code, 200)
+        self.assertIn("2026년 식품의약품안전처", self.c.post("/api/input", data={"text": "김영배 의원 궁금해요"}).json["answer"])
+        self.c.delete("/api/hearing?agency=식품의약품안전처&year=2026")
+        self.assertEqual(db.rows("SELECT * FROM lines"), [])
+
+
+    def test_y_without_key(self):
+        """AI 없이: 크롬이 알아들은 글과 화면의 이름표만으로 말한 사람, 질의 시간, 회의 진행을 적습니다."""
+        from core import report, speaker
+        s = self.c.post("/api/live/start", json={"hearing": True, "agency": "법무부", "year": 2026, "video": "kkkkkkkkkkk", "title": "2026년 국정감사 법사위 - 법무부"}).json
+        plates = [dict(name="박 정", role="더불어민주당"), dict(name="정성호", role="법무부장관")]
+        say = lambda at, sec, text, p=(): self.c.post(f"/api/live/{s['sid']}/words", json=dict(at=at, sec=sec, text=text, plates=list(p), screen="법제사법위원희")).json
+        a = say(10, 5, "다음은 박정 위원님 질의해 주시기 바랍니다")
+        self.assertEqual((a["lines"][0]["who"], a["committee"]), ("chair", "법제사법위원회"))
+        b = say(16, 40, "장관님 전세사기 피해자 전담 인력이 몇 명입니까 작년에도 늘리겠다고 하셨는데 왜 그대로입니까 위원님 말씀하신 부분은 예산을 확보하는 방안을 검토하도록 하겠습니다", plates)
+        self.assertEqual([(x["who"], x["name"]) for x in b["lines"]], [("member", "박정 위원"), ("agency", "법무부장관 정성호")])
+        self.assertEqual(b["lines"][1]["label"], "조건부 검토")
+        c = say(60, 5, "감사를 잠시 중지하겠습니다")
+        self.assertEqual((c["lines"][0]["who"], len(c["pace"]["stops"]), c["pace"]["members"]), ("chair", 1, 1))
+        self.assertEqual(speaker.Listener().see([dict(name="국회방송", role="LIVE"), dict(name="가나다라마", role="국민의힘")]), {})      # 이름표가 아닌 글자
+        self.assertEqual(speaker.Listener().see([dict(name="김병환", role="금융위원장")]), {"agency": "금융위원장 김병환"})
+        self.assertEqual(speaker.Listener().see([dict(name="추미애", role="법제사법위원장")]), {"chair": "위원장 추미애"})
+        k = self.c.post(f"/api/live/{s['sid']}/scene", json=dict(at=20, kind="noise", who="박정 위원")).json
+        self.c.post(f"/api/scene/{k['id']}", json=dict(memo="마이크 꺼짐"))
+        self.assertEqual(self.c.post(f"/api/live/{s['sid']}/scene", json=dict(at=20, kind="점수")).status_code, 422)
+        d = self.c.get("/api/report?agency=법무부&year=2026").json
+        self.assertEqual((d["members"][0]["who"], d["scenes"][0]["memo"], len(d["pace"]["stops"])), ("박정 위원", "마이크 꺼짐", 1))
+        self.assertEqual(self.c.get("/api/report.xlsx?agency=법무부&year=2026").status_code, 200)
+        self.assertEqual(report.build("기상청", 2026)["pace"]["members"], 24) if report.is_real("기상청", 2026) else None
+        self.c.delete(f"/api/scene/{k['id']}"); self.c.delete("/api/hearing?agency=법무부&year=2026")
+
+
+    def test_z_watch(self):
+        """지켜볼 말을 적어 두면, 그 말이나 같은 문제의 다른 표현이 나올 때 알리고 보고서에 모읍니다."""
+        w = self.c.post("/api/watch", json=dict(word="가뭄")).json["new"]
+        self.assertIn("돌발가뭄", w["terms"])                                          # 용어 사전으로 넓힙니다
+        self.assertEqual(self.c.post("/api/watch", json=dict(word="가뭄")).json["new"]["id"], w["id"])
+        self.assertEqual(self.c.post("/api/watch", json=dict(word=" ")).status_code, 422)
+        s = self.c.post("/api/live/start", json={"hearing": True, "agency": "환경부", "year": 2026, "video": "wwwwwwwwwww", "title": "2026년 국정감사"}).json
+        say = lambda at, text: self.c.post(f"/api/live/{s['sid']}/words", json=dict(at=at, sec=5, text=text, plates=[])).json["lines"][0]["watch"]
+        self.assertEqual(say(10, "돌발 가뭄 대책이 작년과 똑같은데 왜 그렇습니까")["word"], "가뭄")
+        self.assertIsNone(say(30, "그 가뭄 예산은 얼마입니까"))                          # 이어지는 이야기는 한 번만
+        self.assertIsNone(say(300, "다음은 인력 문제를 묻겠습니다"))
+        self.assertTrue(say(400, "아까 말씀드린 가뭄 자료를 주십시오"))
+        d = self.c.get(f"/api/report?agency={s['agency']}&year=2026").json
+        self.assertEqual([h["sec"] for h in d["watched"]], [10, 400])
+        self.assertEqual(self.c.get(f"/api/report.xlsx?agency={s['agency']}&year=2026").status_code, 200)
+        self.assertNotIn("돌발가뭄", self.c.delete(f"/api/watch/{w['id']}?term=돌발가뭄").json["watches"][0]["terms"])
+        self.assertEqual(self.c.delete(f"/api/watch/{w['id']}").json["watches"], [])
+        self.c.delete(f"/api/hearing?agency={s['agency']}&year=2026")
+
+    def test_z_grow_and_hand_over(self):
+        """들은 국감에서 새 기준을 찾아 묻고, 사람이 넣은 것만 쓰고, 누가 고쳤는지 남기고, 파일로 넘깁니다."""
+        import json, os, subprocess, sys, tempfile
+        from core import grow, knowledge, live, llm, pack
+        self.c.post("/api/real")
+        new, hot, _ = grow.material("기상청", 2026)
+        self.assertTrue(new and hot)
+        line = next(x for x in new if x.rstrip(".").endswith("다"))
+        word = " ".join(line.rstrip(" .").split()[-2:])
+        good = dict(kind="신호", word=word, under="조건부 검토", quote=line, why="되풀이되는 말입니다")
+        keep = config.PROVIDER, llm.ask_json
+        try:
+            config.PROVIDER, llm.ask_json = "fake", lambda *a, **k: {"items": [good, dict(good, quote="원문에 없는 문장입니다"), dict(good, kind="점수"), dict(kind="말풀이", word=hot[0]["word"], means="짧은 뜻", quote=hot[0]["line"])]}
+            items = self.c.post("/api/grow", json=dict(agency="기상청", year=2026)).json["items"]
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+        self.assertEqual([i["word"] for i in items], [word])                              # 근거가 원문에 없으면 버립니다
+        self.assertIsNone(live.rule(line)[0])
+        self.c.post("/api/grow/take", json=dict(item=items[0], who="윤주해"))
+        self.assertEqual(live.rule(line)[0], "조건부 검토")                                 # 넣자마자 쓰입니다
+        self.c.post("/api/grow/take", json=dict(item=dict(kind="문제", under="거제 호우 예보", word="거제"), who="윤주해"))
+        self.assertIn("거제 호우 예보", knowledge.linked("거제에 비가 많이 왔습니다"))
+        h = self.c.get("/api/history").json["items"]
+        self.assertEqual((h[0]["who"], h[1]["title"], len(h[0]["plus"])), ("윤주해", "판정 기준", 1))
+        s = self.c.post("/api/live/start", json={"hearing": True, "agency": "산림청", "year": 2026, "video": "yyyyyyyyyyy", "title": "2026년 국정감사"}).json
+        self.c.post(f"/api/live/{s['sid']}/words", json=dict(at=5, sec=20, text="청장님 산불 헬기가 왜 그대로입니까 헬기 확충 방안을 검토하도록 하겠습니다", plates=[dict(name="임상섭", role="산림청장")]))
+        self.assertEqual((self.c.post(f"/api/live/{s['sid']}/keep").json["kept"], self.c.post(f"/api/live/{s['sid']}/keep").json["kept"]), (1, 0))
+        self.c.post("/api/note", json=dict(agency="기상청", year=2026, past_id=db.one("SELECT id FROM pairs WHERE agency='기상청' AND year=2025 LIMIT 1")["id"], name="윤주해", text="강구하겠다고 하면 꼭 언제까지인지 물어보세요"))
+        d = self.c.get("/api/memory?by=윤주해").json
+        self.assertNotIn("reports", d)
+        self.assertIn("아니에요", self.c.post("/api/input", data=dict(file=(__import__("io").BytesIO(b'{"a":1}'), "x.json"))).json["error"])
+        with tempfile.TemporaryDirectory() as t:                                         # 다음 위원의 컴퓨터
+            f = Path(t) / "m.json"; f.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+            code = ("import io,json,sys,app\nfrom core import live\nc=app.app.test_client(); c.post('/api/real')\nsend=lambda: c.post('/api/input', data=dict(file=(io.BytesIO(open(sys.argv[1],'rb').read()), 'm.json'))).json['got']\n"
+                    "a,b=send(),send()\ns=c.post('/api/live/start', json=dict(hearing=True, agency='산림청', year=2027, video='', title='2027년 국정감사')).json\n"
+                    "print(json.dumps([a, b, live.rule(sys.argv[2])[0], s['prev'], len(s['past']), s['eyes']], ensure_ascii=False))")
+            out = subprocess.run([sys.executable, "-c", code, str(f), line], cwd=Path(__file__).resolve().parent.parent, env=dict(os.environ, STORAGE_DIR=t), text=True, capture_output=True)
+            a, b, label, prev, n, eyes = json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout else self.fail(out.stderr[-600:])
+        self.assertEqual((a["by"], a["notes"] >= 1, b["notes"], b["docs"], b["words"]), ("윤주해", True, 0, 0, 0))      # 두 번 넣어도 겹치지 않습니다
+        self.assertEqual((label, prev, n, eyes >= 1), ("조건부 검토", 2026, 1, True))                                   # 내년 위원의 앱이 올해 들은 답변과 비교합니다
+        first = [x for x in h if x["title"] == "용어 사전"][-1]
+        self.c.post(f"/api/history/{first['id']}", json=dict(who="다음 위원"))
+        with db.conn() as c:
+            c.execute("DELETE FROM knowledge")
+        self.c.post("/api/forget")
+
+    def test_z_relay(self):
+        """키가 없는 사람도 중계소로 같은 AI를 씁니다. 하루치를 다 쓰면 AI 없이 이어집니다."""
+        import json
+        from core import llm, relay
+        keep, sent = relay.carry, []
+        try:
+            config.use("relay")
+            relay.carry = lambda text, wait: sent.append(json.loads(text)) or json.dumps(dict(choices=[dict(message=dict(role="assistant", content='{"a": 1}'))], usage=dict(cost=.001)))
+            self.assertEqual(llm.ask_json("s", "u"), {"a": 1})
+            self.assertEqual((sorted(sent[0]), sorted(sent[0]["ask"])), (["ask", "v"], ["messages", "response_format"]))        # 모델도 키도 보내지 않습니다
+            self.assertTrue(self.c.get("/api/state").json["ears"])
+            relay.carry = lambda text, wait: sent.append(json.loads(text)) or json.dumps(dict(vectors=[[float(ord(c) % 7) for c in (t * 768)[:768]] for t in json.loads(text)["embed"]]))
+            from core import vectors
+            self.c.post("/api/real")
+            self.assertEqual((vectors.model(True), vectors.model(), vectors.hi(True), vectors.hi()), ("local-ngram", "google/gemini-embedding-001@768", .34, .80))
+            n = len(sent)
+            self.assertTrue(vectors.search("가뭄 감시", "기상청", 2025, fast=True)); self.assertEqual(len(sent), n)       # 바로 답할 때는 이 컴퓨터에서만
+            self.assertTrue(vectors.search("가뭄 감시", "기상청", 2025)); self.assertGreater(len(sent), n)               # 천천히 해도 될 때는 뜻으로
+            n = len(sent); vectors.search("가뭄 예보", "기상청", 2025); self.assertEqual(len(sent), n + 1)               # 한 번 바꾼 글은 다시 보내지 않습니다
+            relay.carry = lambda *_: '{"error": {"code": 429, "why": "cap"}}'
+            with self.assertRaises(llm.LLMError):
+                llm.ask_json("s", "u")
+            self.assertEqual((config.PROVIDER, self.c.get("/api/state").json["ears"]), (None, False))
+        finally:
+            relay.carry = keep; config.use(None)
+
+
+class VerifyTest(unittest.TestCase):
+    def test_flagged_pair_is_compared(self):
+        """추적 에이전트가 '침묵'이라고 해도, 검증 에이전트가 짚은 질의는 반드시 직접 비교합니다."""
+        from core import agent, config, llm
+        app.app.test_client().post("/api/real")
+        past = db.one("SELECT * FROM pairs WHERE agency='기상청' AND year=2025 AND topic LIKE '기상장비%'")
+        now = db.one("SELECT * FROM pairs WHERE agency='기상청' AND year=2026 AND topic LIKE '기상장비%'")
+        t = agent.Tracker(past, 2026)
+        t.queries, t.seen = ["국산화", "실증"], {now["id"]: 0.5}
+        t.search, t.explore = lambda q: [], lambda why: dict(status=agent.SILENT, now_id=0, quote="", reason="없음")
+        says = iter([{"found": now["id"], "why": "같은 문제"}, {"same_issue": True, "status": agent.REPEAT, "quote": "없는 말", "reason": "x"},
+                     {"same_issue": True, "status": agent.REPEAT, "quote": now["quote"], "reason": "x"}, {"ok": True}])
+        keep = config.PROVIDER, llm.ask_json
+        try:
+            config.PROVIDER, llm.ask_json = "fake", lambda *a, **k: next(says)
+            r = t.run()
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+        self.assertEqual((r["status"], r["now_id"]), (agent.REPEAT, now["id"]))
+
+
+class KeyTest(unittest.TestCase):
+    """키를 넣는 창과 앱이 같은 회사로 알아보는지 봅니다. 여기 키는 모두 가짜입니다."""
+
+    def test_add_key_and_pick(self):
+        import shutil, subprocess, sys, tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        for key, want in (("AIzaFAKE", "gemini"), ("AQ.FAKE", "gemini"), ("sk-or-v1-FAKE", "openrouter"), ("sk-proj-FAKE", "openai"), ("sk-ant-FAKE", "claude")):
+            with tempfile.TemporaryDirectory() as d:
+                shutil.copy(root / "add_key.command", d)
+                shutil.copytree(root / "core", Path(d) / "core", ignore=shutil.ignore_patterns("__pycache__"))
+                out = subprocess.run(["bash", "add_key.command"], cwd=d, input=key + "\n", text=True, capture_output=True)
+                self.assertNotIn(key, out.stdout + out.stderr)
+                env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and k not in ("LLM_PROVIDER", "LLM_MODEL", "EMBED_MODEL")}
+                got = subprocess.run([sys.executable, "-c", "from core import config; print(config.PROVIDER, config.api_key())"], cwd=d, env=env, text=True, capture_output=True)
+                self.assertEqual(got.stdout.split(), [want, key], got.stderr)
+
+if __name__ == "__main__":
+    unittest.main()

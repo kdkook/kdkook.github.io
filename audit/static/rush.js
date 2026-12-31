@@ -75,4 +75,4 @@ async function rush() {
   requestAnimationFrame(draw);
 }
 $("#rush").addEventListener("close", () => { $("#rush").replaceChildren(); if (document.body.dataset.view === "home" && !$("#theater").open) tvPlay(); });
-$("#torush").onclick = $("#rush7").onclick = () => run(rush);
+$("#torush").onclick = () => run(rush);
