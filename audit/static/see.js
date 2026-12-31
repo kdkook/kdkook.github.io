@@ -35,7 +35,7 @@ function seeHeard(me, b) {
 /* ---------- 모니터 연습: 실제 국감의 말을 듣고, 무엇이 들어 있는지 직접 고릅니다 ---------- */
 async function learn() {
   const box = $("#learn"), d = await api("practice"), media = el("div", { className: "lmedia" }), body = el("div", { className: "lbody" }), bar = el("ol", { className: "lbar", ariaHidden: "true" }, ...d.rounds.map(() => el("li")));
-  let on = true, p = null, bad = false, right = 0, turn = 0;
+  let on = true, p = null, bad = false, right = 0, tried = 0, turn = 0;
   box.replaceChildren(media, body, bar, el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"));
   box.onclose = () => { on = false; turn++; box.replaceChildren(); if (document.body.dataset.view === "home" && !document.querySelector("dialog[open]")) tvPlay(); };
   box.showModal(); tvStop(); window.speechSynthesis?.cancel();
@@ -67,10 +67,10 @@ async function learn() {
     [...bar.children].forEach((x, k) => { if (k === i) x.className = "lnow"; });
     let done = false;
     const pick = el("div", { className: "lpick" }, ...names.map((n) => el("button", { type: "button", onclick: (ev) => {
-      if (done) return; done = true; turn++; p?.pauseVideo?.(); const ok = n === r.right; right += ok; bar.children[i].className = ok ? "lok" : "lno"; sound.hit?.(ok);
+      if (done) return; done = true; turn++; p?.pauseVideo?.(); const ok = n === r.right; right += ok; tried++; bar.children[i].className = ok ? "lok" : "lno"; sound.hit?.(ok);
       for (const b of pick.children) b.className = b.dataset.n === r.right ? "lright" : b === ev.currentTarget ? "lwrong" : "lrest";
       const [a, z] = r.text.split(r.mark); line.replaceChildren("“", el("b", {}, a, el("mark", {}, r.mark), z), "”");
-      why.replaceChildren(el("p", {}, el("b", {}, ok ? "맞습니다. " : `${r.right}입니다. `), r.why), el("button", { type: "button", className: "onward", onclick: () => (i + 1 < d.rounds.length ? round(i + 1) : finish1()) }, i + 1 < d.rounds.length ? "다음" : "연습 마치기")); why.querySelector("button").focus({ preventScroll: true });
+      why.replaceChildren(el("p", {}, el("b", {}, ok ? "맞습니다. " : `${r.right}입니다. `), r.why), el("button", { type: "button", className: "onward", onclick: () => (i + 1 < d.rounds.length ? round(i + 1) : finish1()) }, i + 1 < d.rounds.length ? "다음" : "연습 마치기"), i && i + 1 < d.rounds.length ? el("button", { type: "button", className: "link", onclick: finish1 }, "여기까지 하기") : ""); why.querySelector("button").focus({ preventScroll: true });
     } }, n, r.answer ? "" : el("small", {}, d.kinds.find((k) => k.name === n).see))));
     for (const b of pick.children) b.dataset.n = b.firstChild.textContent;
     body.replaceChildren(el("p", { className: "lask" }, el("b", {}, r.answer ? "이 답변은 무엇인가요?" : "이 질의에는 무엇이 들어 있나요?"), `${r.who}, ${i + 1} / ${d.rounds.length}`), line, pick, why); body.scrollTop = 0;
@@ -78,7 +78,7 @@ async function learn() {
   };
   const finish1 = () => {
     turn++; p?.pauseVideo?.(); box.classList.add("fin1"); sound.end?.();
-    body.replaceChildren(el("h2", {}, `${d.rounds.length}개 가운데 ${right}개를 맞혔습니다`), el("p", { className: "slead" }, "국감을 볼 때 질의마다 이 다섯 가지를 봅니다. 앱은 근거가 된 말을 찾아 놓고, 몇 점인지는 위원이 정합니다."),
+    body.replaceChildren(el("h2", {}, `${tried}개 가운데 ${right}개를 맞혔습니다`), el("p", { className: "slead" }, "국감을 볼 때 질의마다 이 다섯 가지를 봅니다. 앱은 근거가 된 말을 찾아 놓고, 몇 점인지는 위원이 정합니다."),
       el("ul", { className: "lfive" }, ...d.kinds.map((k) => el("li", {}, el("b", {}, k.name), el("span", {}, k.see)))),
       el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(box, rush, "#rush") }, "7시간 국감은 어떻게 볼까요?"), el("button", { type: "button", className: "link", onclick: () => { box.close(); goto1("find"); } }, "맡은 국감 고르기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); learn().catch(fail); } }, "다시 해 보기")));
   };

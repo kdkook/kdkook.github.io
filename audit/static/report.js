@@ -65,7 +65,7 @@ function askPart() {
     const box = field(rep.mine.gist, m.who, { placeholder: "질의 요지를 내 말로 적으세요", ariaLabel: `${m.who} 질의 요지`, rows: 3 });
     const ai = rep.ai ? el("button", { type: "button", className: "link", onclick: async () => { ai.disabled = true; ai.textContent = "원문을 읽는 중입니다"; try { box.value = rep.mine.gist[m.who] = (await post("report/gist", { agency: rep.agency, year: rep.year, who: m.who })).text; saveReport(); ai.textContent = "초안입니다. 고쳐 쓰세요"; } catch (e) { ai.textContent = e.message; } ai.disabled = false; } }, "AI 초안 받기") : "";
     return el("article", { className: "arow" }, el("div", {}, el("h4", {}, short(m.who)), el("p", { className: "terms" }, m.words.join(", "))),
-      el("div", {}, ...m.says.slice(0, found(m).length ? 2 : 9).map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`)), seenBox(m)), el("div", {}, box, ai));
+      el("div", {}, ...m.says.filter((x) => !found(m).some((e) => flat(e.quote).includes(flat(x.text).slice(0, 20)))).slice(0, found(m).length ? 2 : 9).map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`)), seenBox(m)), el("div", {}, box, ai));
   };
   const list = el("div", {}, ...rep.members.slice(0, 5).map(row)), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...rep.members.slice(5).map(row)); more.remove(); } }, `나머지 의원 ${rep.members.length - 5}명 보기`);
   const all = rep.ai && rep.members.length ? el("button", { type: "button", className: "moreline", onclick: async () => {       // 빈칸만 채웁니다. 이미 적은 것은 건드리지 않습니다

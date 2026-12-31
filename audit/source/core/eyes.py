@@ -125,6 +125,6 @@ def judge(row_id, ok):
 
 @functools.lru_cache(maxsize=1)
 def practice():
-    """처음 온 위원의 연습 문제. 실제 국감에서 고른 말이고, 답은 사람이 정했습니다."""
+    """처음 온 위원의 연습 문제. 실제 국감에서 고른 말이고, 답은 미리 정해 두었습니다."""
     d = json.loads((config.DATA / "real" / "practice.json").read_text(encoding="utf-8"))
     return dict({k: d[k] for k in ("rounds", "answers")}, video=json.loads((config.DATA / "real" / "kma.json").read_text(encoding="utf-8"))["video"])
