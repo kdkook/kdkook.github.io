@@ -542,6 +542,7 @@ $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();
+$("#toabout").onclick = () => { home(); tvStop(); view("about"); scrollTo(0, 0); };
 $("#home").onclick = () => { home(); scrollTo(0, 0); };
 
 if (window.WEB) {
@@ -554,6 +555,7 @@ async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();
   $("#mode").textContent = state.ears ? "AI가 방송의 소리와 화면을 직접 듣고 보며 적습니다. 소리와 화면은 적는 동안만 AI에 보내고 저장하지 않습니다." : "말은 크롬의 음성 인식이, 이름은 화면의 이름표를 읽는 AI가 적습니다.";
+  $("#myreports").replaceChildren(...(state.hearings || []).slice(0, 3).map((h) => el("button", { type: "button", onclick: () => run(() => showReport(h.agency, h.year)) }, `${h.year}년 ${h.agency} 보고서 열기`)));
   if (document.body.dataset.view !== "report") drawWatch();
   drawDocs();
 }

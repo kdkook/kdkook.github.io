@@ -51,7 +51,7 @@ function pairCard(p) {
 async function showRecord(agency, year, stay) {
   const at = scrollY, d = await api(`result?agency=${encodeURIComponent(agency)}&year=${year}`);
   now = { agency, year };
-  if (["end", "next", "report"].includes(document.body.dataset.view)) home();
+  if (["end", "next", "report", "about"].includes(document.body.dataset.view)) home();
   const n = (s) => d.tracks.filter((t) => t.status === s).length, silent = n("올해 침묵"), box = $("#result");
   box.replaceChildren();
   if (d.tracks.length) {
