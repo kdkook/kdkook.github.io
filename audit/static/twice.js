@@ -61,7 +61,7 @@ async function drawCard(p) {
   const foot = g.createLinearGradient(0, 1150, 0, 1350); foot.addColorStop(0, "rgba(11,13,18,0)"); foot.addColorStop(0.5, "rgba(11,13,18,.86)"); foot.addColorStop(1, "rgba(11,13,18,.94)"); g.fillStyle = foot; g.fillRect(0, 1150, 1080, 200);
   g.fillStyle = "#c3c6ce"; font(500, 25);
   g.fillText(p.ready ? "국회회의록에서 옮겼습니다. 2026년 회의록은 임시본입니다." : "회의록과 영상에서 옮긴 말입니다. 원문을 함께 확인하세요.", X, 1262);
-  g.fillText("“검토하겠습니다” 추적기  kdkook.github.io/audit", X, 1298);
+  g.fillText("국감 방청석  kdkook.github.io/audit", X, 1298);
   return c;
 }
 async function saveCard(p) {

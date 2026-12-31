@@ -282,6 +282,7 @@ Claude 키를 쓰면 판정과 질문은 AI가 하고, 비슷한 문장은 글�
 | 두 해의 말 나란히 놓기, 그림으로 저장, 귓속말 | 함수와 브라우저의 읽어 주기 | `static/twice.js` |
 | 작년 영상과 올해 영상 나란히 틀기 | 함수. 유튜브 재생기 두 개와 적어 둔 시각 | `static/duo.js` |
 | 7시간을 30초로 | 함수. 회의록의 말과 시각을 세어 그림과 소리로 | `static/rush.js`, `static/sound.js` |
+| 질의를 보는 눈과 모니터 연습 | AI를 질의마다 한 번(없으면 표의 낱말), 원문 대조 | `core/eyes.py`, `data/knowledge/eyes.md`, `static/see.js` |
 | 첫 화면의 3D 본회의장과 메뉴 | 함수, 브라우저(WebGL) | `static/front.js` |
 | 소리와 영상 점검 | 함수, 브라우저 | `static/ready.js` |
 | 기관장 자리에 앉아 보기: 답을 판정하고 되묻기 | 함수가 먼저, AI를 답마다 한 번. 숫자와 인용은 함수가 원문과 대조 | `core/stand.py`, `static/stand.js`, `data/real/stand.json` |

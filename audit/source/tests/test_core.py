@@ -456,6 +456,38 @@ class Flow(unittest.TestCase):
         self.assertIn("기상청장 이미선이 ", ask)
         self.assertIn("이어받아", ask)
 
+    def test_eyes(self):
+        """질의를 보는 눈: 근거는 원문 그대로이고, 원문에 없는 말은 버리고, 사람이 아니라고 한 것은 보고서에서 뺍니다."""
+        from core import config, eyes, llm, service
+        from core.parse import flat
+        self.c.post("/api/real")
+        names, whole = [k["name"] for k in eyes.kinds()], {}
+        self.assertEqual(len(names), 5)
+        for r in service.lines():
+            whole[r[2]] = whole.get(r[2], "") + flat(r[3])
+        for i in eyes.ready()["items"]:                                      # 미리 찾아 둔 것도 원문과 같아야 합니다
+            self.assertIn(i["kind"], names)
+            self.assertIn(flat(i["quote"]), whole[i["who"]], i)
+        for r in eyes.practice()["rounds"]:
+            self.assertIn(flat(r["text"]), whole[r["who"]])
+            self.assertIn(r["mark"], r["text"])
+            self.assertIn(r["right"], eyes.practice()["answers"] if r.get("answer") else names)
+        self.assertEqual(eyes.place([(1, "그러니까"), (2, "다시 투자해야 합니다."), (9, "감사합니다")], "그러니까 다시 투자해야 합니다."), 1)
+        self.assertEqual(eyes.place([(1, "그러니까"), (2, "다시 투자해야 합니다.")], "없는 말입니다 정말로"), None)
+        was, ask, config.PROVIDER = config.PROVIDER, llm.ask_json, "openai"
+        try:
+            llm.ask_json = lambda *a, **k: {"items": [{"kind": "대안 제시", "quote": "실패한 과제에 대해서도 이런 투자가 이루어질 필요가 있다"}, {"kind": "예산 지적", "quote": "예산 천억 원을 낭비했습니다 책임지세요"}, {"kind": "점수", "quote": "실패한 과제에 대해서도 이런 투자가"}]}
+            got = self.c.post("/api/eyes", json={"agency": "기상청", "year": 2026, "who": "박정 위원"}).json["items"]
+        finally:
+            config.PROVIDER, llm.ask_json = was, ask
+        self.assertEqual([i["kind"] for i in got], ["대안 제시"])
+        self.assertAlmostEqual(got[0]["sec"], 7991.9)
+        self.c.post(f"/api/eyes/{got[0]['id']}", json={"ok": False})
+        d = self.c.get("/api/report?agency=기상청&year=2026").json
+        self.assertEqual(next(e["ok"] for e in d["eyes"] if e["id"] == got[0]["id"]), 0)
+        self.assertEqual(d["scores"][1], "대안을 냈는가")                       # 다섯 가지의 차례가 평가 칸의 차례와 같습니다
+        self.assertEqual(self.c.get("/api/reel").json["front"]["turns"], 52)
+
     def test_z_any_hearing(self):
         """예시가 아닌 국감: 제목에서 기관을 알아보고, 받아 적은 말로 판정하고, 보고서까지 만듭니다."""
         from unittest import mock

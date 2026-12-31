@@ -48,6 +48,16 @@ def by_words(rows):
     return sorted(out, key=lambda i: i["sec"])
 
 
+def place(rows, quote):
+    """그 말이 시작된 자리. 한 문장이 자막 두 줄에 걸쳐 있어도 찾습니다."""
+    whole, starts = "", []
+    for t, x in rows:
+        starts.append((len(whole), t))
+        whole += flat(x)
+    at = whole.find(flat(quote)[:40])
+    return next((t for n, t in reversed(starts) if n <= at), None) if at >= 0 else None
+
+
 def by_ai(rows):
     text = " ".join(x for _, x in rows)
     table = "\n".join(f"- {k['name']}: {k['see']} ({k['mind']})" for k in kinds())
@@ -60,7 +70,7 @@ def by_ai(rows):
         q = str(i.get("quote") or "").strip().strip("“”\"") if isinstance(i, dict) else ""
         if i.get("kind") not in names or len(flat(q)) < 12 or not contains(text, q) or any(o["kind"] == i["kind"] for o in out):
             continue
-        sec = next((t for t, x in rows if flat(q)[:12] in flat(x)), None)                     # 그 말이 나온 자리
+        sec = place(rows, q)
         if sec is not None:
             out.append(dict(kind=i["kind"], quote=q[:240], sec=sec))
     return sorted(out, key=lambda i: i["sec"])[:MOST]

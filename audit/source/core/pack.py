@@ -10,7 +10,7 @@ import re
 from . import db, grow, knowledge
 from .parse import flat
 
-APP = "검토하겠습니다 추적기"
+APP, OLD = "국감 방청석", "검토하겠습니다 추적기"          # OLD: 이름을 바꾸기 전에 만든 기억 파일도 받습니다
 OF = dict(notes="agency year name topic text words look used source at", checks="agency year sec text label_ai label ok memo at", scenes="agency year sec kind who memo at",
           hits="agency year sec word term who name text at", hearings="agency year video title committee part answers at", lines="sec who name text", docs="agency year title text kind created",
           pairs="seq agency year asker speaker question answer topic label label_ai reason quote due q_basis q_alt needs_human check_note")
@@ -67,7 +67,7 @@ def merge(name, body):
 
 
 def load(d):
-    if not isinstance(d, dict) or d.get("app") != APP or d.get("v") != 1:
+    if not isinstance(d, dict) or d.get("app") not in (APP, OLD) or d.get("v") != 1:
         raise ValueError("이 앱의 기억 파일이 아니에요. ‘기억 파일로 건네기’로 만든 파일을 넣어 주세요.")
     from . import vectors
     by, got = str(d.get("by") or "")[:20], dict(notes=0, checks=0, hearings=0, docs=0, words=0)
