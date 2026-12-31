@@ -542,26 +542,25 @@ $("#toreport").onclick = async () => {                 // 보고 있던 국감, 
 };
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
-$("#find").onclick = () => run(() => tube("2026년 국정감사"));
 $("#now2").onclick = () => run(joinLive);
 $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();
 $("#toabout").onclick = () => { home(); tvStop(); view("about"); scrollTo(0, 0); };
-$("#home").onclick = () => { home(); scrollTo(0, 0); };
+$("#home").onclick = $("#tohome").onclick = () => { home(); scrollTo(0, 0); };
 
 if (window.WEB) {
   WEB.boot(); document.body.classList.add("warming");
   addEventListener("webready", () => refresh().catch(() => {}));
 } else setTimeout(() => { if (!state.ai && document.body.dataset.view === "home") refresh().catch(() => {}); }, 6000);      // 앱을 켠 뒤에 AI가 연결되면 화면에도 알립니다
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
-api("reel").then((d) => { drawTwice(d.twice); new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
+api("reel").then((d) => { drawTwice(d.twice); drawDesk(d.days); new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
 async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();
   $("#mode").textContent = state.ears ? "AI가 방송의 소리와 화면을 직접 듣고 보며 적습니다. 소리와 화면은 적는 동안만 AI에 보내고 저장하지 않습니다." : "말은 크롬의 음성 인식이, 이름은 화면의 이름표를 읽는 AI가 적습니다.";
-  $("#myreports").replaceChildren(...(state.hearings || []).slice(0, 3).map((h) => el("button", { type: "button", onclick: () => run(() => showReport(h.agency, h.year)) }, `${h.year}년 ${h.agency} 보고서 열기`)));
+  drawMine(); drawSenior(); if (days.length) drawDesk();
   if (document.body.dataset.view !== "report") drawWatch();
   drawDocs();
 }
