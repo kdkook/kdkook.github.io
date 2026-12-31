@@ -16,7 +16,7 @@ async function ready() {
     while (on && window.WEB && !WEB.up) { set("net", "go", `받고 있습니다. ${sec()}초째입니다. 이 컴퓨터에서 처음이면 1분 넘게 걸릴 수 있습니다`); await sleep(500); }
     try { await post("hint", { text: "검토하겠습니다", agency: "기상청" }); set("net", "ok", window.WEB ? "켜졌습니다. 이제 이 컴퓨터에서는 인터넷이 끊겨도 열립니다" : "켜졌습니다"); } catch { set("net", "no", "켜지지 않았습니다. 인터넷을 확인하고 새로고침하세요", btn("다시", net)); }
   };
-  const ai = async (d) => { set("ai", "go", "질문에 답을 하나 받아 봅니다"); const t = Date.now(), s = d.scenes[0]; try { const r = await post("stand", { topic: s.topic, question: s.call, text: "종합적으로 검토하겠습니다", turn: 1 }); const sec = Math.max(1, Math.round((Date.now() - t) / 1000)); if (r.ai) set("ai", "ok", `${sec}초 만에 답했습니다`); else set("ai", "no", "오늘은 AI가 쉬고 있습니다. 미리 적어 둔 말로 이어지므로 시연은 됩니다", btn("다시", () => ai(d))); } catch { set("ai", "no", "답을 받지 못했습니다", btn("다시", () => ai(d))); } };
+  const ai = async (d) => { set("ai", "go", "질문에 답을 하나 받아 봅니다"); const t = Date.now(), s = d.scenes[0]; try { const r = await post("stand", { topic: s.topic, question: s.call, text: "종합적으로 검토하겠습니다", turn: 1 }); const sec = Math.max(1, Math.round((Date.now() - t) / 1000)); if (r.ai) set("ai", "ok", `${sec}초 만에 답했습니다`); else set("ai", "no", "지금은 AI 답을 받지 못했습니다. 다시 눌러 보세요. 그래도 안 되면 미리 적어 둔 말로 이어집니다", btn("다시", () => ai(d))); } catch { set("ai", "no", "답을 받지 못했습니다", btn("다시", () => ai(d))); } };
   const speak1 = () => { if (!voice) { set("voice", "no", "이 브라우저에는 한국어 목소리가 없습니다. 글로만 나옵니다"); return; } const u = new SpeechSynthesisUtterance("소리가 들리시나요?"); Object.assign(u, { voice, lang: "ko-KR" }); speechSynthesis.cancel(); speechSynthesis.speak(u); set("voice", "go", "방금 “소리가 들리시나요?”라고 말했습니다", btn("들려요", () => set("voice", "ok", "들립니다")), btn("안 들려요", () => set("voice", "no", "컴퓨터 소리를 켜고, 스피커 선을 확인하세요", btn("다시", speak1)))); };
   const mic = () => {
     if (!R) { set("mic", "no", "이 브라우저는 말로 답하기를 지원하지 않습니다. 컴퓨터의 크롬에서 여세요"); return; }
@@ -39,8 +39,10 @@ async function ready() {
   };
   set("voice", "", "한마디를 읽어 드립니다", btn("들어 보기", speak1)); set("mic", "", "말로 답하기에 씁니다", btn("말해 보기", mic));
   twice ||= (await api("reel")).twice; if (!on) return;
+  for (const k of ["ai", "now", "was"]) set(k, "", "앱을 다 받은 뒤에 해 봅니다");
+  await net(); if (!on) return;                                     // 한꺼번에 받으면 서로 느려져서 하나씩 합니다
+  await ai(await api("stand")); if (!on) return;
   tube("now", twice.video, twice.items[0].at); tube("was", twice.prev_video, twice.items[0].was.at[0]);
-  net(); api("stand").then((d) => on && ai(d)).catch(() => set("ai", "no", "인터넷을 확인하고 새로고침하세요"));
 }
 $("#toready").onclick = () => run(ready);
 if (location.hash === "#check") addEventListener("load", () => ready().catch(fail));
