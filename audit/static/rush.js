@@ -24,13 +24,13 @@ async function rush() {
   const flash = (it) => {
     hold = HOLD; sound.hit(it.status === "진전 있음"); waves.push({ x: pod.x, y: pod.y, at: performance.now(), big: true }); nSame.textContent = mi;
     card.className = "rcard t-" + word(it.status === "진전 있음" ? "진전" : "조건부"); card.hidden = true; void card.offsetWidth; card.hidden = false;
-    card.replaceChildren(el("strong", {}, VERDICT[it.status]), el("p", {}, el("b", {}, String(d.twice.prev)), `“${it.was.text}”`), el("p", { className: "n" }, el("b", {}, String(d.twice.year)), `“${it.now.text}”`));
+    card.replaceChildren(el("strong", {}, verdict(it)), el("p", {}, el("b", {}, String(d.twice.prev)), `“${it.was.text}”`), el("p", { className: "n" }, el("b", {}, String(d.twice.year)), `“${it.now.text}”`));
   };
   const finish1 = () => {
     ended = true; sound.end(); real = RUN; said.hidden = true; card.hidden = true; fin.hidden = false; who.textContent = "";
     for (; li < lines.length; li++) { says++; if (lines[li][1] === "agency") wills += will(lines[li][3]); } names.forEach((n) => seen.add(n)); count1(); nSame.textContent = moments.length;
     fin.replaceChildren(el("h2", {}, `7시간에서 다시 볼 곳은 ${moments.length}군데입니다`), el("p", {}, `작년 답변 ${d.twice.items.length}개 가운데 ${moments.length}개가 올해 다시 나왔습니다. 누르면 두 해의 영상을 나란히 봅니다.`),
-      el("ul", {}, ...moments.map((i) => el("li", {}, el("button", { type: "button", className: "t-" + word(i.status === "진전 있음" ? "진전" : "조건부"), onclick: () => { box.close(); theater(i).catch(fail); } }, el("small", {}, dayClock(i.at)), el("b", {}, i.topic), el("span", {}, SAME[i.status]))))),
+      el("ul", {}, ...moments.map((i) => el("li", {}, el("button", { type: "button", className: "t-" + word(i.status === "진전 있음" ? "진전" : "조건부"), onclick: () => { box.close(); theater(i).catch(fail); } }, el("small", {}, dayClock(i.at)), el("b", {}, i.topic), el("span", {}, same1(i)))))),
       el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(box, stand, "#stand") }, "나라면 뭐라고 답할까요?"), el("button", { type: "button", className: "link", onclick: () => { box.close(); $("#full").click(); } }, "채워진 보고서 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); rush().catch(fail); } }, "다시 돌리기")));
   };
   const count1 = () => { nMem.textContent = `${seen.size}명`; nSay.textContent = says.toLocaleString(); nWill.textContent = `${wills}번`; };

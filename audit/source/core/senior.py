@@ -71,6 +71,10 @@ def say(ev, past, left=()):
         return f"{p['year']}년보다 나아간 답이에요. 말로 끝나지 않게, 확인할 수 있는 자료가 있는지도 적어 두세요."
     if ev.get("status") != agent.REPEAT:
         return ""
+    if ev.get("changed"):
+        return f"{ev['changed']} 약속은 기관이 한 것이니, 이어받았는지 물어볼 만해요."
+    if ev.get("same_q") is False:
+        return f"{p['year']}년과 문제는 같지만 이번 질문은 달라요. 그때 답과 그대로 견주지 말고, 무엇을 물었는지 함께 적어 두세요."
     if ev["label"] != p["label"]:
         return f"{p['year']}년에는 ‘{p['label']}’에 가까운 답이었는데, 이번에는 ‘{ev['label']}’로 들려요."
     from .report import due, official                       # 작년 지적에 대해 기관이 낸 처리결과가 있으면 함께 떠올립니다
@@ -97,9 +101,11 @@ def hint(text, agency):
 
 
 # ---- 확인할 질문 ----
-def question(p, status):
+def question(p, status, changed=""):
     """기관에 보낼 질문. AI가 없을 때는 기록에 있는 말로만 만듭니다."""
     head = f"{p['year']}년 국정감사에서 ‘{p['topic']}’에 대해 “{p['quote'] or p['answer']}”라고 답하셨습니다. "
+    if changed:                                                                             # 약속은 사람이 아니라 기관이 한 것입니다. 새로 온 사람에게는 이어받았는지 묻습니다
+        head = f"{p['year']}년 국정감사에서 {josa(p['speaker'], '이', '가')} ‘{p['topic']}’에 대해 “{p['quote'] or p['answer']}”라고 답했습니다. 이 일을 이어받아 하고 있습니까? "
     if status == agent.PROGRESS:
         return head + "그 뒤에 달라진 것을 확인할 수 있는 자료가 있습니까?"
     if status == agent.REPEAT:
@@ -141,8 +147,9 @@ def todo(agency, year, session=None):
         out = [dict(past_id=t["past_id"], topic=t["topic"], status=t["status"], ask=t["ask"] or question(_pair(t["past_id"]), t["status"]))
                for t in ts if t["status"] in order]
         return dict(minutes=True, items=sorted(out, key=lambda t: order.index(t["status"])))
+    who = {s["past_id"]: s.get("changed", "") for s in (session.segs if session else []) if s.get("past_id")}
     heard = {s["past_id"]: s["status"] for s in (session.segs if session else []) if s.get("past_id") and s.get("status")}
-    out = [dict(past_id=p["id"], topic=p["topic"], status=heard.get(p["id"]) or "듣지 못함", ask=question(p, heard.get(p["id"], agent.SILENT)))
+    out = [dict(past_id=p["id"], topic=p["topic"], status=heard.get(p["id"]) or "듣지 못함", ask=question(p, heard.get(p["id"], agent.SILENT), who.get(p["id"], "")))
            for p in (session.past if session else []) if heard.get(p["id"]) != agent.PROGRESS]
     if len(out) > 20:                                                 # 하루 회의록을 통째로 넣었으면, 오늘 다시 나온 문제부터 스무 개만
         return dict(minutes=False, items=sorted(out, key=lambda t: t["status"] == "듣지 못함")[:20])

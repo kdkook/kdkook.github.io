@@ -1,5 +1,6 @@
 // 두 해의 말: 작년 답변과 올해 답변을 마주 놓고, 그 말이 나온 순간을 틀고, 그림 한 장으로 남기고, 귓속말로 알려 줍니다.
 const SAME = { "같은 답변 반복": "작년과 같은 답", "기한 미뤄짐": "기한이 미뤄짐", "진전 있음": "나아간 답" };
+const same1 = (i) => (i.link === "다른 질문" && i.status === "같은 답변 반복" ? "앞으로 하겠다는 답" : SAME[i.status]);
 let twice = null;
 const playTwice = (item = twice?.items[0], skip = "") => playReal(item ? Math.max(0, item.at - 23) : 7990, skip);      // skip: 방금 나란히 들은 말이면 다시 가르지 않습니다
 
@@ -22,10 +23,10 @@ function drawTwice(d) {
     el("div", { className: "tw yrs" }, el("span"), ...[d.prev, d.year].map((y) => el("b", {}, String(y), el("a", { href: d.sources[y], target: "_blank", rel: "noopener", ariaLabel: `${y}년 회의록 원문` }, "회의록 원문"))), el("span")),
     ...said.map((i) => el("div", { className: "tw t-" + word(i.status === "진전 있음" ? "진전" : "조건부") },
       el("button", { type: "button", className: "hit", ariaLabel: `${i.topic}, ${clock(i.at)}부터 보기`, onclick: () => run(() => playTwice(i)) }),
-      el("p", { className: "tp" }, el("b", {}, i.topic), el("span", {}, SAME[i.status])),
-      el("blockquote", { className: "was" }, `“${i.was.text}”`), el("blockquote", {}, `“${i.now.text}”`),
+      el("p", { className: "tp" }, el("b", {}, i.topic), el("span", {}, same1(i)), LINK[i.link] ? el("small", {}, LINK[i.link]) : ""),
+      ...[[i.was, "was"], [i.now, ""]].map(([x, c]) => el("blockquote", { className: c }, x.q ? el("small", {}, x.q) : "", `“${x.text}”`)),
       el("p", { className: "act" }, el("span", {}, clock(i.at)), cardButton({ ...d, ...i, ready: true })))),
-    el("div", { className: "twrest" }, el("p", {}, el("b", {}, `나머지 ${rest.length}개는 올해 회의록에서 찾지 못했습니다`), "누르면 AI 에이전트가 7시간 회의록을 처음부터 다시 찾습니다."), look, trace, el("button", { type: "button", className: "link", onclick: () => run(async () => { await post("real"); await refresh(); await showRecord(d.agency, d.year); }) }, "기관에 물어볼 말 모두 보기")));
+    el("p", { className: "twnote" }, "작은 글씨는 의원이 물은 것을 짧게 줄인 말입니다. 답변은 회의록 그대로입니다."), el("div", { className: "twrest" }, el("p", {}, el("b", {}, `나머지 ${rest.length}개는 올해 회의록에서 찾지 못했습니다`), "누르면 AI 에이전트가 7시간 회의록을 처음부터 다시 찾습니다."), look, trace, el("button", { type: "button", className: "link", onclick: () => run(async () => { await post("real"); await refresh(); await showRecord(d.agency, d.year); }) }, "기관에 물어볼 말 모두 보기")));
 }
 
 /* ---------- 두 해의 답을 그림 한 장으로 ---------- */

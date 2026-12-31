@@ -120,7 +120,7 @@ async function tvAgain(n) {
     const box = $("#tvsay"), off = async () => {                                  // 유튜브가 안 되면 두 해의 말만 차례로 보여 줍니다
       frame.remove(); if (n !== tvTurn) return;
       $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청 국정감사"; box.hidden = false;
-      for (let i = 0, l = d.items.filter((x) => x.now); n === tvTurn && document.body.dataset.view === "home"; i++) { const x = l[i % l.length]; box.className = "same still"; box.replaceChildren(el("strong", {}, VERDICT[x.status]), el("p", {}, el("b", {}, `${d.prev}년`), `“${x.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${x.now.text}”`)); await sleep(5200); }
+      for (let i = 0, l = d.items.filter((x) => x.now); n === tvTurn && document.body.dataset.view === "home"; i++) { const x = l[i % l.length]; box.className = "same still"; box.replaceChildren(el("strong", {}, verdict(x)), el("p", {}, el("b", {}, `${d.prev}년`), `“${x.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${x.now.text}”`)); await sleep(5200); }
     };
     if (!window.YT?.Player) return off();
     $("#tv").append(frame); let came = false; sleep(9000).then(() => { if (!came && n === tvTurn) off(); });
@@ -132,7 +132,7 @@ async function tvAgain(n) {
         if (key && key !== shown) {
           shown = key; $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청. 지금은 국회방송 생중계가 없습니다";
           box.className = same ? "same" : ""; box.hidden = false;
-          box.replaceChildren(...(same ? [el("strong", {}, "작년에도 같은 답변"), el("p", {}, el("b", {}, `${d.prev}년`), `“${it.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${it.now.text}”`)]
+          box.replaceChildren(...(same ? [el("strong", {}, verdict(it)), el("p", {}, el("b", {}, `${d.prev}년`), `“${it.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${it.now.text}”`)]
             : [el("p", {}, el("b", {}, l[2]), l[3].length > 74 ? l[3].slice(0, 74) + "…" : l[3])]));
         }
         await sleep(250);

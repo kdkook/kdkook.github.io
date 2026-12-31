@@ -158,8 +158,8 @@ async function playFront() {
   const words = (p, t) => { p.replaceChildren(...`“${t}”`.split(" ").map((w) => el("span", {}, w + " "))); return [...p.children]; };
   for (let k = 0; here(); k = (k + 1) % l.length) {
     const it = l[k], a = words($("#s25"), it.was.text), b = words($("#s26"), it.now.text), v = $("#sver"), speak = async (spans) => { for (const x of spans) { x.className = "on"; if (!await pause(still ? 0 : 1500 / spans.length)) return false; } return true; };
-    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.status].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `${it.topic}. 2025년 “${it.was.text}” 2026년 “${it.now.text}” ${VERDICT[it.status]}. 눌러서 영상으로 듣기`);
-    v.textContent = VERDICT[it.status].replace("작년에 말한 기한이 미뤄졌습니다", "작년에 말한 기한이 미뤄졌습니다"); $("#stopic").textContent = it.topic;
+    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.status].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `${it.topic}. 2025년 “${it.was.text}” 2026년 “${it.now.text}” ${verdict(it)}. 눌러서 영상으로 듣기`);
+    v.textContent = verdict(it); $("#stopic").textContent = `${it.topic}${LINK[it.link] ? `, ${LINK[it.link]}` : ""}`; $("#q25").textContent = it.was.q || ""; $("#q26").textContent = it.now.q || "";
     if (still) { box.classList.add("a", "b", "c"); [...a, ...b].forEach((x) => { x.className = "on"; }); dome && (dome.tell(1, TONES[it.status], k), dome.tell(2), dome.tell(3)); return; }
     if (!await pause(k || dome.told ? 350 : 1500)) return;
     box.classList.add("a"); dome && dome.tell(1, TONES[it.status], k); if (!await speak(a) || !await pause(500)) return;

@@ -35,7 +35,7 @@ class Flow(unittest.TestCase):
         d = self.c.get("/api/reel").json["twice"]
         src = {i["topic"]: i for i in json.loads((config.DATA / "real" / "kma.json").read_text(encoding="utf-8"))["items"]}
         self.assertEqual([bool(i["now"]) for i in d["items"]], [True] * 4 + [False] * 4)
-        self.assertEqual(d["items"][0]["status"], "같은 답변 반복")
+        self.assertEqual(d["items"][0]["status"], "기한 미뤄짐")
         for i in d["items"]:
             self.assertIn(parse.flat(i["was"]["text"]), parse.flat(src[i["topic"]]["answer"]))
             if i["now"]:
@@ -434,6 +434,28 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.c.get("/api/report.xlsx?agency=YTN&year=2026").status_code, 200)
         self.c.delete("/api/hearing?agency=YTN&year=2026")
 
+    def test_who_and_what(self):
+        """답이 닮은 것만으로 같다고 하지 않습니다: 질문이 이어지는지, 답한 사람이 바뀌었는지 함께 봅니다."""
+        from core import live, parse, senior, service
+        self.assertEqual(parse.changed("기상청장 이미선", "기상청장 이미선"), "")
+        self.assertIn("기상청장 홍길동", parse.changed("기상청장 이미선", "기상청장 홍길동"))
+        self.assertIn("예보국장 홍길동", parse.changed("기상청장 이미선", "홍길동 예보국장"))
+        for who in ("", None, "기관", "영상 속 기관", "기상청장"):                      # 이름을 모르면 바뀌었다고 하지 않습니다
+            self.assertEqual(parse.changed("기상청장 이미선", who), "")
+        items = service.twice()["items"]
+        self.assertEqual({i["topic"]: i["link"] for i in items if i["now"]}["기상장비 국산화 지원"], "다른 질문")
+        self.assertTrue(all(i["was"]["q"] and i["now"]["q"] and i["link"] for i in items if i["now"]))
+        self.c.post("/api/real")
+        s = live.start("기상청", 2025)
+        s.hear("날씨 유튜버 대책은 어떻게 됐습니까", "member", 1, "홍길동 위원")
+        ev = s.hear("날씨 유튜버를 제도권 안으로 들어오게 하는 방안을 검토하겠습니다", "agency", 5, "기상청장 홍길동")
+        self.assertEqual((ev["type"], ev["same_q"]), ("answer", None))
+        self.assertIn("이어받았는지", senior.say(ev, s.by))
+        self.assertNotIn("이 말, 2025년에도 했어요", senior.say(dict(ev, changed="", same_q=False), s.by))
+        ask = senior.question(s.by[ev["past_id"]], ev["status"], ev["changed"])
+        self.assertIn("기상청장 이미선이 ", ask)
+        self.assertIn("이어받아", ask)
+
     def test_z_any_hearing(self):
         """예시가 아닌 국감: 제목에서 기관을 알아보고, 받아 적은 말로 판정하고, 보고서까지 만듭니다."""
         from unittest import mock
@@ -627,6 +649,7 @@ class KeyTest(unittest.TestCase):
                 env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and k not in ("LLM_PROVIDER", "LLM_MODEL", "EMBED_MODEL")}
                 got = subprocess.run([sys.executable, "-c", "from core import config; print(config.PROVIDER, config.api_key())"], cwd=d, env=env, text=True, capture_output=True)
                 self.assertEqual(got.stdout.split(), [want, key], got.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

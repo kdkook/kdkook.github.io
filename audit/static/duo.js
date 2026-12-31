@@ -1,6 +1,9 @@
 // 두 해를 한 화면에: 작년과 이어지는 답변이 나오면 화면이 갈라지고, 같은 사람이 작년에 한 말이 소리로 이어집니다.
 // 작년 영상의 시각은 data/real/kma.json 에 있습니다. 유튜브 스크립트에서 그 말이 나온 자리를 찾아 적었습니다.
 const VERDICT = { "같은 답변 반복": "작년에도 같은 답변", "기한 미뤄짐": "작년에 말한 기한이 미뤄졌습니다", "진전 있음": "작년보다 나아간 답변" };
+// 질문까지 이어지는지, 문제만 같고 질문은 다른지에 따라 다르게 말합니다. 질문이 다르면 '같은 답변'이라고 하지 않습니다
+const verdict = (it) => (it.link === "다른 질문" && it.status === "같은 답변 반복" ? "두 번 다 앞으로 하겠다는 답" : VERDICT[it.status]);
+const LINK = { "이어진 질문": "작년 일을 이어서 물음", "다른 질문": "문제는 같지만 질문은 다름" };
 const apart = (d) => Math.round((new Date(d.days[d.year]) - new Date(d.days[d.prev])) / 864e5);
 const md = (s) => { const [, m, d] = s.split("-").map(Number); return `${m}월 ${d}일`; };
 const lit = (box, text, p) => { const w = text.split(" "), n = Math.ceil(w.length * Math.max(0, Math.min(1, p))); if (box.n !== n) { box.n = n; box.replaceChildren("“", el("b", {}, w.slice(0, n).join(" ")), n && n < w.length ? " " : "", w.slice(n).join(" "), "”"); } };
@@ -38,7 +41,7 @@ async function duo(me, it, z) {
   const was = el("blockquote"), now = el("blockquote"), end = el("div", { className: "dend" }), back = el("button", { type: "button", className: "link", onclick: () => me.duo?.() }, solo ? "이 국감 같이 보기" : "올해 영상 이어 보기");
   const box = el("section", { id: "duo", className: "duobox t-" + word(it.status === "진전 있음" ? "진전" : "조건부"), ariaLabel: `${d.prev}년과 ${d.year}년 나란히 보기` },
     el("div", { className: "dyrs" }, el("p", {}, el("b", {}, String(d.prev)), `${md(d.days[d.prev])}, ${it.was.who}`), el("p", {}, el("b", {}, String(d.year)), `${md(d.days[d.year])}, ${it.now.who}`)),
-    el("div", { className: "dsay" }, was, now), end, el("div", { className: "dback" }, back));
+    it.was.q ? el("div", { className: "dask" }, el("p", {}, el("b", {}, "질문"), it.was.q), el("p", {}, el("b", {}, "질문"), it.now.q)) : "", el("div", { className: "dsay" }, was, now), end, el("div", { className: "dback" }, back));
   lit(was, it.was.text, 0); lit(now, it.now.text, 0);
   const live1 = () => on && (solo ? root.open : live === me) && !me.over;
   me.duo = (resume = true) => {
@@ -67,7 +70,7 @@ async function duo(me, it, z) {
   };
   const read = async (text, line) => { for (let i = 1; i <= 20 && live1(); i++) { lit(line, text, i / 20); await sleep(110); } };
   for (;;) {
-    end.replaceChildren(el("p", { className: "gap" }, it.was.who === it.now.who ? `같은 사람에게 ${apart(d)}일 뒤 다시 들은 답입니다` : `${apart(d)}일 뒤 다시 들은 답입니다`)); box.classList.remove("done"); root.classList.add("first1"); root.classList.remove("last1"); was.n = now.n = -1; lit(was, it.was.text, 0); lit(now, it.now.text, 0);
+    end.replaceChildren(el("p", { className: "gap" }, it.changed || (it.was.who === it.now.who ? `같은 사람에게 ${apart(d)}일 뒤 다시 들은 답입니다` : `${apart(d)}일 뒤 다시 들은 답입니다`))); box.classList.remove("done"); root.classList.add("first1"); root.classList.remove("last1"); was.n = now.n = -1; lit(was, it.was.text, 0); lit(now, it.now.text, 0);
     const near = () => { p.mute?.(); p.seekTo(Math.max(0, it.at - (to - from) - 0.8), true); p.playVideo(); };          // 작년 말이 끝날 때쯤 올해 말이 나오도록 맞춰 둡니다
     near(); if (!on) return;
     for (let i = 0; i < (solo ? 45 : 25) && !old.p && !old.bad && live1(); i++) await sleep(200);
@@ -80,7 +83,7 @@ async function duo(me, it, z) {
     lit(was, it.was.text, 1); lit(now, it.now.text, 1); root.classList.remove("last1"); box.classList.add("done"); if (!quiet) sound.hit(it.status === "진전 있음");
     let more = null; const left = el("i");
     const again = new Promise((go) => { more = go; });
-    end.replaceChildren(el("strong", {}, VERDICT[it.status]), solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(root, rush, "#rush") }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
+    end.replaceChildren(el("strong", {}, verdict(it)), LINK[it.link] ? el("p", { className: "dlink" }, LINK[it.link]) : "", solo ? el("p", { className: "next1" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(root, rush, "#rush") }, "7시간에 이런 답이 몇 번 나왔을까요?")) : "", el("p", {}, el("button", { type: "button", onclick: () => more("again") }, "다시 듣기"), solo ? el("button", { type: "button", onclick: () => more("next") }, "다른 답변 듣기") : "", cardButton({ ...d, ...it, ready: true }), solo ? "" : left));
     const next = solo ? await again : await Promise.race([again, (async () => { for (let s = 0; s < 120 && live1(); s++) { if (box.matches(":hover")) s = Math.min(s, 40); left.style.width = `${100 - s / 1.2}%`; await sleep(100); } return "back"; })()]);
     if (!live1()) return;
     if (next === "back") return me.duo?.();

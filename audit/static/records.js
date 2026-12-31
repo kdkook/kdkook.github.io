@@ -28,7 +28,7 @@ function trackCard(t, clip, ready) {
     el("span", {}, silent ? "실제로 고쳐졌는지는 처리결과를 확인해야 합니다." : "직접 보고 판정해 주세요."));
   return el("article", { className: "ledger" },
     el("h3", {}, t.past.topic, el("span", { className: "status t-" + word(t.status) }, silent && clip ? "영상에 없음" : t.status)),
-    el("div", { className: "sides" }, side(t.past), right),
+    el("div", { className: "sides" }, side(t.past), right), t.changed ? el("p", { className: "note" }, `${t.changed} 답변은 기관이 한 것이라 이어서 견줍니다.`) : "",
     el("p", { className: "toask" }, el("span", {}, "물어볼 말"), t.ask),
     t.status === "미확인" ? "" : el("p", { className: "tocard" }, cardButton({ agency: now.agency, prev: t.past.year, year: t.year, topic: t.past.topic, was: { label: t.past.label, text: t.past.quote }, now: silent ? null : { label: t.now?.label, text: t.quote }, clip, ready })),
     el("details", {}, el("summary", {}, "이유 보기, 판정 고치기"),

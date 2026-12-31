@@ -337,7 +337,7 @@ dialog .lesson .row { justify-content: flex-start; margin-top: 0; } #memobox .le
 .pick3 { cursor: pointer; } .pick3:hover { color: #fff; } .pick3:focus-within { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; } [data-view=end] #watchlive { display: none; }
 
 /* ---------- 작업대: 첫 화면은 소개가 아니라 일하는 자리입니다 ---------- */
-[data-view=home] .stage, [data-view=about] #work, [data-view=report] #report { border-top: 1px solid var(--line); } [data-view=play] main, [data-view=end] main, [data-view=next] main { padding-top: 14px; } #home { display: flex; align-items: center; gap: 11px; } .mark { width: 30px; height: 19px; fill: none; stroke: var(--gold); stroke-width: 2.6; } .top nav svg { display: none; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+[data-view=home] .stage, [data-view=about] #work, [data-view=report] #report { border-top: 1px solid var(--line); } [data-view=play] main, [data-view=end] main, [data-view=next] main { padding-top: 14px; } #home { display: flex; align-items: center; gap: 11px; } .logo { width: 30px; height: 19px; fill: none; stroke: var(--gold); stroke-width: 2.6; } .top nav svg { display: none; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .top nav button { position: relative; padding: 23px 0; }  
 [data-view=home] .show { margin-top: 0; } [data-view=home] .stage { min-height: 0; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 0 clamp(34px, 4vw, 64px); align-items: start; padding-top: 40px; padding-bottom: 56px; } [data-view=home] #hall { opacity: .55; } [data-view=home] .stage::before { opacity: .6; }
 .say h2 { font-size: clamp(26px, 2.5vw, 36px); line-height: 1.3; letter-spacing: -.045em; } .say p { margin-top: 8px; max-width: 46em; font-size: 15.5px; line-height: 1.65; color: var(--soft); } [data-view=home] .bar { max-width: none; margin-top: 24px; border-radius: 14px; background: #171a22; } [data-view=home] .bar > button { border-radius: 10px; }
@@ -514,3 +514,14 @@ html:has(#rush[open]), html:has(#stand[open]) { overflow: hidden; }
 [data-view=home]:not([data-tab=front]) .show, [data-view=home]:not([data-tab=front]) .stage { background: none; }
 .top nav button { white-space: nowrap; }
 .askpage .helper { grid-template-columns: minmax(0, 1fr); } @media (max-width: 640px) { body:not([data-view=home][data-tab=front]) .top nav { background: rgb(12 13 18 / .96); } }
+
+/* ---------- 질문도 나란히 ---------- */
+.sy em { display: block; margin-top: 9px; color: var(--soft); font-size: 15px; font-style: normal; font-weight: 500; line-height: 1.45; letter-spacing: -.03em; opacity: 0; transition: opacity .4s; } .a .y25 em, .b .y26 em { opacity: 1; } .bye .sy em { opacity: 0; } .sy em + span { margin-top: 4px; }
+.dask { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5cqw; margin-top: .7cqw; } .dask p { margin: 0; color: var(--soft); font-size: clamp(13px, 1.4cqw, 20px); line-height: 1.45; letter-spacing: -.03em; } .dask b { margin-right: .6em; color: var(--faint); font-weight: 500; } .duobox:has(.dask) { grid-template-rows: auto auto auto 1fr auto; } .duobox:has(.dask) .dsay { margin-top: .6cqw; } .dend .dlink { display: block; margin: .3cqw 0 0; padding: 0; color: var(--soft); font-size: clamp(14px, 1.45cqw, 20px); }
+.tw blockquote small { display: block; margin-bottom: 5px; color: var(--soft); font-size: 14.5px; font-weight: 500; line-height: 1.5; } .tw .was small { color: #8a8e9a; } .tp small { display: block; margin-top: 3px; color: var(--soft); font-size: 13.5px; } .twnote { margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 13.5px; } .twnote + .twrest { border-top: 0; padding-top: 18px; }
+.verdict .vby { margin: 10px 0 0; color: var(--soft); font-size: clamp(12px, 1.35cqw, 17px); }
+@media (max-width: 760px) { .nowon { flex-wrap: wrap; gap: 2px 14px; } .nowon span { flex: 1 1 100%; white-space: normal; } .rsaid { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; } }
+@media (max-width: 640px) {
+  .sy > * { grid-column: 2; } .sy > b { grid-column: 1; } .sy em { margin: 0; font-size: 14px; } .sy em + span { margin-top: 2px; }
+}
+.dend .dlink { flex: 1 1 100%; width: 100%; justify-content: center; text-align: center; }

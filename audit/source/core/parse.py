@@ -197,3 +197,26 @@ def is_question(text):
     if re.search(r"(?m)^(?:답변|답|A)\s*[:.]", t):
         return False
     return bool(re.search(r"([?？]|(나요|까요|는지|니|냐|줘|주세요|알려|찾아|보여)[.!]?)\s*$", t))
+
+
+# ---- 답한 사람이 바뀌었는지 ----
+POST = re.compile(r"(장|장관|차관|총재|대행|대리|이사|감사|위원|실장|국장)$")
+
+
+def person(who):
+    """'기상청장 이미선' → ('기상청장', '이미선'). 이름을 알 수 없으면 이름은 빈칸입니다."""
+    ws = str(who or "").split()
+    if len(ws) < 2 or "영상 속" in who:
+        return "", ""
+    for name, post in ((ws[-1], ws[:-1]), (ws[0], ws[1:])):
+        if re.fullmatch(r"[가-힣]{2,4}", name) and not POST.search(name) and POST.search(post[-1]):
+            return " ".join(post), name
+    return "", ""
+
+
+def changed(before, now):
+    """작년에 답한 사람과 올해 답한 사람이 다르면 그 사실을 한 문장으로. 같거나 이름을 모르면 빈칸입니다."""
+    (p1, n1), (p2, n2) = person(before), person(now)
+    if not n1 or not n2 or n1 == n2:
+        return ""
+    return f"답한 사람이 바뀌었습니다. 지난번에는 {p1} {n1}, 이번에는 {p2} {n2}입니다."

@@ -22,7 +22,7 @@ function drawPast() {
     ...list.slice(0, 14).map((p) => {
       const s = me.results[p.id], at = me.spots?.[p.topic], cls = s ? (s === "진전 있음" ? "moved" : "same") : me.cur === p.id ? "talking" : "";
       return el(at ? "button" : "span", { className: "past " + cls, ...(at ? { type: "button", onclick: () => me.seek(at) } : {}) },
-        p.topic, el("i", {}, s ? (s === "진전 있음" ? "나아간 답변" : row(p) && row(p).label !== p.label ? `지금은 ${row(p).label}` : "올해도 같은 답변") : me.cur === p.id ? "지금 이야기하는 중" : first(p) ? "궁금한 문제" : at ? clock(at) : ""));
+        p.topic, el("i", {}, s ? (s === "진전 있음" ? "나아간 답변" : row(p) && row(p).label !== p.label ? `지금은 ${row(p).label}` : "올해도 비슷한 답변") : me.cur === p.id ? "지금 이야기하는 중" : first(p) ? "궁금한 문제" : at ? clock(at) : ""));
     }), list.length > 14 ? el("span", { className: "past" }, `그 밖에 ${list.length - 14}개`) : "");
 }
 
@@ -30,7 +30,7 @@ function drawPast() {
 function drawPins(me, first, row) {
   const at = (p) => me.spots[p.topic], here = me.past.filter(at), none = me.past.length - here.length;
   me.reel.pin(here.map((p) => { const s = me.results[p.id]; return { topic: p.topic, at: at(p), state: s ? (s === "진전 있음" ? "moved" : "same") : me.cur === p.id ? "talking" : "",
-    text: s ? (s === "진전 있음" ? "나아간 답변" : row(p) && row(p).label !== p.label ? `지금은 ${row(p).label}` : "올해도 같은 답변") : first(p) ? "궁금한 문제" : "" }; }));
+    text: s ? (s === "진전 있음" ? "나아간 답변" : row(p) && row(p).label !== p.label ? `지금은 ${row(p).label}` : "올해도 비슷한 답변") : first(p) ? "궁금한 문제" : "" }; }));
   me.reel.dots(me.log);
   $("#reelnone").textContent = `${me.prev}년 답변 ${me.past.length}개 가운데 ${here.length}개는 올해 다시 나옵니다. ${none}개는 나온 자리를 찾지 못했습니다.`;
 }
@@ -116,10 +116,10 @@ async function scene(kind) {
 
 /* ---------- 영상 위 판정 ---------- */
 let hideTimer;
-const title = (p, ev) => ev.status === "진전 있음" ? "작년보다 진전" : p.label === ev.label ? "작년에도 같은 답변" : `작년엔 ${p.label}, 지금은 ${ev.label}`;
+const title = (p, ev) => ev.status === "진전 있음" ? "작년보다 진전" : ev.same_q === false ? "질문은 다르지만 비슷한 답변" : p.label === ev.label ? (ev.same_q ? "작년에도 같은 답변" : "작년에도 비슷한 답변") : `작년엔 ${p.label}, 지금은 ${ev.label}`;
 function pop(label, ev) {
   const p = ev && ev.status && live.past.find((x) => x.id === ev.past_id), box = $("#verdict");
-  const key = label + (p ? p.id + ev.status : "");
+  const key = label + (p ? p.id + ev.status + ev.same_q : "");
   if (live.shown === key && !box.hidden) return;
   const tone = p && ev.status === "진전 있음" ? "진전" : word(label);
   if (box.hidden || !p) hall.ring(TONE[tone] || TONE.조건부, 1);
@@ -127,7 +127,7 @@ function pop(label, ev) {
   box.className = "verdict t-" + tone + (p ? "" : " small");
   box.replaceChildren(el("strong", {}, p ? title(p, ev) : label), p ? el("dl", {},
     el("div", {}, el("dt", {}, `${live.prev}년, ${p.label}`), el("dd", {}, `“${p.quote || p.answer}”`)),
-    el("div", {}, el("dt", {}, `지금, ${label}`), el("dd", {}, `“${ev.quote}”`))) : "");
+    el("div", {}, el("dt", {}, `지금, ${label}`), el("dd", {}, `“${ev.quote}”`))) : "", p && ev.changed ? el("p", { className: "vby" }, ev.changed) : "");
   box.hidden = true; void box.offsetWidth; box.hidden = false;
   clearTimeout(hideTimer); hideTimer = setTimeout(() => { box.hidden = true; }, p ? 10000 : 3500);
 }
@@ -158,7 +158,7 @@ function apply(ev) {
   if (ev.type === "answer") {
     const before = live.segs[ev.seg] || {};
     live.segs[ev.seg] = ev;
-    if (before.label !== ev.label || before.past_id !== ev.past_id || before.status !== ev.status) pop(ev.label, ev);
+    if (before.label !== ev.label || before.past_id !== ev.past_id || before.status !== ev.status || ev.past_id && (before.same_q ?? null) !== (ev.same_q ?? null)) pop(ev.label, ev);
     live.popped = null;
     live.cur = ev.past_id;
     if (before.past_id && before.past_id !== ev.past_id) delete live.results[before.past_id];

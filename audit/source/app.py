@@ -229,7 +229,7 @@ def live_hear(sid):
         return jsonify(type="talk")
     s = live.get(sid)
     at = b.get("at") if isinstance(b.get("at"), (int, float)) else None
-    ev = s.hear(text, b.get("who"), at)
+    ev = s.hear(text, b.get("who"), at, str(b.get("name") or "")[:30])
     if s.hid and at is not None:                   # AI 없이 낱말로 들을 때도 들은 말과 판정은 남깁니다. 말한 사람은 알 수 없습니다
         hearing.keep(s, [[at, "agency" if ev["type"] == "answer" else "member", "", text]], at, 0.2)
         if ev["type"] == "answer":
