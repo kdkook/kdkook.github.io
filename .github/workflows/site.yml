@@ -1,8 +1,6 @@
-# 이 저장소를 그대로 kdkook.github.io 에 올립니다
+# 평소에는 GitHub Pages가 main 가지를 저절로 올립니다. 이것은 그게 안 될 때 손으로 돌립니다
 name: site
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
