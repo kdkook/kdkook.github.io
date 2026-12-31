@@ -215,7 +215,8 @@ async function showNext(agency, year) {
       el("div", {}, el("p", { className: "when" }, `${n.year}년`), el("p", {}, n.status === "올해 침묵" ? "회의록에 나오지 않았어요." : n.now ? `“${n.now.quote}”` : "들은 영상에서는 확인하지 못했어요.")),
       el("div", {}, el("p", { className: "when" }, `${d.next}년에 물어볼 말`), el("p", {}, n.ask))) : "",
     el("div", { className: "row" },
-      voice ? el("button", { type: "button", className: "primary", onclick: () => { speechSynthesis.cancel(); speak(`${byWhom(n)}이 있어요. ${n.text}`, "member"); } }, "소리로 듣기") : "",
+      el("button", { type: "button", className: "primary gold", onclick: (e) => handOver(e.currentTarget).catch(fail) }, "기억 파일로 건네기"),
+      voice ? el("button", { type: "button", onclick: () => { speechSynthesis.cancel(); speak(`${byWhom(n)}이 있어요. ${n.text}`, "member"); } }, "소리로 듣기") : "",
       el("button", { type: "button", onclick: home }, "처음으로"),
       d.notes.length > 1 ? el("span", {}, `남긴 말이 ${d.notes.length - 1}개 더 있어요`) : ""),
   ].filter(Boolean);

@@ -1,6 +1,6 @@
 # "검토하겠습니다" 추적기
 
-> 국정감사를 지켜보는 시민 모니터 위원을 위한 무료 AI 웹 앱입니다. 국정감사를 틀어 두면 모니터 보고서가 채워집니다. 설치와 가입이 필요 없고 컴퓨터의 크롬에서 열립니다.
+> 작년을 기억하는 AI 선배와 국정감사를 같이 보는, 시민 모니터 위원을 위한 무료 AI 웹 앱입니다. 틀어 두면 모니터 보고서가 채워집니다. 설치와 가입이 필요 없고 컴퓨터의 크롬에서 열립니다.
 > A free Korean web app for citizen volunteers who monitor the National Assembly's annual audit (국정감사). It listens to the live broadcast, notes who asked what and for how long, compares ministries' answers with last year's, and fills in the volunteer's monitoring report. It never scores lawmakers or parties.
 
 - 하는 일: 생중계나 유튜브 국감 영상을 들으며 말한 사람, 질의 시간, 기관의 답변(약속, 조건부 검토, 회피)을 적습니다.

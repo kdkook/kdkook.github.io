@@ -65,9 +65,10 @@ const kerr = (e) => { $("#kerr").textContent = e ? e.message : ""; $("#kerr").hi
 async function openKnow(name) {
   kerr();
   document.querySelectorAll("[data-know]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.know === name)));
-  const test = name === "test";
-  $("#kedit").hidden = $("#kreset").hidden = $("#ksave").hidden = test; $("#ktest").hidden = !test;
+  const test = name === "test", grow = name === "grow" || name === "history";
+  $("#kedit").hidden = $("#kreset").hidden = $("#ksave").hidden = test || grow; $("#ktest").hidden = !test; $("#kgrow").hidden = !grow; $("#kwho").value ||= mine("name");
   if (test) return drawTest(await api("evaluate"));
+  if (grow) return name === "grow" ? drawGrow() : drawHistory();
   know = { name, ...await api("knowledge/" + name) };
   $("#kbody").value = know.body; $("#kbody").scrollTop = 0;
 }
@@ -102,6 +103,6 @@ $("#toknow").onclick = () => { $("#know").showModal(); openKnow("criteria").catc
 $("#kclose").onclick = () => $("#know").close();
 $("#kreset").onclick = () => { $("#kbody").value = know.default; };
 $("#ksave").onclick = async () => {
-  try { await post("knowledge/" + know.name, { body: $("#kbody").value }); $("#know").close(); state = { ...state, ...await api("state") }; }
+  try { await post("knowledge/" + know.name, { body: $("#kbody").value, who: kwho() }); $("#know").close(); state = { ...state, ...await api("state") }; }
   catch (e) { kerr(e); }
 };

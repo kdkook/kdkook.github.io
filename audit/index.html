@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="“검토하겠습니다” 추적기">
-<meta property="og:description" content="국정감사를 틀어 두면 모니터 보고서가 채워집니다. 누가 몇 분 물었는지, 작년에도 한 말인지 AI가 듣고 적습니다.">
+<meta property="og:description" content="작년을 기억하는 AI 선배와 국정감사를 같이 봅니다. 틀어 두면 모니터 보고서가 채워집니다.">
 <meta property="og:url" content="https://kdkook.github.io/audit/">
 <meta property="og:image" content="https://kdkook.github.io/audit/static/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,7 +21,7 @@
 {"@type": "Question", "name": "국정감사 모니터 보고서는 어떻게 쓰나요?", "acceptedAnswer": {"@type": "Answer", "text": "의원별 질의 시간과 질의 내용, 주요 이슈, 답을 피한 예, 작년 지적이 고쳐졌는지를 적습니다. 이 앱에 국정감사 영상을 틀어 두면 앞의 것들이 채워지고, 의원 평가와 소감은 위원이 직접 씁니다. 엑셀로 받을 수 있습니다."}},
 {"@type": "Question", "name": "“검토하겠습니다”가 작년에도 나온 답변인지 어떻게 아나요?", "acceptedAnswer": {"@type": "Answer", "text": "작년 회의록을 넣어 두면, 올해 같은 문제의 답변이 나올 때 두 해의 답을 나란히 보여 줍니다. 안 나왔다고 말하기 전에는 에이전트가 회의록 전체를 검색어를 바꿔 가며 다시 찾습니다."}},
 {"@type": "Question", "name": "설치나 가입이 필요한가요?", "acceptedAnswer": {"@type": "Answer", "text": "필요 없습니다. 컴퓨터의 크롬에서 주소를 열면 바로 쓸 수 있습니다."}}]}]}</script>
-<link rel="stylesheet" href="static/style.css?v=2b3659071e">
+<link rel="stylesheet" href="static/style.css?v=392fd18db7">
 </head>
 <body data-view="home">
 <header class="top">
@@ -42,12 +42,12 @@
 
         <form id="box" class="intro">
           <div class="say">
-            <h2>국정감사를 틀어 두면<br>모니터 보고서가 채워집니다</h2>
-            <p>국정감사를 지켜보는 시민 모니터 위원을 위한 앱입니다. 누가 몇 분 물었는지, 기관이 뭐라고 답했는지, 작년에도 한 말인지 앱이 듣고 적습니다. 평가는 위원의 몫입니다.</p>
+            <h2>작년을 기억하는 AI 선배와<br>국정감사를 같이 봅니다</h2>
+            <p>시민 모니터 위원을 위한 앱입니다. 누가 몇 분 물었고 뭐라고 답했는지 적고, “검토하겠습니다”가 작년에도 한 말이면 바로 알려 줍니다. 끝나면 모니터 보고서가 채워져 있습니다.</p>
             <div class="first"><button type="button" id="now2" class="gold">지금 생중계 같이 듣기</button><span>크롬에서 바로 됩니다. 가입이 필요 없습니다.</span></div>
           </div>
           <div class="bar">
-            <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
+            <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md,.json"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
             <label class="sr" for="text">찾을 국감, 유튜브 주소, 또는 하고 싶은 말</label>
             <textarea id="text" rows="1" placeholder="지난 국감 찾기"></textarea>
             <button type="submit" id="go">찾기</button>
@@ -67,6 +67,7 @@
             <button type="button" id="tab">다른 탭의 영상 듣기</button>
             <button type="button" id="mic">마이크로 듣기</button>
             <button type="button" id="memo">손메모 옮기기</button>
+            <label class="pick3"><input type="file" id="inherit" class="sr" accept=".json">받은 기억 이어받기</label>
             <button type="button" id="sample">연습용 대본</button>
             <label class="base" id="basebox" hidden>비교할 지난 국감 <select id="base"></select></label>
           </div>
@@ -135,7 +136,7 @@
     </section>
     <footer class="foot2">
       <p id="mode" class="mode"></p>
-      <p>특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않습니다. <a href="static/guide.html?v=2b3659071e">이용 안내와 개인정보</a></p>
+      <p>특정 단체의 공식 앱이 아닙니다. 의원이나 정당에 점수를 매기지 않습니다. <a href="static/guide.html?v=392fd18db7">이용 안내와 개인정보</a></p>
     </footer>
   </div>
   <div id="work">
@@ -185,7 +186,7 @@
       <article class="job">
         <h3>봉사가 끝나면</h3>
         <p class="was">해마다 위원이 바뀌고, 배운 요령은 그 사람과 함께 떠납니다.</p>
-        <div class="is"><p>한마디 남겨 두면, 내년 위원이 같은 말을 들을 때 앱이 대신 전합니다.</p>
+        <div class="is"><p>한마디 남겨 두면 앱이 기억합니다. 기억 파일로 건네받은 내년 위원이 같은 말을 들을 때 대신 전합니다.</p>
           <p class="ex left1">“강구하겠다고 하면 꼭 언제까지인지 물어보세요.”</p></div>
       </article>
     </section>
@@ -200,12 +201,15 @@
     <button type="button" role="tab" data-know="criteria">판정 기준</button>
     <button type="button" role="tab" data-know="ontology">용어 사전</button>
     <button type="button" role="tab" data-know="agent">에이전트 규칙</button>
+    <button type="button" role="tab" data-know="grow">새로 배울 것</button>
+    <button type="button" role="tab" data-know="history">고친 기록</button>
     <button type="button" role="tab" data-know="test">시험 점수</button>
   </div>
   <div id="kedit">
-    <p>고쳐서 저장하면 바로 쓰입니다.</p>
+    <p>누구나 고칠 수 있고, 저장하면 바로 쓰입니다. 누가 언제 무엇을 고쳤는지는 고친 기록에 남습니다. <label class="kwho">고치는 사람 <input id="kwho" maxlength="20" placeholder="이름이나 별명"></label></p>
     <textarea id="kbody" spellcheck="false" aria-label="내용"></textarea>
   </div>
+  <div id="kgrow" hidden></div>
   <div id="ktest" hidden></div>
   <p id="kerr" class="error" role="alert" hidden></p>
   <div class="row">
@@ -220,18 +224,19 @@
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
-<script src="engine.js?v=2b3659071e" data-v="2b3659071e"></script>
-<script src="static/common.js?v=2b3659071e"></script>
-<script src="static/records.js?v=2b3659071e"></script>
-<script src="static/hall.js?v=2b3659071e"></script>
-<script src="static/reel.js?v=2b3659071e"></script>
-<script src="static/live.js?v=2b3659071e"></script>
-<script src="static/ears.js?v=2b3659071e"></script>
-<script src="static/eyes.js?v=2b3659071e"></script>
-<script src="static/tube.js?v=2b3659071e"></script>
-<script src="static/watch.js?v=2b3659071e"></script>
-<script src="static/senior.js?v=2b3659071e"></script>
-<script src="static/report.js?v=2b3659071e"></script>
-<script src="static/memo.js?v=2b3659071e"></script>
+<script src="engine.js?v=392fd18db7" data-v="392fd18db7"></script>
+<script src="static/common.js?v=392fd18db7"></script>
+<script src="static/records.js?v=392fd18db7"></script>
+<script src="static/hall.js?v=392fd18db7"></script>
+<script src="static/reel.js?v=392fd18db7"></script>
+<script src="static/live.js?v=392fd18db7"></script>
+<script src="static/ears.js?v=392fd18db7"></script>
+<script src="static/eyes.js?v=392fd18db7"></script>
+<script src="static/tube.js?v=392fd18db7"></script>
+<script src="static/watch.js?v=392fd18db7"></script>
+<script src="static/grow.js?v=392fd18db7"></script>
+<script src="static/senior.js?v=392fd18db7"></script>
+<script src="static/report.js?v=392fd18db7"></script>
+<script src="static/memo.js?v=392fd18db7"></script>
 </body>
 </html>

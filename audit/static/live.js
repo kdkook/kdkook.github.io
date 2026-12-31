@@ -264,12 +264,13 @@ async function finish() {
   document.querySelector("#media video")?.pause();
   for (const id of ["verdict", "ping", "caption", "words", "who", "clips", "scenes"]) $("#" + id).hidden = true;
   if (me.real) return finishReal(me);
+  if (me.any && me.year) post(`live/${me.sid}/keep`).then(refresh).catch(() => {});           // 내년에 비교할 수 있게 저절로 남깁니다
   const done = me.any && finishAny(me);
   if (me.any) $("#reelbox").hidden = true;
   if (me.past.length) {                    // 선배가 확인할 질문을 적어 주고, 봉사자는 한마디를 남깁니다
     const yr = me.year || YEAR(), d = await api(`live/${me.sid}/todo?year=${yr}`);
     if (live !== me) return;
-    wrapUp(d, { agency: me.agency, year: yr, extra: [...(done?.any ? [done.report] : []), ...(me.segs.length ? [saver(me)] : []), el("button", { type: "button", onclick: home }, "처음으로"), me.sampleNote ? el("span", {}, me.sampleNote) : ""] });
+    wrapUp(d, { agency: me.agency, year: yr, extra: [...(done?.any ? [done.report] : []), me.segs.length && !me.any ? saver(me) : "", me.any ? learnMore() : "", el("button", { type: "button", onclick: home }, "처음으로"), me.sampleNote ? el("span", {}, me.sampleNote) : ""] });
     $("#end").hidden = false; view("end");
     return;
   }
@@ -277,10 +278,11 @@ async function finish() {
   $("#end").replaceChildren(
     el("h2", {}, said.length ? `답변 ${said.length}개 중 ${weak.length}개는 조건부 검토나 회피였습니다` : "기관의 답변이 아직 나오지 않았습니다"),
     el("ul", {}, ...weak.slice(0, 5).map((s) => el("li", {}, s.quote))),
-    el("div", { className: "row" }, done?.any ? done.report : "", me.segs.length ? saver(me) : el("span", {}, "저장할 답변이 없습니다."), el("button", { type: "button", onclick: home }, "처음으로")));
+    el("div", { className: "row" }, done?.any ? done.report : "", me.any ? learnMore() : me.segs.length ? saver(me) : el("span", {}, "저장할 답변이 없습니다."), el("button", { type: "button", onclick: home }, "처음으로")));
   $("#end").hidden = false; view("end");
   if (done?.any) await showReport(me.agency, me.year);      // 더 할 일이 없으니 보고서를 바로 펴 놓습니다
 }
+const learnMore = () => el("button", { type: "button", onclick: () => { $("#know").showModal(); openKnow("grow").catch(kerr); } }, "새로 배울 것 찾기");
 // 영상 기록 저장. 저장하면 에이전트가 처음부터 다시 확인합니다.
 function saver(me) {
   const year = el("input", { value: me.year || YEAR(), inputMode: "numeric", ariaLabel: "영상 연도" }), org = el("input", { className: "wide", placeholder: "기상청", ariaLabel: "기관 이름" });
@@ -413,7 +415,7 @@ async function finishReal(me) {
   $("#reelbox").hidden = true;
   wrapUp(t, { agency: d.agency, year: d.year, extra: [
     el("button", { type: "button", className: "primary gold", onclick: () => showReport(d.agency, d.year).catch(fail) }, "모니터 보고서 쓰기"),
-    el("button", { type: "button", onclick: () => showRecord(d.agency, d.year).catch(fail) }, "두 해 회의록 비교 보기"), el("button", { type: "button", onclick: home }, "처음으로"),
+    el("button", { type: "button", onclick: () => showRecord(d.agency, d.year).catch(fail) }, "두 해 회의록 비교 보기"), learnMore(), el("button", { type: "button", onclick: home }, "처음으로"),
     el("span", {}, "질문 초안과 비교는 회의록을 보고 미리 정리한 것입니다.")] });
   $("#end").hidden = false; view("end");
 }
@@ -485,6 +487,7 @@ async function submit(file) {
     greet();
     return;
   }
+  if (d.kind === "memory") { await refresh(); home(); inherited(d.got); return; }
   if (d.kind === "videos") return tube(d.q || $("#text").value.trim(), "", d);
   if (d.kind === "search") return tube(d.q, "", null, d.say);
   if (d.kind === "answer") {
