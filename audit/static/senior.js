@@ -159,9 +159,9 @@ function wrapUp(d, { agency, year, extra = [] }) {
 // "없다"고 말하기 전에: 추적 에이전트가 회의록 전체를 다시 뒤지고, 검증 에이전트가 확인하는 과정을 그대로 보여 줍니다.
 async function search(item, box, btn) {
   const line = (who, text) => el("li", { className: who === "검증" ? "check" : "" }, el("b", {}, who === "준비" ? "준비" : who + " 에이전트"), " " + text);
-  const pad = box.parentElement, show = (li) => { box.append(li); li.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" }); };
+  const pad = box.parentElement, show = (li) => { box.querySelector(".wait")?.remove(); box.append(li); li.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" }); };
   let n = 0;
-  btn.disabled = true; pad.classList.add("searching"); box.hidden = false; box.replaceChildren();          // 한 줄씩 보여 줘야 따라 읽을 수 있습니다
+  btn.disabled = true; pad.classList.add("searching"); box.hidden = false; box.replaceChildren(el("li", { className: "wait" }, "올해 회의록 전체를 다시 찾고 있습니다."));          // 한 줄씩 보여 줘야 따라 읽을 수 있습니다
   try {
     const { job } = await post("agent/" + item.past_id);
     for (;;) {

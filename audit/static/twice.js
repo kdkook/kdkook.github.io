@@ -8,14 +8,16 @@ function drawTwice(d) {
   twice = d;
   const said = d.items.filter((i) => i.now), rest = d.items.filter((i) => !i.now);
   const trace = el("ol", { className: "trace", hidden: true, ariaLive: "polite" });
-  const look = el("div", { className: "chips" }, ...rest.map((i) => el("button", { type: "button", ariaPressed: "false", onclick: () => run(async () => {      // 에이전트가 회의록 전체를 다시 뒤지는 것을 그 자리에서 보여 줍니다
+  const look = el("div", { className: "chips" }, ...rest.map((i) => el("button", { type: "button", ariaPressed: "false", onclick: async () => {      // 에이전트가 회의록 전체를 다시 뒤지는 것을 그 자리에서 보여 줍니다
     const bs = [...look.children]; bs.forEach((b, k) => { b.disabled = true; b.ariaPressed = String(rest[k] === i); });
+    trace.hidden = false; trace.replaceChildren(el("li", {}, "올해 회의록 전체를 다시 찾고 있습니다."));
     try {
-      await post("real"); await refresh();
+      fail(); await post("real");
       const t = (await api(`result?agency=${encodeURIComponent(d.agency)}&year=${d.year}`)).tracks.find((t) => t.past.topic === i.topic);
       await search({ past_id: t.past.id }, trace, {});
-    } finally { bs.forEach((b) => { b.disabled = false; }); }
-  }) }, i.topic)));
+    } catch (e) { trace.hidden = true; fail(e); }
+    bs.forEach((b) => { b.disabled = false; });
+  } }, i.topic)));
   $("#twice").replaceChildren(
     el("div", { className: "tw yrs", ariaHidden: "true" }, el("span"), el("b", {}, String(d.prev)), el("b", {}, String(d.year)), el("span")),
     ...said.map((i) => el("div", { className: "tw t-" + word(i.status === "진전 있음" ? "진전" : "조건부") },
