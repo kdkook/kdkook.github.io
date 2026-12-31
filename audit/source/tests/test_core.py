@@ -246,6 +246,31 @@ class Flow(unittest.TestCase):
             config.PROVIDER, llm.ask_json = keep
 
 
+    def test_stand(self):
+        """증인석: 기한이 나올 때까지 되묻고, AI가 지어낸 숫자나 인용으로는 되묻지 않습니다."""
+        from core import llm, stand
+        d = self.c.get("/api/stand").json
+        real = [i["topic"] for i in service.twice()["items"]]
+        self.assertTrue(len(d["scenes"]) == 4 and all(s["topic"] in real for s in d["scenes"]))
+        s = next(s for s in d["scenes"] if "돌발가뭄" in s["topic"])
+        go = lambda text, turn=1, **k: self.c.post("/api/stand", json=dict(topic=s["topic"], question=s["call"], text=text, turn=turn, **k)).json
+        self.assertEqual([go(t)["label"] for t in ("종합적으로 검토하겠습니다", "내년 6월까지 시작하겠습니다", "위원님 말씀에 공감합니다")], ["조건부 검토", "약속", "회피"])
+        self.assertEqual([(go("검토하겠습니다", n)["done"], go("올해 안에 하겠습니다", n)["done"]) for n in (1, 3)], [(False, True), (True, True)])
+        self.assertEqual(self.c.post("/api/stand", json={"quick": 1, "text": "내년 상반기에 도입하겠습니다"}).json["due"], "내년 상반기")
+        self.assertEqual(self.c.post("/api/stand", json={"text": ""}).status_code, 422)
+        keep = config.PROVIDER, llm.ask_json
+        try:
+            config.PROVIDER = "fake"
+            ask = lambda say, **k: setattr(llm, "ask_json", lambda *_, **__: dict(dict(label="조건부 검토", quote="검토하겠습니다", due="2031년", reason="", move="기한 묻기", say=say), **k)) or go("종합적으로 검토하겠습니다")
+            fixed = stand._text()["press"]["조건부 검토"]
+            self.assertEqual(ask("예산 999억 원은 어디에 썼습니까?")["say"], fixed)
+            self.assertEqual(ask("작년에 “이미 다 끝냈습니다”라고 하셨지요?")["say"], fixed)
+            r = ask("2025년에 “시범운영을 공식적으로” 하신다고 했습니다. 언제 시작합니까?")
+            self.assertTrue(r["ai"] and r["say"].startswith("2025년") and not r["due"])
+            self.assertEqual(ask("언제 합니까?", label="최고")["say"], fixed)
+        finally:
+            config.PROVIDER, llm.ask_json = keep
+
     def test_a_learns_from_note(self):
         """남긴 한마디가 선배의 보는 눈이 됩니다. 배우기 전에는 지나친 말을 배운 뒤에는 짚습니다."""
         self.c.post("/api/real")

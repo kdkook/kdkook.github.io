@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, evaluate, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, videos, watch
+from core import agent, classify, config, db, evaluate, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -356,6 +356,20 @@ def senior_ask():
         video = s and (db.one("SELECT video FROM hearings WHERE id=?", s.hid) or {}).get("video", "")
         d["spots"] = [dict(at=r[0], clock=report.tape(r[0]), text=f"{r[2]}: {r[3]}" if r[2] else r[3], **(dict(video=video) if s else {})) for r in d.pop("said", [])]
     return jsonify(d)
+
+
+@app.get("/api/stand")
+def stand_scenes():
+    return jsonify(scenes=stand.scenes(), turns=stand.TURNS)
+
+
+@app.post("/api/stand")
+def stand_reply():
+    b = request.get_json(force=True)
+    if b.get("quick"):                              # 말하는 동안과 답이 끝난 바로 뒤에는 함수가 먼저 봅니다
+        return jsonify(stand.rule(" ".join(str(b.get("text", "")).split())[:400]))
+    talk = [(str(w)[:1], str(x)[:400]) for w, x in (b.get("talk") or [])[-6:]]
+    return jsonify(stand.reply(str(b.get("topic", ""))[:60], str(b.get("question", ""))[:400], b.get("text", ""), int(b.get("turn") or 1), talk))
 
 
 @app.post("/api/note")
