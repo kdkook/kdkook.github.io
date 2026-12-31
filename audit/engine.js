@@ -23,7 +23,7 @@ window.WEB = (() => {
     boot, tube: () => (first.tube ||= fetch("youtube-key.txt?v=" + v).then((r) => (r.ok ? r.text() : "")).then((t) => (/^[\w-]{30,60}$/.test(t.trim()) ? t.trim() : "")).catch(() => "")), get up() { return up; },
     async fetch(path, opt = {}) {
       const p = path.replace(/^\/?api\//, "");
-      if (!up && !opt.method) { const f = { "state?name=": "state", reel: "reel" }[p]; if (f) { first[f] ||= fetch(`py/${f}.json?v=${v}`); return (await first[f]).clone(); } }       // 처음 화면은 기다리지 않고 바로 보여 줍니다
+      if (!up && !opt.method) { const f = { "state?name=": "state", reel: "reel", "real/lines": "lines" }[p]; if (f) { first[f] ||= fetch(`py/${f}.json?v=${v}`); return (await first[f]).clone(); } }       // 처음 화면은 기다리지 않고 바로 보여 줍니다
       const d = await ask(p, opt);
       return new Response(d.body, { status: d.status, headers: { "Content-Type": d.type } });
     },

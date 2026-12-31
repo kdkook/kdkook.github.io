@@ -79,7 +79,7 @@ function drawWhisper() {
 $("#whisper").onclick = () => { mine("whisper", hushed() ? "1" : "0"); drawWhisper(); speechSynthesis.cancel(); if (!hushed()) whisper("작년에 들은 말이 나오면 이렇게 알려 드릴게요."); };
 function whisper(text) {
   const me = live;
-  if (hushed() || !voice || !me || me.over || me.bymic) return;
+  if (hushed() || !voice || !me || me.over || me.bymic || me.duo) return;
   const p = me.byCaption && me.player?.setVolume ? me.player : null, u = new SpeechSynthesisUtterance(text), id = me.said = (me.said || 0) + 1;
   if (p && me.loud === undefined) { me.loud = p.getVolume(); p.setVolume(Math.min(me.loud, 28)); }                   // 말하는 동안만 방송 소리를 줄입니다
   const back = () => { if (p && me.said === id && me.loud !== undefined) { p.setVolume(me.loud); me.loud = undefined; } };

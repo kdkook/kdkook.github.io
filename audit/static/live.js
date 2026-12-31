@@ -229,7 +229,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   let [agency, prev] = ($("#base").value || "|0").split("|");
   if (real && agency === SAMPLE) [agency, prev] = ["", 0];      // 실제 영상을 지어낸 예시와 비교하지 않습니다
   const d = await post("live/start", { ...(h ? { hearing: true, agency: h.agency, year: h.year, video: h.video, title: h.title, committee: h.committee } : { agency, prev: Number(prev) }), me: mine("me"), name: mine("name") });
-  live = { ...d, eyes: null, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "" };
+  live = { ...d, eyes: null, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "", did: new Set() };
   $("#log").replaceChildren(); $("#says").textContent = "";
   fail();
   for (const id of ["box", "today", "end", "verdict", "listen", "who", "mode", "records", "answer", "reelbox", "heardbox"]) $("#" + id).hidden = true;
@@ -244,6 +244,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
 }
 function quiet() {
   if (!live) return;
+  duoOff();
   if (!live.over) live.keepSaw?.();
   live.over = true;
   clearInterval(live.timer);
@@ -351,7 +352,7 @@ const youtubeApi = () => window.YT?.Player ? Promise.resolve() : ytReady ||= new
 }).catch((e) => { ytReady = null; throw e; });
 async function playReal(from = 0) {
   const [d, lines, reel] = await Promise.all([post("real"), api("real/lines"), api("reel"), youtubeApi()]);
-  await refresh();
+  await refresh(); twice ||= reel.twice;
   $("#base").value = `${d.agency}|${d.prev}`;
   const frame = el("iframe", { allow: "autoplay; encrypted-media; fullscreen", referrerPolicy: "strict-origin-when-cross-origin", title: "2026년 10월 8일 기상청 국정감사" });
   await begin(frame, "영상을 여는 중입니다.");
@@ -362,7 +363,9 @@ async function playReal(from = 0) {
   frame.src = `https://www.youtube.com/embed/${d.video}?enablejsapi=1&autoplay=1&rel=0&playsinline=1&start=${first}&origin=${encodeURIComponent(location.origin)}`;
   const end = (i) => Math.min(lines[i + 1]?.[0] ?? Infinity, lines[i][0] + Math.max(2, lines[i][3].length * 0.3));
   me.now = () => me.last ?? first;
+  const endOf = (at) => end(lines.findIndex((l) => l[0] === at));
   me.seek = (t) => {
+    me.duo?.(false);
     if (me.over) { me.over = false; $("#end").hidden = true; $("#next").replaceChildren(); $("#caption").hidden = $("#reelbox").hidden = false; view("play"); drawPast(); count(me); me.timer = setInterval(tick, 200); }     // 끝낸 뒤에도 다시 봅니다
     Object.assign(me, { goal: t, goalAt: Date.now() }); $("#says").textContent = $("#now").textContent = "";
     me.player?.seekTo?.(t, true); me.player?.playVideo?.();
@@ -373,6 +376,7 @@ async function playReal(from = 0) {
   if (live !== me) return;
   me.keepSaw = () => { const [a, z] = me.saw; if (z - a < 2) return; me.seen.push([a, z]); me.reel.watched(me.seen); post("watched", { agency: d.agency, year: d.year, from: a, to: z }).catch(() => {}); me.saw = [z, z]; };
   const moved = (t) => {                              // 처음이거나, 사람이 영상을 옮겼을 때
+    me.did.clear();
     me.fed = lines.findIndex((l) => l[0] > t - 2.5);
     if (me.fed < 0) me.fed = lines.length;
     $("#verdict").hidden = true; me.shown = null; me.cur = null; drawPast();
@@ -381,17 +385,19 @@ async function playReal(from = 0) {
     me.queue = me.queue.then(async () => { const ev = await post(`live/${me.sid}/jump`, { at }); if (live !== me) return; if (ev.say) apply(ev); else if (me.moves++) senior("여기부터 같이 들을게요."); }).catch(fail);
   };
   const tick = () => {
-    if (live !== me || me.over || !me.player?.getCurrentTime) return;
+    if (live !== me || me.over || me.duo || !me.player?.getCurrentTime) return;
     const t = me.player.getCurrentTime();
     if (!t) return;
     if (me.goal !== null) {                           // 옮겨 가는 중
       if (Math.abs(t - me.goal) > 5 && Date.now() - me.goalAt < 9000) return;
-      me.goal = null; me.last = null;
+      me.goal = null; me.last = me.hold ? t : null; if (me.hold) me.saw = [t, t]; me.hold = false;        // 나란히 보고 돌아온 자리는 옮긴 것이 아닙니다
     }
     if (me.last === null || t < me.last - 1.5 || t > me.last + 7) { me.keepSaw(); me.saw = [t, t]; moved(t); }
     me.last = t; me.saw[1] = t; nowAsking(me, t);
     if (t - me.saw[0] > 15) me.keepSaw();
     if (!me.byCaption) return;
+    duoWatch(me, t, endOf);
+    if (me.duo) return;
     while (me.fed < lines.length && t >= end(me.fed) - 0.3) { const [at, who, name, text] = lines[me.fed++]; me.textAt = at; me.textWho = name; hear(text, who, at); }
     const l = lines[me.fed];
     if (l && t >= l[0]) {                             // 말하는 속도에 맞춰 한 낱말씩
