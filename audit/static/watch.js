@@ -24,6 +24,7 @@ function watched(w, l) {                               // 지켜보던 말이 �
   const at = l.at ?? me.now?.() ?? null, box = $("#ping");
   box.replaceChildren(el("b", {}, `‘${w.word}’ 이야기가 나왔습니다`), l.name ? el("span", {}, short(l.name)) : ""); box.hidden = true; void box.offsetWidth; box.hidden = false;
   clearTimeout(pingTimer); pingTimer = setTimeout(() => { box.hidden = true; }, 9000);
+  whisper(`${w.word} 이야기가 나왔어요.`);
   if (document.hidden) document.title = `● ${w.word} 이야기가 나왔습니다`;
   $("#log").prepend(el("li", { className: "own acted hit" }, el("p", { className: "at" }, me.seek && at !== null ? el("button", { type: "button", onclick: () => me.seek(Math.max(0, at - 3)) }, clock(at)) : clock(at), el("span", {}, `지켜보던 말, ${w.word}`)), el("b", {}, l.text), l.name ? el("p", { className: "with" }, short(l.name)) : ""));
   drawWatch();

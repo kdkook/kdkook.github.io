@@ -152,6 +152,7 @@ function apply(ev) {
   if (ev.type === "topic") { live.cur = ev.past_id; live.moves = live.moves || 1; }
   if (ev.say) senior(ev.say);
   if (ev.taught) taught(ev.taught);
+  if (ev.taught || ev.say) whisper(ev.taught || ev.say);
   if (ev.watch) watched(ev.watch, { at: ev.at ?? live.textAt, text: ev.text || live.text, name: ev.name ?? live.textWho });
   if (ev.gloss) gloss(ev.gloss);
   if (ev.type === "answer") {
@@ -238,7 +239,7 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   $("#caption").hidden = false; $("#now").textContent = hint;
   tvStop(); view("play"); scrollTo(0, 0);
   drawScenes();
-  meet(d);
+  meet(d); drawWhisper();
   watchOpen = 0; drawPast(); count(); drawWatch();
 }
 function quiet() {
@@ -333,6 +334,7 @@ async function capture(opt) {
 async function playMic() {
   if (!Recog) throw new Error("이 브라우저는 음성 인식을 못 해요. 크롬이나 엣지에서 열어 주세요.");
   await begin(null, "듣고 있습니다. 기관장이 되어 답변해 보세요.");
+  live.bymic = true; drawWhisper();                    // 마이크로 들을 때 소리를 내면 그 소리를 다시 듣게 됩니다
   recognize();
 }
 
@@ -423,7 +425,7 @@ async function finishReal(me) {
 /* ---------- 예시 영상 ---------- */
 let voice = null;
 if (window.speechSynthesis) {
-  const pick = () => { voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === "ko-KR") || null; };
+  const pick = () => { const ko = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-") === "ko-KR"); voice = ko.find((v) => /Google|Premium|Enhanced/i.test(v.name)) || ko[0] || null; drawWhisper(); };
   pick(); speechSynthesis.addEventListener?.("voiceschanged", pick);
 }
 function speak(text, who) {
@@ -532,6 +534,7 @@ $("#file").onchange = (e) => {
   run(() => (video ? plan({ title: f.name.replace(/\.\w+$/, ""), go: (h) => playFile(f, h) }) : submit(f)));
 };
 $("#real").onclick = () => run(() => playReal());
+$("#same").onclick = () => run(() => playTwice());
 $("#full").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감
@@ -553,7 +556,7 @@ if (window.WEB) {
   addEventListener("webready", () => refresh().catch(() => {}));
 } else setTimeout(() => { if (!state.ai && document.body.dataset.view === "home") refresh().catch(() => {}); }, 6000);      // 앱을 켠 뒤에 AI가 연결되면 화면에도 알립니다
 // 첫 화면 바닥의 타임라인. 누르면 그 자리부터 바로 재생합니다
-api("reel").then((d) => { new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
+api("reel").then((d) => { drawTwice(d.twice); new Reel($("#todayreel"), d, (t) => run(() => playReal(t))); $("#today").hidden = document.body.dataset.view !== "home"; }).catch(() => {});
 async function refresh() {
   state = await api("state?name=" + encodeURIComponent(mine("name")));
   if (document.body.dataset.view === "home" && $("#answer").hidden && !$("#hi b")) greet();

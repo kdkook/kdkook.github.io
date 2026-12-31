@@ -21,7 +21,7 @@ function editor(kind, id, options, value) {
   return el("div", { className: "edit" }, sel, note, btn);
 }
 
-function trackCard(t, clip) {
+function trackCard(t, clip, ready) {
   const silent = t.status === "올해 침묵", pct = Math.round(t.sim * 100);
   const right = t.now && !silent ? side(t.now, t.quote) : el("div", { className: "empty" },
     el("strong", {}, !silent ? "같은 문제인지 확인하지 못했습니다" : clip ? "이 영상에서는 나오지 않았습니다" : `${t.year}년 회의록에 나오지 않았습니다`),
@@ -30,6 +30,7 @@ function trackCard(t, clip) {
     el("h3", {}, t.past.topic, el("span", { className: "status t-" + word(t.status) }, silent && clip ? "영상에 없음" : t.status)),
     el("div", { className: "sides" }, side(t.past), right),
     el("p", { className: "toask" }, el("span", {}, "물어볼 말"), t.ask),
+    t.status === "미확인" ? "" : el("p", { className: "tocard" }, cardButton({ agency: now.agency, prev: t.past.year, year: t.year, topic: t.past.topic, was: { label: t.past.label, text: t.past.quote }, now: silent ? null : { label: t.now?.label, text: t.quote }, clip, ready })),
     el("details", {}, el("summary", {}, "이유 보기, 판정 고치기"),
       el("p", {}, t.reason + (t.status_ai ? ` ${t.now ? "두 질의의 유사도는" : "가장 비슷한 질의의 유사도는"} ${pct}%입니다.` : "")),
       t.status_ai && t.status !== t.status_ai ? el("p", {}, `사람이 고친 판정입니다. AI의 처음 판정은 '${t.status_ai}'이었습니다.`) : null,
@@ -64,7 +65,7 @@ async function showRecord(agency, year, stay) {
         : `${d.prev}년에 답한 문제가 ${year}년에 모두 다시 나왔습니다`),
       el("p", { className: "note" }, rest.join(", ") + "입니다. 최종 판정은 사람이 합니다."),
       ...(d.ready ? [el("p", { className: "note" }, "국회회의록에서 문제 8개를 골라 미리 정리한 자료입니다. 앱이 이 자리에서 낸 판정이 아니며, 2026년 회의록은 임시본입니다.")] : []),
-      ...d.tracks.map((t) => trackCard(t, d.clip)));
+      ...d.tracks.map((t) => trackCard(t, d.clip, d.ready)));
   } else {
     box.append(el("p", { className: "headline" }, `${year}년 ${agency}${josa(agency)} 한 답변 ${d.pairs.length}건을 저장했습니다`),
       el("p", { className: "note" }, "이제 올해 국감 영상을 틀면 이 답변과 비교합니다."));

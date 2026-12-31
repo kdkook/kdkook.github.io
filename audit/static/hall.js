@@ -1,4 +1,4 @@
-// 국회 의석을 빛의 점으로 그립니다. 말이 나오면 그 자리에서 빛이 번집니다.
+// 국회 본회의장을 위에서 본 의석입니다. 말이 나오면 그 자리에서 빛이 번집니다.
 class Hall {
   constructor(canvas) {
     this.c = canvas; this.g = canvas.getContext("2d");
@@ -23,7 +23,8 @@ class Hall {
       for (let j = 0; j < n; j++) {
         const a = Math.PI * (1.03 + 0.94 * (j / (n - 1)));
         if (Math.abs(((j / (n - 1)) * 6) % 1 - 0.5) > 0.465 && j > 1 && j < n - 2) continue;     // 의석 사이 통로
-        this.seats.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad * 0.66, s: 2.7 - 1.2 * k, k });
+        const tx = -Math.sin(a), ty = Math.cos(a) * 0.66, len = Math.hypot(tx, ty);
+        this.seats.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad * 0.66, s: 2.7 - 1.2 * k, k, tx: tx / len, ty: ty / len });
       }
     }
     this.podium = { x: cx, y: cy - this.h * 0.075 };
@@ -65,8 +66,11 @@ class Hall {
       }
       a = Math.min(1, a + gold * 0.8);
       const m = Math.min(1, gold * 1.5);
-      g.fillStyle = `rgba(${Math.round(226 + (cr - 226) * m)},${Math.round(228 + (cg - 228) * m)},${Math.round(236 + (cb - 236) * m)},${a})`;
-      g.beginPath(); g.arc(s.x, s.y, s.s * (1 + gold * 0.7), 0, 7); g.fill();
+      // 의자 하나: 단상을 향해 놓인 짧은 등받이
+      const half = s.s * 1.75 * (1 + gold * 0.25);
+      g.strokeStyle = `rgba(${Math.round(226 + (cr - 226) * m)},${Math.round(228 + (cg - 228) * m)},${Math.round(236 + (cb - 236) * m)},${a})`;
+      g.lineWidth = s.s * 1.25 * (1 + gold * 0.35); g.lineCap = "round";
+      g.beginPath(); g.moveTo(s.x - s.tx * half, s.y - s.ty * half); g.lineTo(s.x + s.tx * half, s.y + s.ty * half); g.stroke();
     }
     if (this.from && this.level > 0.02) {
       const r = reach * 0.2, q = g.createRadialGradient(this.from.x, this.from.y, 0, this.from.x, this.from.y, r);

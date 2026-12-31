@@ -1,24 +1,29 @@
-// 옆자리 선배: 지난 봉사자들의 기억으로 말합니다. 기억 하나가 점 하나입니다.
+// 옆자리 선배: 지난 봉사자들의 기억으로 말합니다.
 const NS = "http://www.w3.org/2000/svg";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// 점들이 모여 선배가 됩니다. fresh 는 방금 더해진 기억의 수입니다.
-function dots(box, n, fresh = 0, gather = false) {
-  const svg = document.createElementNS(NS, "svg"), shown = Math.max(1, Math.min(n, 220)), step = 47 / Math.sqrt(shown + 2);
-  svg.setAttribute("viewBox", "-60 -60 120 120"); svg.setAttribute("aria-hidden", "true");
-  for (let i = 0; i < shown; i++) {
-    const c = document.createElementNS(NS, "circle"), r = step * Math.sqrt(i + 0.6), a = i * 2.39996, last = i >= shown - fresh;
-    c.setAttribute("cx", (Math.cos(a) * r).toFixed(1)); c.setAttribute("cy", (Math.sin(a) * r).toFixed(1));
-    c.setAttribute("r", (last ? step * 0.4 : step * (0.32 - 0.13 * (i / shown))).toFixed(2));
-    c.style.setProperty("--i", i); c.style.opacity = last ? 1 : (0.95 - 0.5 * (i / shown)).toFixed(2);
-    if (last) c.setAttribute("class", "fresh");
-    if (gather && !calm) {
-      const far = last ? 90 : 60 + (i * 37) % 50, b = last ? 1.57 : i * 1.7;
-      c.animate([{ transform: `translate(${Math.cos(b) * far}px,${Math.sin(b) * far}px)`, opacity: 0 }, { transform: "none" }],
-        { duration: last ? 1500 : 1300, delay: last ? 1500 : 200 + (i % 24) * 28, easing: "cubic-bezier(.22,.8,.24,1)", fill: "backwards" });
+// 작은 회의장이 선배의 얼굴입니다. 기억 하나마다 의석 하나에 불이 켜집니다. fresh 는 방금 더해진 기억의 수입니다.
+function chamber(n) {                                   // 의석이 n 개 이상 들어가는 반원. 안쪽 줄의 가운데부터 채웁니다
+  for (let rows = 4; ; rows++) {
+    const step = 36 / (rows - 1), out = [];
+    for (let r = 0; r < rows; r++) {
+      const rad = 18 + r * step, c = Math.round(Math.PI * rad / (step * 0.98));
+      for (let j = 0; j < c; j++) { const a = Math.PI * (1 + (j + 0.5) / c); out.push({ x: Math.cos(a) * rad, y: 24 + Math.sin(a) * rad, turn: a * 180 / Math.PI + 90, r, off: Math.abs((j + 0.5) / c - 0.5) }); }
     }
-    svg.append(c);
+    if (out.length >= n || rows > 14) return { step, seats: out.sort((p, q) => p.r - q.r || p.off - q.off) };
   }
+}
+function dots(box, n, fresh = 0, gather = false) {
+  const svg = document.createElementNS(NS, "svg"), on = Math.max(1, Math.min(n, 220)), { step, seats } = chamber(on), w = step * 0.7, h = step * 0.4;
+  svg.setAttribute("viewBox", "-60 -46 120 86"); svg.setAttribute("aria-hidden", "true");
+  seats.forEach((s, i) => {
+    const g = document.createElementNS(NS, "g"), c = document.createElementNS(NS, "rect"), last = i < on && i >= on - fresh;
+    g.setAttribute("transform", `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.turn.toFixed(1)})`);
+    for (const [k, v] of Object.entries({ x: -w / 2, y: -h / 2, width: w, height: h, rx: h * 0.42 })) c.setAttribute(k, v.toFixed(2));
+    c.setAttribute("class", last ? "fresh" : i < on ? "lit" : "off");
+    if (gather && !calm && i < on) c.animate([{ opacity: 0.12 }, { opacity: 1 }], { duration: last ? 1500 : 700, delay: last ? 1500 : 150 + (i % 60) * 22, easing: "ease-out", fill: "backwards" });
+    g.append(c); svg.append(g);
+  });
   box.replaceChildren(svg);
 }
 
