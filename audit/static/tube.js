@@ -95,19 +95,43 @@ async function tuneIn(name, channel, back, at) {
 
 /* ---------- 첫 화면의 국회방송: 열자마자 지금 나오는 방송이 소리 없이 틀어져 있습니다. 검색을 쓰지 않습니다 ---------- */
 let onNow = null, tvTurn = 0;
-function tvStop() { tvTurn++; $("#tv iframe")?.remove(); }
+function tvStop() { tvTurn++; $("#tv iframe")?.remove(); $("#tvsay").hidden = true; }
 async function tvPlay() {
-  const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); $("#tvoff").hidden = true;
-  const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvoff").hidden = false; $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; };
+  const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); $("#tvoff").hidden = $("#tvsay").hidden = true;
+  const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvoff").hidden = false; $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; document.body.classList.add("nolive"); tvAgain(n); };
   try {
     await youtubeApi(); if (n !== tvTurn || document.body.dataset.view !== "home") return;
     const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "지금 국회방송", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
     $("#tv").append(frame);
     const p = new YT.Player(frame, { events: { onReady: async () => {
-      for (let i = 0; i < 40 && n === tvTurn; i++) { const v = p.getVideoData?.(); if (/^[\w-]{11}$/.test(v?.video_id || "") && v.video_id !== "live_stream" && v.title) { onNow = { video: v.video_id, title: v.title, channel: name }; $("#tvon").textContent = "국회방송 생중계"; $("#tvon").className = "on"; $("#tvtitle").textContent = v.title.replace(/^\[[^\]]*\]\s*/, ""); p.playVideo?.(); return; } await sleep(300); }
+      for (let i = 0; i < 40 && n === tvTurn; i++) { const v = p.getVideoData?.(); if (/^[\w-]{11}$/.test(v?.video_id || "") && v.video_id !== "live_stream" && v.title) { onNow = { video: v.video_id, title: v.title, channel: name }; document.body.classList.remove("nolive"); $("#tvon").textContent = "국회방송 생중계"; $("#tvon").className = "on"; $("#tvtitle").textContent = v.title.replace(/^\[[^\]]*\]\s*/, ""); p.playVideo?.(); return; } await sleep(300); }
       none();
     }, onError: none } });
   } catch { none(); }
+}
+// 생중계가 없을 때: 지난 국감에서 작년과 같은 말이 나온 자리를 소리 없이 틀어 둡니다. 자막은 회의록의 말이고, 그 순간 작년 답변을 같이 보여 줍니다
+async function tvAgain(n) {
+  try {
+    const [lines, d] = [await api("real/lines"), twice || (await api("reel")).twice], it = d.items[0], from = Math.floor(it.at - 23), to = it.at + 15;
+    if (n !== tvTurn || document.body.dataset.view !== "home") return;
+    const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "2026년 10월 8일 기상청 국정감사", src: `https://www.youtube.com/embed/NnqpPyK58Ik?start=${from}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
+    const box = $("#tvsay"), off = () => { frame.remove(); if (n === tvTurn) { box.hidden = true; $("#tvoff").hidden = false; $("#tvoff").textContent = "유튜브 영상을 불러오지 못했습니다. 아래의 두 해 답변은 그대로 볼 수 있습니다."; } };
+    $("#tv").append(frame);
+    const p = new YT.Player(frame, { events: { onError: off, onReady: async () => {
+      let shown = "";
+      while (n === tvTurn && frame.isConnected) {
+        const t = p.getCurrentTime?.() || 0, l = t > from - 1 && lines.filter((x) => x[0] > from - 20 && x[0] <= t).at(-1), same = t >= it.at + 2.5, key = l ? l[0] + "|" + same : "";
+        if (t > to) { p.seekTo(from, true); await sleep(600); continue; }
+        if (key && key !== shown) {
+          shown = key; $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청. 지금은 국회방송 생중계가 없습니다";
+          box.className = same ? "same" : ""; box.hidden = false;
+          box.replaceChildren(...(same ? [el("strong", {}, "작년에도 같은 답변"), el("p", {}, el("b", {}, `${d.prev}년`), `“${it.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${it.now.text}”`)]
+            : [el("p", {}, el("b", {}, l[2]), l[3].length > 74 ? l[3].slice(0, 74) + "…" : l[3])]));
+        }
+        await sleep(250);
+      }
+    } } });
+  } catch {}
 }
 async function joinLive() {                              // 지금 방송을 바로 같이 듣습니다. 제목에서 무슨 회의인지 알아냅니다
   if (!onNow) return tube("", "live");
