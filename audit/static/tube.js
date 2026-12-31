@@ -115,7 +115,7 @@ async function tvAgain(n) {
     const [lines, d] = [await api("real/lines"), twice || (await api("reel")).twice], it = d.items[0], from = Math.floor(it.at - 23), to = it.at + 15;
     if (n !== tvTurn || document.body.dataset.view !== "home") return;
     const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "2026년 10월 8일 기상청 국정감사", src: `https://www.youtube.com/embed/NnqpPyK58Ik?start=${from}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
-    const box = $("#tvsay"), off = () => { frame.remove(); if (n === tvTurn) { box.hidden = true; $("#tvoff").hidden = false; $("#tvoff").textContent = "유튜브 영상을 불러오지 못했습니다. 아래의 두 해 답변은 그대로 볼 수 있습니다."; } };
+    const box = $("#tvsay"), off = () => { frame.remove(); if (n === tvTurn) { box.hidden = true; $("#tvoff").hidden = false; $("#tvoff").textContent = "유튜브 영상을 불러오지 못했습니다. 아래의 두 해 답변은 그대로 볼 수 있습니다."; $("#tvon").textContent = "국회방송"; $("#tvtitle").textContent = ""; } };
     $("#tv").append(frame);
     const p = new YT.Player(frame, { events: { onError: off, onReady: async () => {
       let shown = "";
