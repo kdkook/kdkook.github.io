@@ -9,7 +9,7 @@
 }
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { background: var(--bg); scrollbar-color: #3a3e4a transparent; }
+html, body { overflow-x: clip; } html { background: var(--bg); scrollbar-color: #3a3e4a transparent; }
 body { margin: 0; color: var(--ink); font: 400 16px/1.65 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -.014em; word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
