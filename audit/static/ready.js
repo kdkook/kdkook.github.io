@@ -6,7 +6,7 @@ async function ready() {
   const set = (k, state, text, ...btn) => { if (!on) return; const r = rows[k]; r.li.className = state; r.s.textContent = text; r.side.replaceChildren(...btn); if (state === "ok") left.delete(k); else if (state === "no") left.add(k); const bad = Object.values(rows).filter((x) => x.li.className === "no").length;
     sum.textContent = !left.size ? "모두 됩니다. 이대로 시작하세요." : bad ? `${bad}가지를 확인해 주세요. 안 되는 것은 옆의 글대로 하면 됩니다.` : ""; };
   const btn = (t, f) => el("button", { type: "button", onclick: f }, t);
-  row("net", "앱", ""); row("ai", "AI", ""); row("voice", "읽어 주는 소리", ""); row("mic", "마이크", ""); row("now", "2026년 영상", ""); row("was", "2025년 영상", "");
+  row("net", "앱", ""); row("ai", "AI", ""); row("voice", "읽어 주는 소리", ""); row("mic", "마이크", ""); row("tab", "생중계 소리", ""); row("now", "2026년 영상", ""); row("was", "2025년 영상", "");
   box.replaceChildren(el("h2", { id: "readyt" }, "소리와 영상 점검"), el("p", {}, "발표하거나 국감을 듣기 바로 전에, 그때 쓸 컴퓨터와 인터넷으로 해 보세요. 1분이면 됩니다."), list, tubes, sum,
     el("div", { className: "row" }, btn("연습 기록 지우러 가기", () => { box.close(); $("#know").showModal(); openKnow("test").then(() => $("#ktest").scrollTo({ top: 1e6 })).catch(kerr); }), el("button", { type: "button", className: "primary", onclick: () => box.close() }, "닫기")));
   box.onclose = () => { on = false; rec?.abort?.(); window.speechSynthesis?.cancel(); box.replaceChildren(); if (document.body.dataset.view === "home") tvPlay(); };
@@ -38,6 +38,7 @@ async function ready() {
     if (state === "ok") set(k, "ok", "나옵니다"); else set(k, "no", "나오지 않습니다. 시연에서는 글로 이어집니다. 광고 차단을 끄거나 다른 인터넷으로 해 보세요", btn("다시", () => tube(k, id, at)));
   };
   set("voice", "", "한마디를 읽어 드립니다", btn("들어 보기", speak1)); set("mic", "", "말로 답하기에 씁니다", btn("말해 보기", mic));
+  if (CAN_HEAR) set("tab", "ok", "이 브라우저에서 들을 수 있습니다. 처음 들을 때 뜨는 창에서 허용을 누르세요"); else set("tab", "no", "앱이 직접 듣지 못합니다. 컴퓨터의 크롬이나 엣지에서 여세요");
   twice ||= (await api("reel")).twice; if (!on) return;
   for (const k of ["ai", "now", "was"]) set(k, "", "앱을 다 받은 뒤에 해 봅니다");
   await net(); if (!on) return;                                     // 한꺼번에 받으면 서로 느려져서 하나씩 합니다

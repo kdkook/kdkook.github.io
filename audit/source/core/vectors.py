@@ -132,6 +132,17 @@ def drop(doc_id):
 
 def search(query, agency=None, year=None, k=5, fast=False, found=None):
     """비슷한 순서대로 상위 k개의 (질의·답변 번호, 유사도)를 돌려줍니다. found 에는 실제로 걸린 조각의 글을 담아 줍니다."""
+    if not fast and deep():
+        try:
+            return _search(query, agency, year, k, False, found)
+        except Exception:                # 뜻으로 바꾸는 AI가 잠깐 안 되면, 이 앱 안에서 낱말로 찾아 이어 갑니다
+            if found is not None:
+                found.clear()
+            fast = True
+    return _search(query, agency, year, k, fast, found)
+
+
+def _search(query, agency, year, k, fast, found):
     if not fast:
         fill(agency)
     c = col(fast)

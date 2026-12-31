@@ -580,6 +580,8 @@ class Flow(unittest.TestCase):
             self.assertTrue(vectors.search("가뭄 감시", "기상청", 2025, fast=True)); self.assertEqual(len(sent), n)       # 바로 답할 때는 이 컴퓨터에서만
             self.assertTrue(vectors.search("가뭄 감시", "기상청", 2025)); self.assertGreater(len(sent), n)               # 천천히 해도 될 때는 뜻으로
             n = len(sent); vectors.search("가뭄 예보", "기상청", 2025); self.assertEqual(len(sent), n + 1)               # 한 번 바꾼 글은 다시 보내지 않습니다
+            relay.carry = lambda *_: '{"error": {"code": 429, "why": "ai"}}'
+            self.assertTrue(vectors.search("돌발가뭄 감시", "기상청", 2025))                                                # 뜻으로 바꾸는 AI가 잠깐 막히면 낱말로 이어서 찾습니다
             relay.carry = lambda *_: '{"error": {"code": 429, "why": "cap"}}'
             with self.assertRaises(llm.LLMError):
                 llm.ask_json("s", "u")

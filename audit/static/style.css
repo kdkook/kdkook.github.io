@@ -463,3 +463,4 @@ html:has(#rush[open]), html:has(#stand[open]) { overflow: hidden; }
 
 .soon { color: rgb(243 241 236 / .36); font-weight: inherit; }
 @media (max-width: 1240px) { .under { flex-wrap: wrap; gap: 10px 20px; } .now { flex-basis: 100%; } #mark { margin-left: auto; } }
+#other { margin: 18px 0 0; max-width: 34em; color: var(--soft); font-size: 14.5px; line-height: 1.6; } #other button { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

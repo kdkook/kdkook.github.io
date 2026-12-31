@@ -203,7 +203,7 @@ async function playYouTube(h, at = 0) {
     onStateChange: (e) => { if (e.data === 0 && live === me && me.ears) finish(); },
     onError: () => { if (live !== me) return; $("#listen").textContent = "유튜브에서 열고 듣기"; $("#listen").onclick = () => { open(`https://www.youtube.com/watch?v=${h.video}${at ? "&t=" + at : ""}`, "_blank", "noopener"); run(() => playTab(h)); };
       $("#now").textContent = "이 영상은 다른 곳에서 틀지 못하게 막혀 있어요. ‘유튜브에서 열고 듣기’를 누른 다음, 뜨는 창에서 그 유튜브 탭을 고르세요."; } } });
-  if (!CAN_HEAR) { $("#now").textContent = "휴대폰에서는 영상을 보면서 회의장에서 본 것을 적을 수 있습니다. 받아 적기는 컴퓨터의 크롬에서 됩니다."; $("#mark").hidden = true; eachTick(me, playing); drawPast(); return; }
+  if (!CAN_HEAR) { $("#now").textContent = `${PHONE ? "휴대폰" : "이 브라우저"}에서는 영상을 보면서 회의장에서 본 것을 적을 수 있습니다. 받아 적기는 컴퓨터의 크롬이나 엣지에서 됩니다.`; $("#mark").hidden = true; eachTick(me, playing); drawPast(); return; }
   $("#listen").textContent = "듣기 시작"; $("#listen").hidden = false; $("#listen").classList.add("lead");
   $("#listen").onclick = async () => {
     try {

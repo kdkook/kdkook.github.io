@@ -319,7 +319,7 @@ function home() {
 
 /* ---------- 소리 듣기. 유튜브, 파일, 다른 탭은 ears.js 에 있습니다 ---------- */
 async function tabSound(opt) {                             // 탭의 소리와 화면을 쓰도록 사람이 허용합니다
-  if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("이 브라우저는 영상 소리를 듣지 못해요. 크롬에서 열어 주세요.");
+  if (!CAN_HEAR) throw new Error("이 브라우저는 영상 소리를 앱에 넘겨주지 못해요. 컴퓨터의 크롬이나 엣지에서 열어 주세요.");
   let s;
   try { s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, ...opt }); }
   catch { throw new Error("소리를 들을 탭을 허용하지 않았어요. 다시 눌러서 허용해 주세요."); }
@@ -409,7 +409,7 @@ async function playReal(from = 0, skip = "") {
   };
   new YT.Player(frame, { events: { onReady: (e) => { if (live === me) { me.player = e.target; e.target.playVideo(); $("#now").textContent = "화면이 멈춰 있으면 영상을 한 번 눌러 주세요."; } },
     onError: () => fail(new Error("이 영상을 재생하지 못했어요. 인터넷 연결을 확인해 주세요.")) } });
-  $("#listen").textContent = "소리로 직접 듣기"; $("#listen").hidden = !Recog;
+  $("#listen").textContent = "소리로 직접 듣기"; $("#listen").hidden = !Recog || !CAN_HEAR;
   $("#listen").title = "지금은 국회 회의록을 영상 시각에 맞춰 듣습니다. 누르면 영상 소리를 직접 듣습니다.";
   $("#listen").onclick = async () => {
     try { fail(); await capture({ preferCurrentTab: true }); me.byCaption = false; me.textAt = null; $("#listen").hidden = true; $("#says").textContent = "소리로 듣는 중"; $("#now").textContent = "듣고 있습니다."; }
@@ -550,7 +550,8 @@ $("#toreport").onclick = async () => {                 // 보고 있던 국감, 
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
 $("#now2").onclick = () => run(joinLive);
-if (!CAN_HEAR) { $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; }
+if (!CAN_HEAR) { $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; if (!PHONE) $("#other").hidden = false; }
+$("#copyurl").onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = "복사했습니다"; } catch { b.textContent = location.host + location.pathname; } };
 $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
