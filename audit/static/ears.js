@@ -167,7 +167,16 @@ function drawHeard(me, d) {
   const p = d.pace;                                    // 모니터단이 따지는 것: 위원장이 의원보다 얼마나 더 말하는지, 몇 번 멈췄는지
   if (p && me.kind === "국정감사" || p?.stops.length) $("#reelnone").textContent = [p.mean ? `의원 평균 ${spoke(p.mean)}` : "", p.chair ? `위원장 ${spoke(p.chair)}${p.times ? ` (${p.times}배)` : ""}` : "", p.stops.length ? `멈춘 횟수 ${p.stops.length}번` : ""].filter(Boolean).join(", ");
 }
+// 말이 나오는 순간 체크를 누르면 크롬이 들리는 대로 적은 글이 들어갑니다. AI가 적은 글이 오면 그것으로 바꿉니다
+function settle(me, d) {
+  for (const r of me.log.filter((x) => x.rough)) {
+    const l = d.lines.filter((x) => x.at <= r.at + 1 && x.at > r.at - 15 && x.who !== "chair").at(-1); if (!l) continue;
+    r.rough = false; r.text = l.text; r.at = l.at; r.node.querySelector(":scope > b").textContent = l.text;             // 메모를 적고 있을 수 있으니 글만 바꿉니다
+    (async () => { for (let i = 0; i < 20 && !r.id; i++) await sleep(300); if (r.id) await post(`live/${me.sid}/check`, { id: r.id, at: r.at, text: r.text, was: "", label: "", ok: null, memo: r.memo, year: me.year || YEAR() }); })().catch(() => {});
+  }
+}
 function took(me, d, mute) {                          // 새로 적은 말을 화면에: AI로 들었을 때나 키 없이 들었을 때나 같습니다
+  settle(me, d);
   for (const l of d.lines) {
     line(me, l);
     if (!mute) { $("#says").textContent = l.name; caption(l.text, l.who); }
@@ -185,7 +194,7 @@ function startEars(track, picture, where) {
   const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {
     const d = await post(`live/${me.sid}/listen`, one);
     if (live !== me) return;
-    took(me, d, me.fresh && Date.now() - me.fresh <= 2500);
+    took(me, d);
   });
   ears.rough = async (at, sec) => {
     const text = (me.rough || []).filter((r) => r.z > at + 0.5 && r.a < at + sec - 0.5).map((r) => r.text).join(" ");

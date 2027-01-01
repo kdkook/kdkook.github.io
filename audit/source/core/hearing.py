@@ -146,7 +146,7 @@ def keep_answer(hid, seg):
 
 # ---- 듣기 ----
 SYSTEM = """국회와 정부 회의 영상의 소리를 한국어 그대로 받아 적는 속기사입니다.
-1. 들리는 말만 적으세요. 요약하거나 고치거나 지어내지 마세요. 말이 없거나 음악, 박수뿐이면 lines를 빈 배열로 두세요.
+1. 들리는 말만 적으세요. 요약하거나 고치거나 지어내지 마세요. 발음이 비슷해 헷갈리는 이름과 용어(기관, 법, 죄, 사람)만 앞뒤 말에 맞는 것으로 고르세요. 말이 이치에 맞지 않게 들려도 들린 그대로 두고, 아니다, 안, 못, 불, 비 같은 부정하는 말과 숫자는 절대 넣거나 빼거나 바꾸지 마세요. 말이 없거나 음악, 박수뿐이면 lines를 빈 배열로 두세요.
 2. 말하는 사람이 바뀔 때마다, 그리고 한 사람이 길게 말하면 문장이 끝날 때마다 줄을 나누세요.
 3. who는 이 가운데 하나입니다. member: 질의하는 국회의원(위원). agency: 답변하는 기관 사람(장관, 청장, 국장, 증인, 참고인). chair: 회의를 진행하는 위원장. other: 뉴스 진행자, 해설, 광고.
 4. name은 화면에 글자로 적힌 이름표나 자막, 또는 말 속에서 부른 이름으로만 적으세요. 얼굴이나 목소리로 누구인지 짐작하지 마세요. 모르면 빈칸으로 두세요. member는 '홍길동', agency는 '기상청장 홍길동'처럼 직책과 함께 적으세요.
@@ -189,6 +189,10 @@ def listen(s, audio, image, at, sec):
     last = s.rows[-6:]
     free = s.kind != "국정감사"
     told = (f"영상 제목: {s.title}\n" if s.title else "") + f"{s.year or ''}년 {s.agency} {s.kind} {s.committee}\n바로 앞에서 들린 말:\n" + ("\n".join(f"{r[1]} {r[2]}: {r[3][-120:]}" for r in last) or "없음")
+    from . import videos
+    orgs = videos.called(s.year, s.committee, s.title) if s.kind == "국정감사" else []
+    if orgs:
+        told += "\n이 위원회가 올해 부른 기관(소리가 비슷하면 이 이름으로): " + ", ".join(orgs)
     names = sorted({r[2] for r in s.rows if r[2]})
     if names:
         told += "\n지금까지 나온 사람: " + ", ".join(names[-40:])

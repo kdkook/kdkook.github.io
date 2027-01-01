@@ -30,6 +30,13 @@ def every():
     return sorted(out, key=lambda r: (-r["year"], -int(r["md"]), r["com"], r["org"], r["part"]))
 
 
+def called(year, committee="", title=""):
+    """그해 그 위원회가 국정감사에 부른 기관들. 새로 생긴 기관 이름을 AI가 비슷한 다른 이름으로 적지 않게 알려 줍니다."""
+    com = _com(committee or "") or _com(title or "")
+    names = [re.sub(r"\(.*?\)|\s+(등|및|종합감사|소관).*$", "", n).strip() for r in every() if com and r["year"] == year and r["com"] in (com, SAME.get(com)) for n in re.split(r"[·,]", r["org"])]
+    return list(dict.fromkeys(n for n in names if len(n) >= 3))[:40]
+
+
 def _com(text):
     """'기재위', '기획재정위원회', '법사위원회'를 목록의 줄임말로"""
     f, known = flat(text), {r["com"] for r in every()}

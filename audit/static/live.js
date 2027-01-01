@@ -90,12 +90,13 @@ function addRow(r, me = live) {
 }
 // 아무 때나 누르는 체크: 지금 나오는 말을 시각과 함께 적어 둡니다
 async function mark() {
-  const me = live, text = me?.text;
+  const me = live, quickly = me?.roughNow && Date.now() - me.roughNow.when < 4000 ? me.roughNow : null, text = quickly?.text || me?.text;      // 방금 들린 말이면 그 자리를 잡아 두고, AI가 적은 글로 몇 초 뒤 바꿉니다
   if (!me || me.over) return;
   if (!text) throw new Error("아직 들은 말이 없어요. 말이 나오면 눌러 주세요.");
   const same = me.log.find((r) => flat(text).includes(flat(r.text)) && (r.at === null || r.at === undefined || Math.abs(r.at - me.now()) < 40));
   if (same) return same.label ? keep(me, same, true) : same.node.querySelector("input")?.focus();
-  const r = addRow({ text, at: me.textAt ?? me.now?.() ?? null, ok: null, memo: "" });
+  const r = addRow({ text, at: quickly?.at ?? me.textAt ?? me.now?.() ?? null, ok: null, memo: "" });
+  if (quickly) r.rough = true;
   await keep(me, r, null);
   r.node.querySelector("input")?.focus({ preventScroll: true });
 }
@@ -204,11 +205,15 @@ function recognize(track, only = false) {                // only: 화면에 글�
     }
     if (interim.trim()) {
       if (!only) me.since ??= Math.max(0, (me.now?.() ?? 0) - 1);
-      if (only) { me.fresh = Date.now(); $("#says").textContent = "지금 들리는 말"; me.textAt = me.now?.(); }
+      if (only) {                                          // 크롬이 들리는 대로 적은 글은 틀릴 수 있어 작게만 보여 줍니다. 큰 글은 AI가 뜻을 보고 적은 것입니다
+        me.roughNow = { text: interim.trim(), at: me.now?.() ?? 0, when: Date.now() };
+        $("#rough").replaceChildren(el("i", {}, "듣는 중"), interim.trim().slice(-60)); $("#rough").hidden = false; clearTimeout(me.hide1); me.hide1 = setTimeout(() => { $("#rough").hidden = true; }, 6000);
+        return;
+      }
       const q = caption(interim.trim());
       if (!hall.target) hall.speak("agency");
       clearTimeout(me.hush); me.hush = setTimeout(() => hall.speak(null), 1600);
-      if (q && !only && !me.popped && !me.over) { me.popped = q.label; pop(q.label); }      // 말이 끝나기 전에 먼저 띄웁니다
+      if (q && !me.popped && !me.over) { me.popped = q.label; pop(q.label); }      // 말이 끝나기 전에 먼저 띄웁니다
     }
   };
   r.onerror = (e) => {
@@ -231,12 +236,12 @@ async function begin(node, hint, real = !!node, h = null) {          // node 가
   if (real && agency === SAMPLE) [agency, prev] = ["", 0];      // 실제 영상을 지어낸 예시와 비교하지 않습니다
   const d = await post("live/start", { ...(h ? { hearing: true, agency: h.agency, year: h.year, video: h.video, title: h.title, committee: h.committee } : { agency, prev: Number(prev) }), me: mine("me"), name: mine("name") });
   live = { ...d, eyes: null, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "", did: new Set() };
-  $("#log").replaceChildren(); $("#says").textContent = "";
+  $("#log").replaceChildren(); $("#says").textContent = ""; $("#rough").hidden = true;
   fail();
   for (const id of ["box", "today", "end", "verdict", "listen", "who", "mode", "records", "answer", "reelbox", "heardbox"]) $("#" + id).hidden = true;
   $("#listen").classList.remove("lead");
   $("#media").replaceChildren(node || ""); $("#media").hidden = !node; $("#hall").hidden = !!node;
-  $("#words").hidden = !!node; (node ? $(".now") : $("#words")).append($("#now"));
+  $("#words").hidden = !!node; (node ? $(".now") : $("#words")).append($("#now")); $(".now").append($("#rough"));
   $("#caption").hidden = false; $("#mark").hidden = false; $("#now").textContent = hint;
   tvStop(); view("play"); scrollTo(0, 0);
   drawScenes();
@@ -265,7 +270,7 @@ async function finish() {
   quiet();
   me.cur = null; drawPast(); count(me);
   document.querySelector("#media video")?.pause();
-  for (const id of ["verdict", "ping", "caption", "words", "who", "clips", "scenes"]) $("#" + id).hidden = true;
+  for (const id of ["verdict", "ping", "caption", "words", "who", "clips", "scenes", "rough"]) $("#" + id).hidden = true;
   if (me.real) return finishReal(me);
   if (me.any && me.year) post(`live/${me.sid}/keep`).then(refresh).catch(() => {});           // 내년에 비교할 수 있게 저절로 남깁니다
   const done = me.any && finishAny(me);
