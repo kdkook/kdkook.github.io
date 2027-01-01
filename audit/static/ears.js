@@ -179,7 +179,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const b = me.reel?.move(t); seeHeard(me, b); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 40 ? z : null); seeHeard(me, b); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
   }, 500);
 }
 async function opening(node, hint, h) {

@@ -158,12 +158,12 @@ async function playFront() {
   let d; try { d = (await api("reel")).front; } catch { return; } if (!here()) return;
   const l = d.scenes, pause = async (ms) => { for (let t = 0; t < ms && here(); t += 100) await sleep(100); while (here() && document.hidden) await sleep(400); return here(); };
   const words = (p, t) => { p.replaceChildren(...`“${t}”`.split(" ").map((w) => el("span", {}, w + " "))); return [...p.children]; };
-  $("#sver").textContent = `의원 ${d.members}명, 질의 ${d.turns}번, ${hours(d.sec)}`; $("#stopic").textContent = "앱이 적은 예시, 2026년 기상청 국감 하루";
+  $("#sver").textContent = "끝나면 보고서가 채워져 있습니다"; $("#stopic").textContent = "실제 국감에서 앱이 적은 말입니다";
   for (let k = 0; here(); k = (k + 1) % l.length) {
-    const it = l[k], a = words($("#s25"), it.q), b = words($("#s26"), it.a), clock1 = (p) => { $("#ftime").textContent = `${it.turn}차 질의 ${spoke(it.sec * p)}`; };
+    const it = l[k], a = words($("#s25"), it.q), b = words($("#s26"), it.a), clock1 = (p) => { $("#ftime").textContent = spoke(it.sec * p); };
     const speak = async (spans, each = () => {}) => { let i = 0; for (const x of spans) { x.className = "on"; each(++i / spans.length); if (!await pause(still ? 0 : 1700 / spans.length)) return false; } return true; };
-    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.label].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `${it.who}의 질의 “${it.q}” ${it.kind}. ${it.by}의 답변 “${it.a}” ${it.label}. 눌러서 영상으로 보기`);
-    $("#fwho").textContent = it.who; $("#fkind").textContent = it.kind; $("#fby").textContent = it.by; $("#flabel").textContent = `${it.label}, ${it.note}`; clock1(still ? 1 : 0);
+    showing = it; box.className = "show1"; box.style.setProperty("--t", TONES[it.label].map((x) => Math.round(x * 255)).join(" ")); box.setAttribute("aria-label", `의원의 질의 “${it.q}” ${it.kind}. 기관의 답변 “${it.a}” ${it.label}. 눌러서 맡은 국감 고르기`);
+    $("#fwho").textContent = "의원의 질의"; $("#fkind").textContent = it.kind; $("#fby").textContent = "기관의 답변"; $("#flabel").textContent = `${it.label}, ${it.note}`; clock1(still ? 1 : 0);
     if (still) { box.classList.add("a", "a2", "b", "c"); [...a, ...b].forEach((x) => { x.className = "on"; }); dome && (dome.tell(1, TONES[it.label], k), dome.tell(2), dome.tell(3)); return; }
     if (!await pause(k || dome.told ? 350 : 1300)) return;
     box.classList.add("a"); dome && dome.tell(1, TONES[it.label], k); if (!await speak(a, clock1) || !await pause(250)) return;
@@ -178,6 +178,7 @@ document.addEventListener("visibilitychange", () => dome && dome.play(atFront())
 /* ---------- 메뉴: 첫 화면은 하나만 보여 주고, 나머지는 자리마다 나눠 둡니다 ---------- */
 function goto1(tab, keep = true) {
   if (document.body.dataset.view !== "home" || !$("#records").hidden || !$("#answer").hidden || tab === "front" || (tab !== "find" && $("#box").matches(".finding, .planning"))) home();          // 찾던 결과는 접고 옮깁니다
+  else if (tab === "find" && $("#box").matches(".finding, .planning")) { $("#text").value = ""; unplan(); }
   document.body.dataset.tab = tab; scrollTo(0, 0);
   if (keep && history.state?.tab !== tab) history.pushState({ tab }, "");
   tab === "find" ? tvPlay() : tvStop(); playFront(); marks();
@@ -187,7 +188,8 @@ new MutationObserver(() => { marks(); if (!atFront()) { sceneTurn++; dome && dom
 { const w = new MutationObserver(() => (atFront() ? playFront() : (sceneTurn++, dome && dome.play(false)))); for (const d of document.querySelectorAll("dialog")) w.observe(d, { attributes: true, attributeFilter: ["open"] }); }          // 다른 창이 열려 있는 동안에는 그리지 않습니다
 history.replaceState({ tab: "front" }, ""); addEventListener("popstate", (e) => { const open = document.querySelector("dialog[open]"); if (open) { open.close(); history.pushState({ tab: document.body.dataset.tab }, ""); return; } goto1(e.state?.tab || "front", false); });
 for (const [id, tab] of [["home", "front"], ["tohome", "front"], ["pick1", "find"], ["tofind", "find"], ["totwice", "twice"], ["tomore", "more"], ["mask", "ask"], ["mwatch", "ask"], ["askback", "more"]]) $("#" + id).onclick = () => goto1(tab);
-$("#show1").onclick = () => showing && run(() => playReal(Math.max(0, showing.at - 6)));
+$("#show1").onclick = () => $("#pick1").click();
+$("#mreport").onclick = () => $("#full").click(); $("#mplay").onclick = () => run(async () => playReal((await api("reel")).front.scenes[1].at - 30));
 for (const id of ["learn1", "tolearn", "mlearn"]) $("#" + id).onclick = () => learn().catch(fail);
 $("#mabout").onclick = () => $("#toabout").click(); $("#mlive").onclick = () => { goto1("find"); $("#now2").click(); };
 playFront(); marks();

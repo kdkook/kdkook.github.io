@@ -21,16 +21,25 @@ function seeNow(me, b, t) {
   for (const e of me.see || []) { const z = e.sec + Math.min(20, e.quote.length * 0.165 + 0.6); if (!me.seenIds.has(e.id) && t >= z && t < z + 6) { me.seenIds.add(e.id); if (e.ok !== 0) seeRow(me, e); } }
   drawFive(me, b);
 }
-// 직접 듣는 국감: 한 의원의 질의가 끝나면 그 질의를 한 번 읽습니다
-function seeHeard(me, b) {
-  if (!FIVE) { FIVE = []; api("eyes?agency=&year=0").then((d) => { FIVE = d.kinds.map((k) => k.name); }).catch(() => { FIVE = null; }); }
-  me.see ||= []; me.seenIds ||= new Set();
-  const was = me.seeOn; if (b) me.seeOn = { who: b.who, turn: b.turn, at: b.at, end: b.end };
-  if (was && b && !same2(was, b) && was.end - was.at > 25 && !/모르는/.test(was.who)) {
-    me.queue = me.queue.then(() => post("eyes", { agency: me.agency, year: me.year, who: was.who, from: was.at, to: was.end })).then((d) => { if (live !== me) return; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => {});
-  }
-  if (FIVE.length) drawFive(me, b);
+// 직접 듣는 국감: 질의를 1분쯤 들었을 때부터 나눠 읽고, 끝나면 한 번 더 읽습니다. 그래서 묻는 동안 불이 켜집니다
+function seeAsk(me, b) {
+  if (b.end - b.at <= 25 || /모르는/.test(b.who)) return;
+  me.queue = me.queue.then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => {});
 }
+function seeHeard(me, b) {
+  if (!me.see) {                                         // 전에 듣던 국감이면 그때 찾은 것부터 이어 갑니다
+    me.see = []; me.seenIds = new Set();
+    api(`eyes?agency=${encodeURIComponent(me.agency)}&year=${me.year || 0}`).then((d) => { FIVE = d.kinds.map((k) => k.name); for (const e of d.items) if (!me.seenIds.has(e.id)) { me.seenIds.add(e.id); me.see.push(e); } }).catch(() => {});
+  }
+  const was = me.seeOn, z = me.blocks?.at(-1);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
+  if (z) {
+    if (!same2(was, z)) { if (was) seeAsk(me, was); me.seeNext = 40; }
+    me.seeOn = { who: z.who, turn: z.turn, at: z.at, end: z.end };
+    if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 75; seeAsk(me, me.seeOn); }
+  }
+  drawFive(me, b);
+}
+const seeLast = (me) => { if (me.any && me.seeOn) { seeAsk(me, me.seeOn); me.seeOn = null; } };      // 끝낼 때 마지막 질의까지
 
 /* ---------- 모니터 연습: 실제 국감의 말을 듣고, 무엇이 들어 있는지 직접 고릅니다 ---------- */
 async function learn() {
@@ -80,7 +89,7 @@ async function learn() {
     turn++; p?.pauseVideo?.(); box.classList.add("fin1"); sound.end?.();
     body.replaceChildren(el("h2", {}, `${tried}개 가운데 ${right}개를 맞혔습니다`), el("p", { className: "slead" }, "국감을 볼 때 질의마다 이 다섯 가지를 봅니다. 앱은 근거가 된 말을 찾아 놓고, 몇 점인지는 위원이 정합니다."),
       el("ul", { className: "lfive" }, ...d.kinds.map((k) => el("li", {}, el("b", {}, k.name), el("span", {}, k.see)))),
-      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => nextTo(box, rush, "#rush") }, "7시간 국감은 어떻게 볼까요?"), el("button", { type: "button", className: "link", onclick: () => { box.close(); goto1("find"); } }, "맡은 국감 고르기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); learn().catch(fail); } }, "다시 해 보기")));
+      el("p", { className: "row" }, el("button", { type: "button", className: "onward", onclick: () => { box.close(); goto1("find"); } }, "맡은 국감 고르기"), el("button", { type: "button", className: "link", onclick: () => nextTo(box, rush, "#rush") }, "7시간 국감, 30초로 보기"), el("button", { type: "button", className: "link", onclick: () => { box.close(); learn().catch(fail); } }, "다시 해 보기")));
   };
   box.classList.remove("fin1"); round(0);
 }

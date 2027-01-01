@@ -41,12 +41,12 @@ async function ytSearch(q, live) {                                     // 같은
 let searching = 0;
 function tubeHead(q, on) {
   const tab = (id, name) => el("button", { type: "button", ariaPressed: String(on === id), onclick: () => run(() => tube(q, id)) }, name);
-  return el("div", { className: "chips tubetabs" }, tab("all", "유튜브"), tab("live", "지금 생중계"), tab("list", "국감 목록"));
+  return el("div", { className: "chips tubetabs" }, tab("list", "국감 목록"), tab("all", "유튜브"), tab("live", "지금 생중계"));
 }
 function openPanel() { if (document.body.dataset.tab !== "find") goto1("find"); if ($("#plan").hidden) scrollTo(0, 0); $("#plan").hidden = false; $("#box").classList.remove("planning"); $("#box").classList.add("finding"); for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true; }
 async function tube(text, tab = "", found = null, say = "") {
   const n = ++searching, key = await canFind(), said = (text || "").trim(), q = said.replace(LIVE, " ").replace(/\s+/g, " ").trim();
-  tab ||= q !== said ? "live" : key ? "all" : found ? "list" : "all";
+  tab ||= q !== said ? "live" : found?.total ? "list" : key ? "all" : found ? "list" : "all";
   if (tab === "list") {
     let d = found; if (!d) { d = said ? await ask4(said) : null; if (d?.kind !== "videos") d = await ask4("2026년 국정감사"); }
     if (n === searching) listVideos({ ...d, q: said });
@@ -96,11 +96,11 @@ async function tuneIn(name, channel, back, at) {
 
 /* ---------- 첫 화면의 국회방송: 열자마자 지금 나오는 방송이 소리 없이 틀어져 있습니다. 검색을 쓰지 않습니다 ---------- */
 let onNow = null, tvTurn = 0;
-function tvStop() { tvTurn++; $("#tv iframe")?.remove(); $("#tvsay").hidden = true; }
+function tvStop() { tvTurn++; $("#tv iframe")?.remove(); }
 async function tvPlay() {
   if (document.body.dataset.tab !== "find") return tvStop();          // 방송은 '국감 찾기'에서만 틉니다
-  const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); $("#tvoff").hidden = $("#tvsay").hidden = true;
-  const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvoff").hidden = false; $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; document.body.classList.add("nolive"); tvAgain(n); };
+  const n = ++tvTurn, [name, channel] = ONAIR[0]; $("#tv iframe")?.remove(); 
+  const none = () => { if (n !== tvTurn) return; onNow = null; $("#tv iframe")?.remove(); $("#tvon").textContent = "국회방송"; $("#tvon").className = ""; $("#tvtitle").textContent = "국감, 본회의, 청문회가 열리면 여기에 바로 나옵니다"; document.body.classList.add("nolive"); };
   try {
     await youtubeApi(); if (n !== tvTurn || document.body.dataset.view !== "home") return;
     const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "지금 국회방송", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
@@ -110,35 +110,6 @@ async function tvPlay() {
       none();
     }, onError: none } });
   } catch { none(); }
-}
-// 생중계가 없을 때: 지난 국감에서 작년과 같은 말이 나온 자리를 소리 없이 틀어 둡니다. 자막은 회의록의 말이고, 그 순간 작년 답변을 같이 보여 줍니다
-async function tvAgain(n) {
-  try {
-    const [lines, d] = [await api("real/lines"), twice || (await api("reel")).twice], it = d.items[0], from = Math.floor(it.at - 23), to = it.at + 15;
-    if (n !== tvTurn || document.body.dataset.view !== "home") return;
-    const frame = el("iframe", { allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: "2026년 10월 8일 기상청 국정감사", src: `https://www.youtube.com/embed/NnqpPyK58Ik?start=${from}&autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
-    const box = $("#tvsay"), off = async () => {                                  // 유튜브가 안 되면 두 해의 말만 차례로 보여 줍니다
-      frame.remove(); if (n !== tvTurn) return;
-      $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청 국정감사"; box.hidden = false;
-      for (let i = 0, l = d.items.filter((x) => x.now); n === tvTurn && document.body.dataset.view === "home"; i++) { const x = l[i % l.length]; box.className = "same still"; box.replaceChildren(el("strong", {}, verdict(x)), el("p", {}, el("b", {}, `${d.prev}년`), `“${x.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${x.now.text}”`)); await sleep(5200); }
-    };
-    if (!window.YT?.Player) return off();
-    $("#tv").append(frame); let came = false; sleep(9000).then(() => { if (!came && n === tvTurn) off(); });
-    const p = new YT.Player(frame, { events: { onError: () => { came = true; off(); }, onReady: async () => {
-      let shown = ""; came = true;
-      while (n === tvTurn && frame.isConnected) {
-        const t = p.getCurrentTime?.() || 0, l = t > from - 1 && lines.filter((x) => x[0] > from - 20 && x[0] <= t).at(-1), same = t >= it.at + 2.5, key = l ? l[0] + "|" + same : "";
-        if (t > to) { p.seekTo(from, true); await sleep(600); continue; }
-        if (key && key !== shown) {
-          shown = key; $("#tvoff").hidden = true; $("#tvon").textContent = "지난 국감"; $("#tvtitle").textContent = "2026년 10월 8일 기상청. 지금은 국회방송 생중계가 없습니다";
-          box.className = same ? "same" : ""; box.hidden = false;
-          box.replaceChildren(...(same ? [el("strong", {}, verdict(it)), el("p", {}, el("b", {}, `${d.prev}년`), `“${it.was.text}”`), el("p", { className: "yr2" }, el("b", {}, `${d.year}년`), `“${it.now.text}”`)]
-            : [el("p", {}, el("b", {}, l[2]), l[3].length > 74 ? l[3].slice(0, 74) + "…" : l[3])]));
-        }
-        await sleep(250);
-      }
-    } } });
-  } catch {}
 }
 async function joinLive() {                              // 지금 방송을 바로 같이 듣습니다. 제목에서 무슨 회의인지 알아냅니다
   if (!onNow) return tube("", "live");

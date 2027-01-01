@@ -103,6 +103,9 @@ def look(agency, year, who, a=None, z=None):
     if sum(len(x) for _, x in ls) < 60:
         return []
     found = by_ai(ls) if config.PROVIDER else by_words(ls)
+    if a is not None:                                                    # 질의가 이어지는 동안 여러 번 읽습니다. 그 질의에서 이미 찾은 종류는 다시 넣지 않습니다
+        had = {r["kind"] for r in rows(agency, year) if r["who"] == who and a - 1 <= r["sec"] <= z + 1}
+        found = [i for i in found if i["kind"] not in had]
     keep(agency, year, [dict(i, who=who) for i in found])
     want = {(i["kind"], i["quote"]) for i in found}
     return [r for r in rows(agency, year) if r["who"] == who and (r["kind"], r["quote"]) in want]

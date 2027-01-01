@@ -2,7 +2,7 @@
 const RENAMED = { 기재: "재경", 재경: "기재", 환노: "기후노동", 기후노동: "환노", 여가: "성평등가족", 성평등가족: "여가" };      // 이름이 바뀐 위원회
 const ORDER = ["법사", "정무", "재경", "기재", "교육", "과방", "외통", "국방", "행안", "문체", "농해수", "산자중기", "복지", "기후노동", "환노", "국토", "성평등가족", "여가", "운영", "정보"];
 const EXAMPLE = "NnqpPyK58Ik";
-let days = [], desk = { year: 2026, com: "기후노동" };
+let days = [], desk = { year: 2026, com: "법사" };
 try { desk = { ...desk, ...JSON.parse(mine("desk") || "{}") }; } catch {}
 
 const past4 = (d) => d.video === EXAMPLE || state.docs?.some((x) => x.year < d.year && x.kind !== "live" && x.agency !== SAMPLE && d.org.includes(x.agency));       // 비교할 작년 기록이 있는 국감
@@ -30,8 +30,10 @@ function drawDesk(rows) {
 }
 
 /* ---------- 하던 일 ---------- */
+const touched = (h) => h.min || h.checks || h.wrote;
+const mineOnly = () => (state.hearings || []).filter((h) => touched(h) || !(h.agency === twice?.agency && h.year === twice?.year));      // 예시 국감은 손을 댔을 때만 내 것으로 칩니다
 function drawMine() {
-  const list = (state.hearings || []).slice(0, 4), real = (h) => h.agency === twice?.agency && h.year === twice?.year;
+  const list = mineOnly().slice(0, 4), real = (h) => h.agency === twice?.agency && h.year === twice?.year;
   $("#mine").hidden = !list.length;
   $("#mine ul").replaceChildren(...list.map((h) => {
     const fresh = !h.min && !h.checks && !h.wrote, fill = el("i"); fill.style.width = `${(h.wrote || 0) / 6 * 100}%`;
@@ -44,7 +46,7 @@ function drawMine() {
 /* ---------- 첫 화면의 선배: 영상을 틀지 않아도 작년 일을 물어볼 수 있습니다 ---------- */
 function drawSenior() {
   const m = state.memory; if (!m) return;
-  dots($("#hface"), size(m)); $("#hmem").textContent = m.answers ? `기상청 국감의 답변 ${m.answers}개를 기억합니다` : "아직 기억하는 국감이 없습니다";
+  dots($("#hface"), size(m)); $("#hmem").textContent = m.answers ? `예시로 기상청 국감의 답변 ${m.answers}개를 기억합니다` : "아직 기억하는 국감이 없습니다";
 }
 let asked1 = false;
 $("#hask").onsubmit = async (e) => {
@@ -52,7 +54,7 @@ $("#hask").onsubmit = async (e) => {
   const q = $("#hq").value.trim(), spoken = asked1; asked1 = false; const b = $("#hask [type=submit]"), box = $("#hsay"); if (!q) return;
   b.disabled = true; box.hidden = false; box.replaceChildren(el("p", {}, "기록을 찾아볼게요."));
   try {
-    const d = await post("senior/ask", { q, agency: "기상청", me: mine("me") });
+    const d = await post("senior/ask", { q, agency: mineOnly().find((h) => h.agency !== twice?.agency && state.docs?.some((x) => x.agency === h.agency))?.agency || "기상청", me: mine("me") });
     box.replaceChildren(el("p", {}, d.answer), ...replies(d)); $("#hq").value = "";
     if (spoken && voice) { const u = new SpeechSynthesisUtterance(d.answer); Object.assign(u, { voice, lang: "ko-KR", rate: 1.08 }); speechSynthesis.cancel(); speechSynthesis.speak(u); }      // 말로 물으면 말로도 답합니다
   } catch { box.replaceChildren(el("p", {}, "지금은 찾지 못했어요. 조금 뒤에 다시 물어봐 주세요.")); }
@@ -63,7 +65,7 @@ $("#hask").onsubmit = async (e) => {
   if (R) mic.hidden = false;
   mic.onclick = () => {
     const r = new R(); Object.assign(r, { lang: "ko-KR", interimResults: true }); mic.classList.add("on"); $("#hq").placeholder = "듣고 있습니다"; window.speechSynthesis?.cancel();
-    const off = () => { mic.classList.remove("on"); $("#hq").placeholder = "예: 슈퍼컴퓨터는 어떻게 됐어요?"; };
+    const off = () => { mic.classList.remove("on"); $("#hq").placeholder = "예: 작년에 하겠다고 한 것은 무엇인가요?"; };
     r.onresult = (e) => { $("#hq").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { off(); r.stop(); asked1 = true; $("#hask").requestSubmit(); } };
     r.onerror = (e) => { off(); if (e.error === "not-allowed") fail(new Error("마이크를 쓰도록 허용해 주세요.")); }; r.onend = off;
     try { r.start(); } catch { off(); }

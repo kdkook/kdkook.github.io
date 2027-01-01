@@ -48,7 +48,7 @@ function count(me = live) {
   const all = me.log.length, done = me.log.filter(acted).length;
   $("#ltitle").textContent = me.over ? `체크한 것 ${done}개` : "보면서 체크하기";
   const cp = el("button", { type: "button", className: "link", onclick: () => copy(sheet(me), cp) }, "체크한 것 복사하기");
-  $("#lcount").replaceChildren(...(me.over ? [done ? cp : "누른 것이 없습니다."] : [all ? `나온 답변 ${me.log.filter((r) => r.label).length}개, 체크 ${done}개` : "답변이 나오면 여기에 한 줄씩 뜹니다. 맞는지 바로 눌러 주세요."]));
+  $("#lcount").replaceChildren(...(me.over ? [done ? cp : "누른 것이 없습니다."] : [all ? `나온 답변 ${me.log.filter((r) => r.label).length}개, 체크 ${done}개` : "질의와 답변이 나오면 여기에 한 줄씩 뜹니다. 맞는지 바로 눌러 주세요."]));
   $("#checks").classList.toggle("done", !!me.over);
 }
 const sheet = (me) => [`${me.year || YEAR()}년 ${me.agency || ""} ${me.kind || "국정감사"} 영상에서 체크한 것`.replace("  ", " "),
@@ -259,7 +259,7 @@ async function finish() {
   if (!live || live.over) return;
   const me = live;
   if (me.ears) { $("#stop").disabled = true; $("#now").textContent = "마지막 말까지 받아 적는 중입니다."; try { me.player?.pauseVideo?.(); } catch {} document.querySelector("#media video")?.pause(); await me.ears.end(); me.ears = null; $("#stop").disabled = false; }
-  await me.queue;
+  seeLast(me); await me.queue;
   if (live !== me) return;
   quiet();
   me.cur = null; drawPast(); count(me);
@@ -287,7 +287,7 @@ async function finish() {
 const learnMore = () => el("button", { type: "button", onclick: () => { $("#know").showModal(); openKnow("grow").catch(kerr); } }, "새로 배울 것 찾기");
 // 영상 기록 저장. 저장하면 에이전트가 처음부터 다시 확인합니다.
 function saver(me) {
-  const year = el("input", { value: me.year || YEAR(), inputMode: "numeric", ariaLabel: "영상 연도" }), org = el("input", { className: "wide", placeholder: "기상청", ariaLabel: "기관 이름" });
+  const year = el("input", { value: me.year || YEAR(), inputMode: "numeric", ariaLabel: "영상 연도" }), org = el("input", { className: "wide", placeholder: "예: 법무부", ariaLabel: "기관 이름" });
   const save = el("button", { type: "button", className: me.past.length ? "" : "primary", onclick: async () => {
     save.disabled = true;
     try { fail(); const j = await post(`live/${me.sid}/save`, { year: Number(year.value), agency: org.value }); const r = await watch(j.job); await refresh(); await showRecord(r.agency, r.year); }
@@ -302,7 +302,7 @@ function greet() {
   const used = state.thanks?.used, back = used ? `${mine("name")} 님, 또 오셨네요. 남겨 주신 말을 제가 ${used}번 썼어요. ` : "";
   const hello = back ? back + mine("hello").replace(/^(처음이시군요\. 어려운 말이 나오면 제가 바로 풀어 드릴게요\.|반가워요\.)\s*/, "") : mine("hello");
   const eg = (t) => el("button", { type: "button", onclick: () => { $("#text").value = t; $("#box").requestSubmit(); } }, t);
-  $("#hi").replaceChildren(...(hello ? [hello, " ", el("button", { type: "button", onclick: () => { mine("me", ""); mine("hello", ""); greet(); $("#text").focus(); } }, "소개 다시 하기")] : ["이렇게 적어 보세요", eg("2026년 기재위 국감"), eg("기상청 국정감사"), eg("처음 왔고 재난 문제가 궁금해요")]));
+  $("#hi").replaceChildren(...(hello ? [hello, " ", el("button", { type: "button", onclick: () => { mine("me", ""); mine("hello", ""); greet(); $("#text").focus(); } }, "소개 다시 하기")] : ["이렇게 적어 보세요", eg("2026년 기재위 국감"), eg("국민연금공단 국감"), eg("처음 왔고 재난 문제가 궁금해요")]));
   $("#hi").classList.toggle("eg", !hello);
   $("#hi").hidden = false;
 }
@@ -543,14 +543,21 @@ $("#file").onchange = (e) => {
 $("#real").onclick = () => run(() => playReal());
 $("#same").onclick = () => theater().catch(fail);
 $("#full").onclick = () => run(async () => { await post("real"); await refresh(); await showReport("기상청", 2026); });
+function noReport() {                                  // 아직 본 국감이 없을 때
+  quietPlayer(); $("#records").hidden = $("#answer").hidden = true;
+  $("#report").replaceChildren(el("div", { className: "nope" }, el("h2", {}, "아직 쓸 보고서가 없습니다"), el("p", {}, "맡은 국감을 하나 보면 질의 시간, 질의 내용, 답변이 여기에 채워집니다."),
+    el("p", { className: "row" }, el("button", { type: "button", className: "primary gold", onclick: () => { $("#report").hidden = true; home(); goto1("find"); } }, "맡은 국감 고르기"), el("button", { type: "button", onclick: () => $("#full").click() }, "예시 보고서 보기"))));
+  $("#report").hidden = false; view("report"); scrollTo(0, 0);
+}
 $("#mark").onclick = () => mark().catch(fail);
 $("#toreport").onclick = async () => {                 // 보고 있던 국감, 없으면 마지막에 들은 국감
-  try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : state.hearings[0]; if (h) await showReport(h.agency, h.year); else $("#full").click(); } catch (e) { fail(e); }
+  try { const me = live; if (me && !me.over && (me.real || me.any)) await finish(); await refresh(); const h = me?.any ? me : me?.real ? me.real : mineOnly()[0]; if (h) await showReport(h.agency, h.year); else noReport(); } catch (e) { fail(e); }
 };
 $("#sample").onclick = () => run(playSample);
 $("#tab").onclick = () => run(() => plan({ title: "다른 탭의 영상", go: playTab }));
 $("#now2").onclick = () => run(joinLive);
-if (!CAN_HEAR) { $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; if (!PHONE) $("#other").hidden = false; }
+if (!CAN_HEAR) { [["영상 틀기", "받아 적기는 컴퓨터의 크롬이나 엣지에서 됩니다"], ["보이는 대로 누르기", "고성, 자리 비움을 누르면 시각이 같이 적힙니다"], ["보고서 쓰기", "누른 것과 적은 것이 보고서에 들어갑니다"]].forEach(([a, b], i) => $(`.how4 li:nth-child(${i + 2})`).replaceChildren(el("b", {}, a), el("span", {}, b)));
+  $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; if (!PHONE) $("#other").hidden = false; }
 $("#copyurl").onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = "복사했습니다"; } catch { b.textContent = location.host + location.pathname; } };
 $("#onair").onclick = () => run(() => tube("", "live"));
 $("#mic").onclick = () => run(playMic);

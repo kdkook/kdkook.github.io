@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='none' stroke='%23e8cd96' stroke-width='2.6'%3E%3Cpath d='M5.5 22.5a10.5 10.5 0 0 1 21 0' stroke-dasharray='4.4 2.2'/%3E%3Cpath d='M10.8 22.5a5.2 5.2 0 0 1 10.4 0' stroke-dasharray='4.2 1.85'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="manifest" href="static/app.webmanifest?v=7405f99128">
-<link rel="apple-touch-icon" href="static/icon-192.png?v=7405f99128">
+<link rel="manifest" href="static/app.webmanifest?v=92cb099838">
+<link rel="apple-touch-icon" href="static/icon-192.png?v=92cb099838">
 <title>국감 방청석</title>
 <meta name="description" content="국정감사를 지켜보는 시민 모니터 봉사자의 앱. 영상을 틀어 두면 누가 몇 분 동안 무엇을 물었는지 적고, 질의에 들어 있는 것을 근거와 함께 짚어, 모니터 보고서를 채웁니다.">
 <link rel="canonical" href="https://kdkook.github.io/audit/">
@@ -24,7 +24,7 @@
 {"@type": "Question", "name": "국정감사 모니터가 처음인데 무엇을 봐야 하나요?", "acceptedAnswer": {"@type": "Answer", "text": "질의마다 잘못을 짚었는지, 대안을 냈는지, 예산 문제를 짚었는지, 지난 지적을 확인했는지, 정책 문제를 짚었는지 봅니다. 앱의 3분 연습에서 실제 질의를 듣고 직접 골라 볼 수 있습니다."}},
 {"@type": "Question", "name": "“검토하겠습니다”가 작년에도 나온 답변인지 어떻게 아나요?", "acceptedAnswer": {"@type": "Answer", "text": "작년 회의록을 넣어 두면, 올해 같은 문제의 답변이 나올 때 두 해의 답을 나란히 보여 줍니다. 안 나왔다고 말하기 전에는 에이전트가 회의록 전체를 검색어를 바꿔 가며 다시 찾습니다."}},
 {"@type": "Question", "name": "설치나 가입이 필요한가요?", "acceptedAnswer": {"@type": "Answer", "text": "필요 없습니다. 컴퓨터의 크롬이나 엣지에서 주소를 열면 바로 쓸 수 있습니다."}}]}]}</script>
-<link rel="stylesheet" href="static/style.css?v=7405f99128">
+<link rel="stylesheet" href="static/style.css?v=92cb099838">
 </head>
 <body data-view="home" data-tab="front">
 <header class="top">
@@ -48,10 +48,10 @@
   <div class="fmid">
     <button type="button" id="show1" class="show1">
       <span class="sy y25"><b id="fwho"></b><em id="ftime"></em><span id="s25"></span><u id="fkind"></u></span>
-      <span class="sy y26"><b id="fby"></b><em>답변</em><span id="s26"></span><u id="flabel"></u></span>
+      <span class="sy y26"><b id="fby"></b><em></em><span id="s26"></span><u id="flabel"></u></span>
       <span class="sv"><strong id="sver"></strong><small id="stopic"></small></span>
     </button>
-    <div class="fgo"><button type="button" id="learn1" class="gold shine">3분 연습하고 시작하기</button><button type="button" id="pick1" class="fpick">맡은 국감 고르기</button></div>
+    <div class="fgo"><button type="button" id="pick1" class="gold shine">맡은 국감 고르기</button><button type="button" id="learn1" class="fpick">처음이면 3분 연습부터</button></div>
   </div>
 </section>
 
@@ -63,7 +63,7 @@
 
         <form id="box" class="intro">
           <div class="mywork">
-          <h2 class="dhead">국감 찾기</h2>
+          <h2 class="dhead">맡은 국감을 고르세요</h2>
           <div class="bar">
             <label class="clip" title="사진이나 파일 넣기"><span class="sr">사진, 영상, 회의록 파일 넣기</span><input type="file" id="file" accept="image/*,.heic,video/*,.mp4,.webm,.mov,.docx,.pdf,.txt,.md,.json"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
             <label class="sr" for="text">찾을 국감, 유튜브 주소, 또는 하고 싶은 말</label>
@@ -94,10 +94,15 @@
 
         <section id="screen" class="screen" aria-label="지금 국회방송">
           <div class="tvbox">
-          <div class="tv" id="tv"><p id="tvoff" hidden>지금은 국회방송 생중계가 없습니다.<br>지난 국감을 찾거나 다른 방송을 틀어 보세요.</p><div id="tvsay" aria-hidden="true" hidden></div></div>
+          <div class="tv" id="tv"></div>
           <p class="nowon"><b id="tvon">국회방송 연결 중</b><span id="tvtitle"></span></p>
           <button type="button" id="now2">지금 생중계 같이 듣기</button>
-          <p id="other" hidden>앱이 생중계를 직접 듣는 것은 컴퓨터의 크롬이나 엣지에서만 됩니다. <button type="button" id="copyurl">주소 복사</button></p>
+          <div class="how4"><h3>이렇게 씁니다</h3><ol>
+            <li><b>국감 고르기</b><span>위원회와 날짜를 누르거나, 기관 이름을 적습니다</span></li>
+            <li><b>소리 허용하기</b><span>뜨는 창에서 ‘허용’을 누릅니다. 이 탭의 소리만 듣습니다</span></li>
+            <li><b>보면서 누르기</b><span>적힌 것이 맞으면 ‘맞아요’, 틀리면 ‘달라요’</span></li>
+            <li><b>보고서 쓰기</b><span>끝내면 질의 시간, 질의 내용, 답변이 채워져 있습니다</span></li></ol></div>
+          <p id="other" hidden>앱이 영상을 직접 듣는 것은 컴퓨터의 크롬이나 엣지에서만 됩니다. <button type="button" id="copyurl">주소 복사</button></p>
           </div>
         </section>
         <div id="media" class="media" hidden></div>
@@ -115,7 +120,6 @@
         <button type="button" id="mark" class="primary">체크</button>
       </div>
       <div id="scenes" class="scenes" hidden></div>
-      <div id="clips" class="clips" hidden></div>
     </section>
 
     <aside class="list">
@@ -141,6 +145,7 @@
     <div id="reel" class="reel"></div>
     <div id="heardbox" class="heardbox" hidden><h2>받아 적은 말 <small id="cost"></small></h2><ol id="heard"></ol></div>
   </section>
+  <div id="clips" class="clips" hidden></div>
   <section id="next" class="next"></section>
   <section id="report" class="report" hidden></section>
 
@@ -154,7 +159,7 @@
           <div class="helper">
           <section class="ask4" aria-label="옆자리 선배">
             <div class="who2"><div id="hface" class="face"></div><p><b>옆자리 선배</b><span id="hmem"></span></p></div>
-            <form id="hask"><input id="hq" maxlength="300" placeholder="예: 슈퍼컴퓨터는 어떻게 됐어요?" aria-label="선배에게 물어보기" autocomplete="off"><button type="button" id="hmic" aria-label="말로 물어보기" title="말로 물어보기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button type="submit">묻기</button></form>
+            <form id="hask"><input id="hq" maxlength="300" placeholder="예: 작년에 하겠다고 한 것은 무엇인가요?" aria-label="선배에게 물어보기" autocomplete="off"><button type="button" id="hmic" aria-label="말로 물어보기" title="말로 물어보기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button type="submit">묻기</button></form>
             <div id="hsay" class="hsay" aria-live="polite" hidden></div>
           </section>
           <div id="watchhome"><div id="watch" class="watch"></div></div>
@@ -162,23 +167,23 @@
     </div>
     <section id="mine" class="mine" aria-labelledby="minet" hidden><h2 id="minet">하던 일</h2><ul></ul></section>
     <section class="again" aria-labelledby="tryt">
-      <div class="againhead pagehead"><h2 id="tryt">작년과 비교</h2><p>지난 지적을 확인할 때 봅니다. 예시는 기상청 국정감사이고, 다른 기관은 작년 회의록을 넣으면 견줍니다.</p></div>
+      <div class="againhead pagehead"><h2 id="tryt">작년과 비교</h2><p>지난 지적이 고쳐졌는지 확인할 때 봅니다. 맡은 기관의 작년 회의록을 넣으면 그 기관으로 견줍니다. 아래는 예시입니다.</p></div>
       <div id="twice" class="twice"></div>
-      <p class="dayhead"><b>지난 국감 바로 보기</b>2026년 10월 8일 하루입니다. 막대를 누르면 그 의원의 질의부터 나옵니다.</p>
+      <p class="dayhead"><b>예시 국감</b>2026년 10월 8일 기상청 하루입니다. 막대를 누르면 그 의원의 질의부터 나옵니다.</p>
       <div id="today" class="today" hidden><div id="todayreel" class="reel"></div></div>
-      <div class="row"><button type="button" id="same" class="primary gold">두 해의 답 나란히 듣기</button><button type="button" id="real">기상청 국감 틀어 보기</button></div>
+      <div class="row"><button type="button" id="same" class="primary gold">두 해의 답 나란히 듣기</button><button type="button" id="real">예시 국감 틀어 보기</button></div>
     </section>
     <section class="more" aria-labelledby="moret">
       <div class="pagehead"><h2 id="moret">메뉴</h2></div>
       <div class="mcols">
-      <div><h3>직접 해 보기</h3><ul>
-        <li><button type="button" id="mlearn"><b>모니터 연습</b><span>실제 질의를 듣고 무엇이 들어 있는지 골라 봅니다</span></button></li><li><button type="button" id="torush"><b>7시간 국감, 30초로 보기</b><span>누가 몇 번, 얼마나 물었는지 한눈에 봅니다</span></button></li><li><button type="button" id="tostand"><b>기관장 자리에 앉아 보기</b><span>답해 보면 AI가 빠져나간 답인지 보고 되묻습니다</span></button></li><li><button type="button" id="mlive"><b>지금 생중계 같이 듣기</b><span>나오는 방송을 앱이 듣고 받아 적습니다</span></button></li>
-      </ul></div>
       <div><h3>국감을 볼 때</h3><ul>
-        <li><button type="button" id="totwice"><b>작년과 비교</b><span>작년에 지적한 것이 고쳐졌는지 살펴볼 때</span></button></li><li><button type="button" id="mask"><b>옆자리 선배에게 묻기</b><span>“슈퍼컴퓨터는 어떻게 됐어요?”</span></button></li><li><button type="button" id="mwatch"><b>지켜볼 말 적어 두기</b><span>어느 방송에서든 나오는 순간 알려 드립니다</span></button></li><li><button type="button" id="torecords" hidden><b>넣은 회의록 보기</b><span>두 해의 회의록을 나란히 비교합니다</span></button></li><li><button type="button" id="toknow"><b>판단 기준 고치기</b><span>약속, 검토, 회피를 나누는 기준을 사람이 정합니다</span></button></li>
+        <li><button type="button" id="mlearn"><b>모니터 연습</b><span>실제 질의를 듣고 무엇이 들어 있는지 골라 봅니다</span></button></li><li><button type="button" id="mlive"><b>지금 생중계 같이 듣기</b><span>나오는 방송을 앱이 듣고 받아 적습니다</span></button></li><li><button type="button" id="mwatch"><b>지켜볼 말 적어 두기</b><span>어느 방송에서든 나오는 순간 알려 드립니다</span></button></li><li><button type="button" id="torecords" hidden><b>넣은 회의록 보기</b><span>두 해의 회의록을 나란히 비교합니다</span></button></li><li><button type="button" id="toknow"><b>판단 기준 고치기</b><span>약속, 검토, 회피를 나누는 기준을 사람이 정합니다</span></button></li>
+      </ul></div>
+      <div><h3>예시로 둘러보기</h3><ul>
+        <li><button type="button" id="mplay"><b>예시 국감 같이 보기</b><span>영상을 틀어 두면 무엇이 적히는지 봅니다</span></button></li><li><button type="button" id="mreport"><b>채워진 보고서</b><span>국감 하나를 다 보고 나면 이렇게 남습니다</span></button></li><li><button type="button" id="torush"><b>7시간 국감, 30초로 보기</b><span>누가 몇 번, 얼마나 물었는지 한눈에 봅니다</span></button></li><li><button type="button" id="totwice"><b>작년과 비교</b><span>작년에 지적한 것이 고쳐졌는지 살펴볼 때</span></button></li><li><button type="button" id="mask"><b>옆자리 선배에게 묻기</b><span>“슈퍼컴퓨터는 어떻게 됐어요?”</span></button></li><li><button type="button" id="tostand"><b>기관장 자리에 앉아 보기</b><span>답해 보면 AI가 빠져나간 답인지 보고 되묻습니다</span></button></li>
       </ul></div>
       <div><h3>이 앱에 대해</h3><ul>
-        <li><button type="button" id="mabout"><b>만든 이유와 AI를 쓴 방법</b><span>세 해 모니터를 하며 겪은 일</span></button></li><li><button type="button" id="toready"><b>소리와 영상 점검</b><span>발표나 국감 전에 한 번</span></button></li><li><a href="static/guide.html?v=7405f99128"><b>이용 안내와 개인정보</b><span>무엇을 어디로 보내는지</span></a></li>
+        <li><button type="button" id="mabout"><b>만든 이유와 AI를 쓴 방법</b><span>세 해 모니터를 하며 겪은 일</span></button></li><li><button type="button" id="toready"><b>소리와 영상 점검</b><span>발표나 국감 전에 한 번</span></button></li><li><a href="static/guide.html?v=92cb099838"><b>이용 안내와 개인정보</b><span>무엇을 어디로 보내는지</span></a></li>
       </ul></div>
       </div>
     </section>
@@ -200,11 +205,11 @@
       <div>
         <h2 id="papert">끝나면 이런 보고서가 남습니다</h2>
         <p>모니터 위원이 내는 보고서의 칸에 맞췄습니다. 검은 글씨는 앱이 영상을 들으며 채운 것이고, 노란 칸은 위원이 직접 씁니다. 엑셀로 받아 그대로 냅니다.</p>
-        <button type="button" id="full">채워진 보고서 보기</button>
+        <button type="button" id="full">예시 보고서 보기</button>
       </div>
       <section id="sheet" class="sheet" aria-label="앱이 채운 모니터 보고서의 예">
         <p>2026년도 국정감사</p>
-        <h3>기상청 모니터 보고서</h3>
+        <h3>모니터 보고서</h3>
         <div class="srow"><h4>질의 시간</h4><ul id="sbars"></ul></div>
         <div class="srow"><h4>올해 답변</h4><div><blockquote>“지원할 수 있는 방안을 강구하도록 하겠습니다.”</blockquote><small><b class="t-조건부">조건부 검토</b>오후 12:08, 박정 위원 질의</small></div></div>
         <div class="srow"><h4>작년 답변</h4><div><blockquote>“지원하는 체계들도 마련하도록 하겠습니다.”</blockquote><small><b class="t-조건부">조건부 검토</b>2025년 10월 17일, 같은 문제</small></div></div>
@@ -219,7 +224,7 @@
         <h3>질의 시간과 내용</h3>
         <p class="was">화면을 보면서 말을 받아 적고, 의원마다 몇 분을 물었는지 시계로 잽니다. 적다가 다음 말을 놓칩니다.</p>
         <div class="is"><p>화면의 이름표와 말을 읽어 누가 언제 무엇을 물었는지 적고, 시간을 더합니다.</p>
-          <div class="ex heard1"><small>오후 12:08</small><b>기상청장 이미선</b><span>“실패한 것도 다시 들여다보고 발굴하고 지원할 수 있는 방안을 강구하도록 하겠습니다.”</span><i>맞아요</i><i>달라요</i></div></div>
+          <div class="ex heard1"><small>오후 12:08</small><b>기관장</b><span>“실패한 것도 다시 들여다보고 발굴하고 지원할 수 있는 방안을 강구하도록 하겠습니다.”</span><i>맞아요</i><i>달라요</i></div></div>
       </article>
       <article class="job">
         <h3>질의를 보는 눈</h3>
@@ -259,7 +264,7 @@
       <ol class="flow">
         <li><b>듣고 받아 적기</b><span>소리와 화면의 이름표를 함께 읽습니다</span><em>멀티모달 AI</em></li>
         <li><b>질의 시간 재기</b><span>답이 정해진 계산입니다</span><em>함수</em></li>
-        <li><b>질의를 다섯 가지로 보기</b><span>의원 한 사람의 질의를 읽고 근거 문장을 찾습니다. 원문에 없는 문장은 버립니다</span><em>AI를 질의마다 한 번</em></li>
+        <li><b>질의를 다섯 가지로 보기</b><span>의원 한 사람의 질의를 읽고 근거 문장을 찾습니다. 원문에 없는 문장은 버립니다</span><em>AI, 근거는 원문과 대조</em></li>
         <li><b>약속, 검토, 회피 나누기</b><span>사람이 글로 적은 기준에 맞춥니다</span><em>분류기</em></li>
         <li><b>가상 국감에서 되묻기</b><span>답을 읽고 기한을 물을지, 기록을 들어 보일지 고릅니다. 기록에 없는 숫자와 인용은 버립니다</span><em>AI를 답마다 한 번</em></li>
         <li><b>작년의 같은 문제 찾기</b><span>낱말이 달라도 뜻이 같으면 찾습니다</span><em>Vector DB</em></li>
@@ -336,28 +341,28 @@
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
-<script src="engine.js?v=7405f99128" data-v="7405f99128"></script>
-<script src="static/common.js?v=7405f99128"></script>
-<script src="static/sound.js?v=7405f99128"></script>
-<script src="static/records.js?v=7405f99128"></script>
-<script src="static/hall.js?v=7405f99128"></script>
-<script src="static/reel.js?v=7405f99128"></script>
-<script src="static/twice.js?v=7405f99128"></script>
-<script src="static/duo.js?v=7405f99128"></script>
-<script src="static/desk.js?v=7405f99128"></script>
-<script src="static/live.js?v=7405f99128"></script>
-<script src="static/ears.js?v=7405f99128"></script>
-<script src="static/eyes.js?v=7405f99128"></script>
-<script src="static/tube.js?v=7405f99128"></script>
-<script src="static/watch.js?v=7405f99128"></script>
-<script src="static/grow.js?v=7405f99128"></script>
-<script src="static/senior.js?v=7405f99128"></script>
-<script src="static/report.js?v=7405f99128"></script>
-<script src="static/memo.js?v=7405f99128"></script>
-<script src="static/rush.js?v=7405f99128"></script>
-<script src="static/see.js?v=7405f99128"></script>
-<script src="static/stand.js?v=7405f99128"></script>
-<script src="static/ready.js?v=7405f99128"></script>
-<script src="static/front.js?v=7405f99128"></script>
+<script src="engine.js?v=92cb099838" data-v="92cb099838"></script>
+<script src="static/common.js?v=92cb099838"></script>
+<script src="static/sound.js?v=92cb099838"></script>
+<script src="static/records.js?v=92cb099838"></script>
+<script src="static/hall.js?v=92cb099838"></script>
+<script src="static/reel.js?v=92cb099838"></script>
+<script src="static/twice.js?v=92cb099838"></script>
+<script src="static/duo.js?v=92cb099838"></script>
+<script src="static/desk.js?v=92cb099838"></script>
+<script src="static/live.js?v=92cb099838"></script>
+<script src="static/ears.js?v=92cb099838"></script>
+<script src="static/eyes.js?v=92cb099838"></script>
+<script src="static/tube.js?v=92cb099838"></script>
+<script src="static/watch.js?v=92cb099838"></script>
+<script src="static/grow.js?v=92cb099838"></script>
+<script src="static/senior.js?v=92cb099838"></script>
+<script src="static/report.js?v=92cb099838"></script>
+<script src="static/memo.js?v=92cb099838"></script>
+<script src="static/rush.js?v=92cb099838"></script>
+<script src="static/see.js?v=92cb099838"></script>
+<script src="static/stand.js?v=92cb099838"></script>
+<script src="static/ready.js?v=92cb099838"></script>
+<script src="static/front.js?v=92cb099838"></script>
 </body>
 </html>
