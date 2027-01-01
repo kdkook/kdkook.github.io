@@ -3,9 +3,9 @@ const U="https://script.google.com/macros/s/AKfycbwZ7TfwUq8isGGMD3-A87c9WmFBHIft
 const ask=async(n,m,x={})=>{const t=Date.now();try{const r=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:'t'+T,ask:{messages:m,...x}})}),d=await r.json();o.textContent+='\n'+n+' '+((Date.now()-t)/1000).toFixed(1)+'s '+(d.error?JSON.stringify(d.error):d.choices[0].message.content.slice(0,300)+' $'+d.usage.cost)}catch(e){o.textContent+='\n'+n+' X '+e}};
 const T=Math.random().toString(36).slice(2,10);
 (async()=>{const J={response_format:{type:'json_object'}},S={role:'system',content:SYS},t='2026년 법무부 국정감사\n바로 앞에서 들린 말:\n(없음)\n\n이 소리를 받아 적으세요.';
-const F=['g_6_16.mp3','g_6_48.mp3','g_6_24.webm','g_6_24.ogg','g_13_16.mp3','g_13_32.mp3','g_13_48.mp3','g_13_24.webm','g_28_16.mp3','g_28_48.mp3','g_28_24.webm'],D={},R={};for(const f of F){D[f]=await b64(f);R[f]=[]}
-const one=async(c,x=J)=>{const t0=Date.now();try{const r=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:'t'+Math.random().toString(36).slice(2),ask:{messages:c,...x}})}),d=await r.json();return d.error?d.error.code+'':'O'+((Date.now()-t0)/1000).toFixed(0)}catch(e){return 'X'}};
-const draw=(x='')=>{o.textContent=F.map(f=>f+' '+D[f].length+' '+R[f].join(' ')).join('\n')+'\n'+x};
-for(let k=0;k<8;k++){for(let i=0;i<F.length;i+=4){await Promise.all(F.slice(i,i+4).map(async f=>{R[f].push(await one([S,{role:'user',content:[{type:'text',text:t},{type:'input_audio',input_audio:{data:D[f],format:f.split('.')[1]}}]}]))}));draw()}}
+const F=['k_hear.mp3','k_weather.mp3','e_weather.mp3','e_hear.mp3','e_hear13.mp3','tone.mp3'],D={},R={};for(const f of F){D[f]=await b64(f);R[f]=[]}
+const one=async(c,x=J)=>{const t0=Date.now();try{const r=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:'t'+Math.random().toString(36).slice(2),ask:{messages:c,...x}})}),d=await r.json();if(!d.error)last[c[1].content[1].input_audio.data.length]=d.choices[0].message.content.slice(0,400);return d.error?d.error.code+'':'O'+((Date.now()-t0)/1000).toFixed(0)}catch(e){return 'X'}};
+const last={};const draw=(x='')=>{o.textContent=F.map(f=>f+' '+D[f].length+' '+R[f].join(' ')+' '+(last[D[f].length]||'')).join('\n')+'\n'+x};
+for(let k=0;k<5;k++){for(let i=0;i<F.length;i+=4){await Promise.all(F.slice(i,i+4).map(async f=>{R[f].push(await one([S,{role:'user',content:[{type:'text',text:t},{type:'input_audio',input_audio:{data:D[f],format:f.split('.')[1]}}]}]))}));draw()}}
 draw('DONE')})()
 </script>
