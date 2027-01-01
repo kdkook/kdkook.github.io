@@ -40,7 +40,7 @@ def past_of(agency, prev, most=None):
 class Session:
     def __init__(self, agency, prev, intro="", year=0):
         self.id, self.agency, self.year = uuid.uuid4().hex, agency, year
-        self.title, self.kind = "", "국정감사"
+        self.title, self.kind, self.turns = "", "국정감사", []        # turns: 국회방송 시각표에 적힌 의원별 차례
         self.hid, self.part, self.committee, self.rows = 0, 0, "", []     # 어떤 영상이든 들을 때: 저장할 자리와, 들은 말 [초, 누가, 이름, 말]
         self.asker, self.speaker, self.intro, self.paid = "", "", intro, llm.spent
         self.lock = threading.Lock()

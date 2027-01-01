@@ -34,12 +34,12 @@ function timePart() {
   if (!rep.real && !rep.heard) return part("time", "의원별 질의 시간", "이 기록에는 말한 사람과 시각이 함께 있지 않아 비워 두었습니다.");
   const all = rep.blocks.reduce((s, b) => s + b.end - b.at, 0), saw = rep.blocks.reduce((s, b) => s + share(b, spans) * (b.end - b.at), 0);
   if (rep.heard && !rep.members.length) return part("time", "의원별 질의 시간", "누가 말했는지 알 수 있는 말을 아직 듣지 못했습니다. 화면에 이름표가 나오거나 위원장이 이름을 부르면 채워집니다.");
-  return part("time", "의원별 질의 시간", rep.heard ? "앱이 직접 들은 부분만 계산한 것입니다. 답변 시간을 포함한 길이이고, 진한 부분은 의원이 말한 시간입니다. 이름은 화면의 이름표와 부른 말을 보고 적어 틀릴 수 있습니다." : "답변 시간을 포함한 길이입니다. 진한 부분은 의원이 말한 시간입니다. 회의록과 영상 시각으로 계산해 몇 초 차이가 날 수 있습니다.",
+  return part("time", "의원별 질의 시간", rep.heard ? "앱이 직접 들은 부분만 계산한 것입니다. 답변 시간을 포함한 길이이고, 진한 부분은 의원이 말한 시간입니다. 이름은 화면의 이름표, 부른 말, 국회방송 시각표를 보고 적어 틀릴 수 있습니다." : "답변 시간을 포함한 길이입니다. 진한 부분은 의원이 말한 시간입니다. 회의록과 영상 시각으로 계산해 몇 초 차이가 날 수 있습니다.",
     rep.heard ? el("p", { className: "sawline" }, el("b", {}, `들은 질의 ${Math.max(1, Math.round(all / 60))}분`), `, 의원 ${rep.members.length}명입니다. 내기 전에 이름과 시각을 영상으로 확인하세요. `, el("button", { type: "button", className: "link", onclick: async () => { if (!confirm(`${rep.year}년 ${rep.agency} 국감에서 받아 적은 글을 모두 지울까요? 되돌릴 수 없습니다.`)) return; try { await api(`hearing?agency=${encodeURIComponent(rep.agency)}&year=${rep.year}`, { method: "DELETE" }); await refresh(); home(); } catch (e) { fail(e); } } }, "받아 적은 글 지우기")) : el("p", { className: "sawline" }, el("b", {}, `내가 본 질의 ${Math.round(saw / 60)}분`), ` / 전체 ${Math.round(all / 60)}분. 본 의원에는 금색 점이 붙습니다. 점이 없는 의원은 내기 전에 영상으로 확인하세요.`),
     el("div", { className: "times" }, ...rep.members.map((m) => {
       const bar = el("div", { className: "tbar" }, ...m.turns.map((b) => { const n = el("button", { type: "button", title: `${b.turn}차 ${spoke(b.end - b.at)}, ${b.clock}부터`, onclick: () => openAt(b.at + 3) }), i = el("i"); n.style.width = (b.end - b.at) / max * 100 + "%"; i.style.width = b.ask / (b.end - b.at) * 100 + "%"; n.append(i); return n; }));
       return el("div", { className: "trow" }, el("b", { className: rep.real && m.turns.some((b) => share(b, spans) >= 0.5) ? "saw" : "" }, short(m.who)), bar, el("span", {}, spoke(m.total)), el("small", {}, m.turns.map((b) => spoke(b.end - b.at).replace(/ 0/, " ")).join(" + ")));
-    })));
+    })), rep.left?.length ? el("div", { className: "leftwho" }, el("h4", {}, `아직 듣지 않은 의원 ${rep.left.length}명`), el("p", {}, ...rep.left.map((t) => el("button", { type: "button", title: `${clock(t.at)}부터 듣기`, onclick: () => run(() => { const a = rep.agency, y = rep.year; $("#report").hidden = true; home(); return plan({ video: t.video, title: t.title, from: t, back: () => showReport(a, y), go: (h, at) => playYouTube(h, at) }); }) }, t.name)))) : "");
 }
 function issuePart() {
   rep.mine.issues = [...(rep.mine.issues || []), {}, {}, {}, {}, {}].slice(0, 5);

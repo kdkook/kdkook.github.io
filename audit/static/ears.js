@@ -130,9 +130,10 @@ function listVideos(d) {
   openPanel();
 }
 async function plan(src) {
-  const d = await post("hearing/look", { video: src.video || "", title: src.title || "" }), box = $("#plan");
+  const d = await post("hearing/look", { video: src.video || "", title: src.title || "" }), box = $("#plan"), first = src.from?.at ?? src.at ?? 0;      // first: 고른 의원의 질의나 링크에 적힌 시각
   planned = { ...src, ...d };
   const agency = el("input", { value: d.agency || (d.kind === "국정감사" ? "" : src.channel || ""), placeholder: "예: 법무부", maxLength: 40, ariaLabel: "기관이나 회의" }), year = el("input", { value: d.year || YEAR(), inputMode: "numeric", maxLength: 4, ariaLabel: "연도" }), past = el("p", { className: "ppast", ariaLive: "polite" });
+  const opens = () => (d.start > 60 ? d.start - 3 : 0), skip = el("p", { className: "pskip" }), names = el("div", {});
   const show = async () => {
     const r = agency.value.trim() ? await post("hearing/look", { title: planned.title || "-", agency: agency.value, year: Number(year.value) || 0 }) : { past: null };
     past.replaceChildren(...(r.past ? [`${r.past.year}년 ${r.agency} 답변 ${r.past.n}개와 비교하면서 봅니다.`] : d.kind !== "국정감사" ? ["국정감사가 아니어도 똑같이 받아 적습니다. 보고서에는 위에 적은 이름으로 남습니다."] : ["작년 회의록이 있으면 넣어 주세요. 작년 답변과 비교해 드립니다. 없어도 시작할 수 있습니다.", pastOffer(() => agency.value.trim(), () => Number(year.value), show)]));
@@ -144,8 +145,14 @@ async function plan(src) {
     await src.go(h, at); box.hidden = true; box.replaceChildren();
   };
   box.replaceChildren(el("p", { className: "ptitle" }, planned.title || "제목을 읽지 못했습니다. 기관과 연도를 적어 주세요."),
-    el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), d.last ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, d.last - 5))) }, `${clock(d.last)}부터 이어 듣기`) : "", el("button", { type: "button", className: d.last ? "" : "primary gold", onclick: () => run(() => go()) }, d.last ? "처음부터" : "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), past);
-  for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(() => go(d.last ? Math.max(0, d.last - 5) : undefined)); } };
+    el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), first ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, first - 3))) }, src.from ? `${src.from.name} 위원 질의부터 듣기` : `${clock(first)}부터 듣기`) : d.last ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, d.last - 5))) }, `${clock(d.last)}부터 이어 듣기`) : "", el("button", { type: "button", className: first || d.last ? "" : "primary gold", onclick: () => run(() => go(opens())) }, first || d.last ? "처음부터" : "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), skip, names, past);
+  const marked = () => { skip.hidden = !opens() || !!(first || d.last); skip.textContent = `회의가 열리기 전 ${hm(opens())}은 건너뛰고 시작합니다.`; names.replaceChildren(whoFirst(d, (at) => run(() => go(at)))); };
+  marked();
+  if (src.video && !d.turns.length && !d.listed) askTimes(src.video).then(async (marks) => {      // 목록에 없는 영상이면 시각표를 받아 와서 채웁니다
+    if (marks.length < 2 || planned?.video !== src.video) return;
+    const r = await post("hearing/look", { video: src.video, title: planned.title || "-", marks }); Object.assign(d, { turns: r.turns, start: r.start }); Object.assign(planned, { turns: r.turns, start: r.start, marks }); marked();
+  }).catch(() => {});
+  for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(() => go(first ? Math.max(0, first - 3) : d.last ? Math.max(0, d.last - 5) : opens())); } };
   if (src.video) box.prepend(el("img", { className: "shot", src: `https://i.ytimg.com/vi/${src.video}/mqdefault.jpg`, alt: "", onerror: (e) => e.target.remove() }));
   if (document.body.dataset.view === "home" && document.body.dataset.tab !== "find") goto1("find"); $("#box").classList.remove("finding"); $("#box").classList.add("planning"); scrollTo(0, 0); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
   await show(); if (!agency.value) agency.focus();
@@ -175,9 +182,9 @@ function drawHeard(me, d) {
   if (d.committee) me.committee = d.committee;
   me.blocks = d.blocks;
   if (d.cost) $("#cost").textContent = `지금까지 AI 비용 약 ${d.cost < 0.01 ? "0.01달러 아래" : d.cost.toFixed(2) + "달러"}`;
-  if (me.blocks.length) {
-    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1).end), long = me.length?.() || 0;
-    me.reel = new Reel($("#reel"), { blocks: me.blocks, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
+  if (me.blocks.length || me.turns?.length) {
+    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.length?.() || me.turns?.length || 0;
+    me.reel = new Reel($("#reel"), { blocks: me.blocks, ahead: me.turns, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
     me.reel.dots(me.log); me.reel.move(me.now());
   }
   const p = d.pace;                                    // 모니터단이 따지는 것: 위원장이 의원보다 얼마나 더 말하는지, 몇 번 멈췄는지
@@ -222,22 +229,24 @@ function startEars(track, picture, where) {
   };
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다
+  const whole = () => { $("#reelbox").hidden = false; drawHeard(me, { blocks: me.blocks || [] }); me.wide = me.length?.() || 0; };
+  if (me.turns?.length) whole();                                                                // 시각표가 있으면 하루 전체가 처음부터 보입니다
   me.timer = setInterval(() => {
     if (live !== me || me.over) return;
-    const t = me.now();
+    const t = me.now(); if (me.turns?.length && !me.wide && me.length?.()) whole();             // 영상 길이를 알게 되면 그 길이에 맞춰 다시 그립니다
     if (me.last !== null && me.last !== undefined && (t < me.last - 1.5 || t > me.last + 5)) {
       me.ears?.drop(); $("#verdict").hidden = true; me.shown = null; me.cur = null; drawPast();
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
   }, 500);
 }
 async function opening(node, hint, h) {
   await begin(node, hint, true, h);
-  Object.assign(live, { any: h, year: live.year, last: null });
+  Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [] });
   $("#heard").replaceChildren(); $("#cost").textContent = ""; $("#reel").replaceChildren(); $("#heardbox").hidden = true; $("#reelbox").hidden = true;
-  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`));
+  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
   return live;
 }
 async function playYouTube(h, at = 0) {

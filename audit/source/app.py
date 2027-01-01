@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
+from core import agent, classify, config, db, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -70,6 +70,9 @@ def search(text, say=""):
 
 def talk(text, agency, year):
     """소개면 기억하고, 질문이면 기록에서 찾아 답합니다. 못 알아들었으면 무엇을 할 수 있는지 말해 줍니다."""
+    who = turns.find(text)                         # 의원 이름만 적으면 올해 국정감사에서 질의한 자리를 모두 보여 줍니다
+    if who:
+        return dict(kind="turns", q=text, **who)
     seen = videos.find(text)                       # "2026년 기재위 국감"처럼 적으면 영상 목록을 보여 줍니다
     if seen:
         return dict(kind="videos", q=text, **seen)
@@ -78,7 +81,10 @@ def talk(text, agency, year):
         agency, year = d["agency"], d["prev"]
     past = live.past_of(agency, int(year))
     who = report.about(text)                       # 의원 이름을 물었으면 그 의원의 질의를 보여 줍니다
-    if who and who.get("miss"):                    # 기억하는 국감에 없는 의원이면 거기서 멈추지 않고 유튜브에서 찾습니다
+    if who and who.get("miss"):                    # 기억하는 국감에 없는 의원이면 올해 질의한 자리를, 그것도 없으면 유튜브에서 찾습니다
+        seen = turns.find(who["miss"])
+        if seen:
+            return dict(kind="turns", q=search(text)["q"], **seen)
         return search(text, f"{who['miss']} 의원이 나오는 영상을 유튜브에서 찾았습니다.")
     if who:
         return dict(kind="answer", **{**who, "q": search(text)["q"]})
@@ -146,7 +152,12 @@ def real():
 def hearing_look():
     """유튜브 링크를 받으면 제목을 보고 어느 국감인지 어림합니다. 맞는지는 사람이 확인합니다."""
     b = request.get_json(force=True)
-    return jsonify(hearing.look(str(b.get("video") or ""), str(b.get("title") or "")[:200], str(b.get("agency") or ""), int(b.get("year") or 0)))
+    return jsonify(hearing.look(str(b.get("video") or ""), str(b.get("title") or "")[:200], str(b.get("agency") or ""), int(b.get("year") or 0), marks(b)))
+
+
+def marks(b):
+    """화면이 유튜브에서 받아 넘겨준 시각표. 넣어 둔 목록에 없는 영상일 때만 씁니다."""
+    return [x for x in (b.get("marks") or [])[:200] if isinstance(x, list) and len(x) == 2 and isinstance(x[0], (int, float)) and isinstance(x[1], str)]
 
 
 def opened(s):
@@ -168,6 +179,7 @@ def live_start():
     if b.get("hearing"):
         h = hearing.open_(agency, year, str(b.get("video") or "")[:20], str(b.get("title") or ""), str(b.get("committee") or ""))
         s.hid, s.part, s.committee, s.title, s.kind = h["id"], h["part"], h["committee"], h["title"], hearing.kind_of(h["title"])
+        s.turns = turns.of(h["video"], marks(b))["turns"]
         s.rows = [[r["sec"], r["who"], r["name"], r["text"]] for r in db.rows("SELECT * FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])]
     return jsonify(dict(opened(s), blocks=report.heard_blocks(s.rows) if s.rows else [], thanks=learn.thanks(str(b.get("name") or "").strip())))
 
@@ -193,7 +205,7 @@ def live_listen(sid):
     b, s = request.get_json(force=True), live.get(sid)
     at, sec = float(b.get("at") or 0), min(60.0, max(0.5, float(b.get("sec") or 0)))
     if b.get("raw"):                               # 여러 토막을 한꺼번에 듣고, 적는 것은 /put 이 차례대로 합니다
-        return jsonify(raw=hearing.listen_raw(s, str(b.get("audio") or ""), str(b.get("image") or ""), sec))
+        return jsonify(raw=hearing.listen_raw(s, str(b.get("audio") or ""), str(b.get("image") or ""), sec, at))
     return heard(s, hearing.listen(s, str(b.get("audio") or ""), str(b.get("image") or ""), at, sec))
 
 

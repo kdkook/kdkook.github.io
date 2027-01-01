@@ -18,21 +18,24 @@ class Reel {
       const n = el("i", { className: "seg" }); n.style.left = this.x(b.at) + "%"; n.style.width = `calc(${this.x(b.end) - this.x(b.at)}% - 2px)`;
       return n;
     });
+    this.ahead = (data.ahead || []).filter((b) => b.ask);      // 아직 듣지 않은 질의: 국회방송 시각표에 적힌 자리
+    const ghosts = this.ahead.map((b) => { const n = el("i", { className: "seg ahead" }); n.style.left = this.x(b.at) + "%"; n.style.width = `calc(${this.x(b.end) - this.x(b.at)}% - 2px)`; return n; });
     const rest = el("span", { className: "rest", hidden: !data.recess }, "정회"); rest.style.left = this.x((r0 + r1) / 2) + "%";
-    this.track.append(...this.bars, rest, this.seen, this.marks, this.head);
+    this.track.append(...ghosts, ...this.bars, rest, this.seen, this.marks, this.head);
     box.replaceChildren(this.pins, this.track, this.tip);
     const at = (e) => { const r = this.track.getBoundingClientRect(); return this.t(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); };
-    this.track.onpointermove = (e) => { const t = at(e), b = this.block(t); this.hint(t, b ? `${short(b.who)} ${b.turn}차 질의` : "진행"); };
+    this.track.onpointermove = (e) => { const t = at(e), b = this.block(t); this.hint(t, b ? `${short(b.who)} ${b.turn}차 질의` : this.due(t) ? `${this.due(t).name} 위원 질의` : "진행"); };
     this.track.onpointerleave = () => { this.tip.hidden = true; };
-    this.track.onclick = (e) => { const t = at(e), b = this.block(t); this.seek(b ? Math.max(b.at, t - 4) : t); };
+    this.track.onclick = (e) => { const t = at(e), b = this.block(t), a = !b && this.due(t); this.seek(b ? Math.max(b.at, t - 4) : a ? Math.max(0, a.at - 3) : t); };
     // 글쇠로도 한 사람씩 옮깁니다
     Object.assign(this.track, { tabIndex: 0, role: "slider" }); this.track.setAttribute("aria-label", "국감 전체에서 자리 옮기기"); this.track.setAttribute("aria-valuenow", "0"); this.track.setAttribute("aria-valuemin", "0"); this.track.setAttribute("aria-valuemax", "100");
     this.track.onkeydown = (e) => {
       const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-      e.preventDefault(); const bs = data.blocks, i = bs.findIndex((b) => b.end >= (this.now ?? a)), b = bs[Math.max(0, Math.min(bs.length - 1, i + d))]; if (b) this.seek(b.at);
+      e.preventDefault(); const bs = this.ahead.length ? this.ahead : data.blocks, i = bs.findIndex((b) => b.end >= (this.now ?? a)), b = bs[Math.max(0, Math.min(bs.length - 1, i + d))]; if (b) this.seek(b.at);
     };
   }
   block(t) { return this.data.blocks.find((b) => t >= b.at - 1 && t <= b.end + 1); }
+  due(t) { return this.ahead.find((b) => t >= b.at && t < b.end); }
   hint(t, text) { this.tip.replaceChildren(el("b", {}, text), " " + this.clock(t)); this.tip.hidden = false; this.tip.style.left = `clamp(70px, ${this.x(t)}%, calc(100% - 70px))`; }
   move(t) {
     this.now = t; this.head.hidden = false; this.head.style.left = this.x(t) + "%"; this.track.setAttribute("aria-valuenow", String(Math.round(this.x(t)))); this.track.setAttribute("aria-valuetext", this.clock(t));

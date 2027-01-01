@@ -86,7 +86,7 @@ def past_year(agency, year):
                      GROUP BY year ORDER BY year DESC LIMIT 1""", agency, year) if agency and year else None
 
 
-def look(video="", title="", agency="", year=0):
+def look(video="", title="", agency="", year=0, marks=None):
     title = title or title_of(video)
     g = guess(title)
     old = db.one("SELECT * FROM hearings WHERE video=? AND video<>'' ORDER BY id DESC LIMIT 1", video)      # 전에 들은 영상이면 그때 적은 것을 씁니다
@@ -94,7 +94,8 @@ def look(video="", title="", agency="", year=0):
     agency = knowledge.canonical(agency.strip()[:40]) if agency.strip() else (old or g)["agency"]
     year = year or (old or g)["year"]
     title = title or (old or {}).get("title", "")
-    return dict(title=title, kind=kind_of(title), agency=agency, year=year, committee=g["committee"] or (old or {}).get("committee", ""), past=past_year(agency, year), last=heard_to(old))
+    from . import turns
+    return dict(turns.heard(turns.of(video, marks), old and old["id"]), title=title, kind=kind_of(title), agency=agency, year=year, committee=g["committee"] or (old or {}).get("committee", ""), past=past_year(agency, year), last=heard_to(old))
 
 
 def heard_to(h):
@@ -182,10 +183,10 @@ def guessed(who, name, heard):
 
 def listen(s, audio, image, at, sec):
     """몇 초 분량의 소리를 받아 적어 [초, 누가, 이름, 말]로 돌려줍니다."""
-    return put(s, listen_raw(s, audio, image, sec), at, sec)
+    return put(s, listen_raw(s, audio, image, sec, at), at, sec)
 
 
-def listen_raw(s, audio, image, sec):
+def listen_raw(s, audio, image, sec, at=None):
     """AI가 듣는 부분만. 여러 토막을 한꺼번에 들을 수 있게, 기록은 아직 건드리지 않습니다."""
     if not can_hear():
         raise ValueError("지금 연결된 AI는 소리를 듣지 못해요. 낱말로만 듣습니다.")
@@ -194,10 +195,13 @@ def listen_raw(s, audio, image, sec):
     last = s.rows[-6:]
     free = s.kind != "국정감사"
     told = (f"영상 제목: {s.title}\n" if s.title else "") + f"{s.year or ''}년 {s.agency} {s.kind} {s.committee}\n바로 앞에서 들린 말:\n" + ("\n".join(f"{r[1]} {r[2]}: {r[3][-120:]}" for r in last) or "없음")
-    from . import videos
+    from . import turns, videos
     orgs = videos.called(s.year, s.committee, s.title) if s.kind == "국정감사" else []
     if orgs:
         told += "\n이 위원회가 올해 부른 기관(소리가 비슷하면 이 이름으로): " + ", ".join(orgs)
+    due = list(dict.fromkeys(f"{t['name']} 위원" for t in turns.near(s.turns, at, sec))) if at is not None else []
+    if due:
+        told += "\n국회방송 시각표에 적힌 지금 차례: " + " 다음 ".join(due)
     names = sorted({r[2] for r in s.rows if r[2]})
     if names:
         told += "\n지금까지 나온 사람: " + ", ".join(names[-40:])
@@ -225,12 +229,15 @@ def listen_raw(s, audio, image, sec):
 
 def put(s, rows, at, sec):
     """AI가 들은 것을 시각 차례대로 기록에 넣습니다."""
+    from . import turns
     total, t, out = sum(len(str(x["text"])) for x in rows) or 1, at, []
     for x in rows:
         text, who = re.sub(r"\s+", " ", str(x["text"])).strip()[:1200], x["who"]
         if out and flat(out[-1][3]) == flat(text) and len(flat(text)) > 8:               # 같은 말을 되풀이해 적은 줄
             continue
         name = str(x.get("name") or "")[:30]
+        if not name and who == "member":                                                 # 부른 이름도 이름표도 없으면 국회방송 시각표에서
+            name = turns.name_at(s.turns, t)
         prev = (out or s.rows or [None])[-1]
         if not name and prev and prev[1] == who and t - prev[0] < 40:                    # 이어서 말하는 중
             name = prev[2]
@@ -249,10 +256,12 @@ def put(s, rows, at, sec):
 
 def words(s, text, plates, at, sec):
     """AI 없이: 브라우저가 알아들은 글과 화면의 이름표로 [초, 누가, 이름, 말]을 만듭니다. 한 덩어리에 여러 사람의 말이 섞이면 나눕니다."""
+    from . import turns
     from .live import spoken
     ss, total, t, out = spoken(text), len(text) or 1, at, []
     for x in ss:
         who, name = s.ear.who(x, plates, t)
+        name = name or (turns.name_at(s.turns, t) if who == "member" else "")
         if out and out[-1][1:3] == [who, name]:
             out[-1][3] += " " + x
         else:

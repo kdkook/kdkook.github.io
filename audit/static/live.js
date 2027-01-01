@@ -234,7 +234,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
 async function begin(node, hint, real = !!node, h = null) {          // node 가 없으면 영상 대신 의석을 보여 줍니다
   let [agency, prev] = ($("#base").value || "|0").split("|");
   if (real && agency === SAMPLE) [agency, prev] = ["", 0];      // 실제 영상을 지어낸 예시와 비교하지 않습니다
-  const d = await post("live/start", { ...(h ? { hearing: true, agency: h.agency, year: h.year, video: h.video, title: h.title, committee: h.committee } : { agency, prev: Number(prev) }), me: mine("me"), name: mine("name") });
+  const d = await post("live/start", { ...(h ? { hearing: true, agency: h.agency, year: h.year, video: h.video, title: h.title, committee: h.committee, marks: h.marks } : { agency, prev: Number(prev) }), me: mine("me"), name: mine("name") });
   live = { ...d, eyes: null, results: {}, segs: [], cur: null, streams: [], queue: Promise.resolve(), popped: null, over: false, log: [], text: "", did: new Set() };
   $("#log").replaceChildren(); $("#says").textContent = ""; $("#rough").hidden = true;
   fail();
@@ -503,6 +503,7 @@ async function submit(file) {
     return;
   }
   if (d.kind === "memory") { await refresh(); home(); inherited(d.got); return; }
+  if (d.kind === "turns") return listTurns(d);
   if (d.kind === "videos") return tube(d.q || $("#text").value.trim(), "", d);
   if (d.kind === "search") return tube(d.q, "", null, d.say);
   if (d.kind === "answer") {
@@ -529,7 +530,7 @@ $("#box").onsubmit = (e) => {
     if (y) {                                   // 링크에 시각이 있으면 거기서 시작합니다 (t=3735 또는 1h2m15s)
       const m = /[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?/.exec(t) || [];
       const at = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
-      return y[1] === "NnqpPyK58Ik" ? playReal(at) : plan({ video: y[1], go: (h, to) => playYouTube(h, to ?? at) });      // 회의록을 맞춰 둔 영상이면 바로 봅니다
+      return y[1] === "NnqpPyK58Ik" ? playReal(at) : plan({ video: y[1], at, go: (h, to) => playYouTube(h, to) });      // 회의록을 맞춰 둔 영상이면 바로 봅니다
     }
     if (/^https?:\/\/\S+$/.test(t)) throw new Error("유튜브가 아닌 사이트는 그 사이트에서 영상을 연 다음 '다른 방법'에서 '다른 탭의 영상 듣기'를 눌러 주세요.");
     if (!t && planned && !$("#plan").hidden) return;

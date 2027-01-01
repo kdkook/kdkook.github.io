@@ -306,10 +306,11 @@ class Flow(unittest.TestCase):
         self.assertTrue(say("돌발가뭄이 어떻게 됐는지 궁금해요")["cites"])
         self.assertEqual(len(say("재난")["me"]["likes"]), 2)                                 # 한 낱말만 적어도 알아듣습니다
         self.assertIn("옆자리 선배", say("안녕하세요")["answer"])
-        r = say("법사위 김태규 의원 궁금해요")                                                   # 모르는 의원은 모른다고 말하고 유튜브에서 찾습니다
-        self.assertEqual((r["kind"], r["q"]), ("search", "법사위 김태규 의원"))
-        self.assertIn("김태규 의원이 나오는 영상을 유튜브에서", r["say"])
-        self.assertEqual(say("김태규 의원 국감 보여줘")["q"], "김태규 의원 국감")
+        r = say("법사위 김태규 의원 궁금해요")                                                   # 예시 국감에 없는 의원은 올해 질의한 자리를 보여 줍니다
+        self.assertEqual((r["kind"], r["name"], r["q"]), ("turns", "김태규", "법사위 김태규 의원"))
+        r = say("법사위 공길동 의원 궁금해요")                                                        # 아무 데도 없는 의원은 유튜브에서 찾습니다
+        self.assertEqual(r["kind"], "search")
+        self.assertIn("공길동 의원이 나오는 영상을 유튜브에서", r["say"])
         r = say("나경원 의원 궁금해요")
         self.assertTrue("질의했어요" in r["answer"] and r["spots"])
         self.assertEqual((say("양자컴퓨터가 궁금해요")["kind"], say("양자컴퓨터가 궁금해요")["q"]), ("search", "양자컴퓨터"))
@@ -413,6 +414,33 @@ class Flow(unittest.TestCase):
         ids = [v["video"] for v in videos.every()]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(all(hearing.guess(v["title"])["committee"] and hearing.guess(v["title"])["year"] == v["year"] for v in videos.every()))
+
+    def test_g_turns(self):
+        """국회방송 시각표: 의원을 골라 그 질의부터 듣고, 이름이 안 들리면 시각표의 차례로 적습니다."""
+        from core import hearing, turns
+        ask = lambda t: self.c.post("/api/input", data={"text": t}).json
+        r = ask("박지원 의원 법무부")
+        self.assertEqual((r["kind"], r["name"]), ("turns", "박지원"))
+        self.assertTrue(r["total"] >= 2 and all("법무부" in i["org"] for i in r["items"]))
+        self.assertIsNone(turns.find("박지원 의원이 뭐라고 했어?"))
+        self.assertEqual(ask("2026년 기재위 국감")["kind"], "videos")
+        d = self.c.post("/api/hearing/look", json={"video": "4U2cu4jNxDc", "title": "1부 - 2026년 국정감사 법사위 - 법무부·법제처 등 종합감사"}).json
+        self.assertEqual((d["start"], d["turns"][0]["name"], d["turns"][0]["at"]), (2069, "이성윤", 2642))
+        self.assertEqual([t["turn"] for t in d["turns"] if t["name"] == "박지원"], [1, 2])
+        self.assertTrue(all(t["end"] - t["at"] <= turns.MAX for t in d["turns"]))                      # 정회가 낀 자리를 한 사람이 몇 시간 질의한 것으로 적지 않습니다
+        new = self.c.post("/api/hearing/look", json={"video": "aaaaaaaaaaa", "title": "새 영상", "marks": [[0, "새 영상"], [100, "시작"], [200, "홍길동 위원 질의"], [500, "국회의원 선서"], ["x", 1]]}).json
+        self.assertEqual(([t["name"] for t in new["turns"]], new["start"], new["listed"]), (["홍길동"], 100, False))
+        s = type("S", (), dict(rows=[], hid=0, turns=d["turns"]))()
+        who = lambda at: hearing.put(s, [dict(who="member", name="", text="왜 아직도 안 했습니까")], at, 5)[0][2]
+        self.assertEqual((who(16900), who(17600)), ("박지원 위원", "김용민 위원"))
+        self.assertEqual(hearing.put(s, [dict(who="member", name="조배숙 위원", text="제가 묻겠습니다")], 16950, 5)[0][2], "조배숙 위원")      # 화면이나 말에 나온 이름이 먼저입니다
+        self.assertEqual(hearing.put(s, [dict(who="agency", name="", text="검토하겠습니다")], 16960, 5)[0][2], "")
+
+    def test_g_turns_left(self):
+        """한 사람만 들은 국감의 보고서에는 아직 듣지 않은 의원이 남습니다."""
+        from core import turns
+        left = turns.left([dict(video="4U2cu4jNxDc", title="")], {"박지원 위원"})
+        self.assertTrue(len(left) >= 15 and "박지원" not in {t["name"] for t in left})
 
     def test_g_other_videos(self):
         """국감이 아닌 회의와 뉴스: 유튜브에서 찾고, 진행자의 말도 받아 적습니다."""
