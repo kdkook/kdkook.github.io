@@ -69,18 +69,13 @@ class Client:
         return r
 
     def again(self, what):
-        """소리는 AI 회사의 서버 둘 가운데 하나가 가끔 거절합니다(403). 거절당하면 바로 두 번, 그다음에는 세 번 한꺼번에 보내고 먼저 된 것을 씁니다."""
-        ask = json.dumps(dict(v=VISITOR, **what), ensure_ascii=False)
-        for n in (1, 2, 3):
-            last = None
-            for text in ([carry(ask, self.wait)] if n == 1 else carry_all([ask] * n, self.wait)):
-                try:
-                    return self.read(text)
-                except Refused as e:
-                    last = e
-                    if e.status_code != 403:
-                        raise
-        raise last
+        """멀쩡한 말도 AI 회사가 가끔 거절합니다(403). 한 번 더 보내 보고, 그래도 안 되면 화면 쪽(static/ears.js)이 반으로 나눠 보냅니다."""
+        try:
+            return self.send(what)
+        except Refused as e:
+            if e.status_code != 403:
+                raise
+        return self.send(what)
 
     def send(self, what):
         return self.read(carry(json.dumps(dict(v=VISITOR, **what), ensure_ascii=False), self.wait))

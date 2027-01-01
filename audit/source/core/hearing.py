@@ -168,6 +168,12 @@ def tidy(who, name):
     return name
 
 
+def guessed(who, name, heard):
+    """말에도 앞글에도 없는 사람 이름인지. 직책만 적은 것은 이름이 아닙니다."""
+    words = [w for w in name.split() if w not in ("위원", "위원장")]
+    return bool(words) and who != "other" and (who != "agency" or len(words) > 1) and words[-1] not in heard
+
+
 def listen(s, audio, image, at, sec):
     """몇 초 분량의 소리를 받아 적어 [초, 누가, 이름, 말]로 돌려줍니다."""
     if not can_hear():
@@ -198,6 +204,8 @@ def listen(s, audio, image, at, sec):
         if out and flat(out[-1][3]) == flat(text) and len(flat(text)) > 8:               # 같은 말을 되풀이해 적은 줄
             continue
         name = tidy(who, x.get("name"))
+        if not image and guessed(who, name, told + " ".join(str(y["text"]) for y in rows)):
+            name = "위원장" if who == "chair" else name.rsplit(" ", 1)[0] if who == "agency" else ""      # 화면도 없고 부른 적도 없는 이름은 AI가 짐작한 것이라 적지 않습니다
         prev = (out or s.rows or [None])[-1]
         if not name and prev and prev[1] == who and t - prev[0] < 40:                    # 이어서 말하는 중
             name = prev[2]

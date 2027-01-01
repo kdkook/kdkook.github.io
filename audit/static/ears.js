@@ -32,11 +32,24 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
     while (this.todo.length) {
       const a = this.todo.shift();
       while (this.todo.length && a.sec + this.todo[0].sec < 28 && Math.abs(a.at + a.sec - this.todo[0].at) < 2) { const b = this.todo.shift(); a.buf = a.buf.concat(b.buf); a.sec += b.sec; a.pic = b.pic || a.pic; }      // 밀리면 붙여서 보냅니다
-      const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: await packed(a.buf), image: a.pic || "" };
-      try { await this.send(one); this.bad = 0; }
-      catch (e) { try { await sleep(1200); await this.send(one); this.bad = 0; } catch (e2) { this.bad += 1; this.lost?.(e2, this.bad); } }
+      await this.piece(a);
     }
     this.busy = false; this.idle?.();
+  }
+  async piece(a) {
+    const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: await packed(a.buf), image: a.pic || "" }, no = (e) => /\(403/.test(e.message);
+    try { await this.send(one); this.bad = 0; }
+    catch (e) {
+      if (no(e)) return this.halves(a);
+      try { await sleep(1200); await this.send(one); this.bad = 0; } catch (e2) { if (no(e2)) return this.halves(a); this.bad += 1; this.lost?.(e2, this.bad); }
+    }
+  }
+  // AI가 멀쩡한 말을 가끔 거절합니다. 그러면 가운데쯤 조용한 곳에서 나눠 다시 보내고, 그래도 안 되는 몇 초는 크롬이 받아 적은 글로 메웁니다
+  async halves(a) {
+    const n = a.buf.length; if (a.sec <= 5 || n < 6) return this.rough?.(a.at, a.sec);
+    let k = n >> 1, low = Infinity; for (let i = Math.ceil(n * 0.35); i < n * 0.65; i++) { let p = 0; for (const v of a.buf[i]) p += v * v; if (p < low) { low = p; k = i; } }
+    const len = (b) => b.reduce((s, x) => s + x.length, 0) / RATE, x = a.buf.slice(0, k), y = a.buf.slice(k);
+    await this.piece({ at: a.at, sec: len(x), buf: x, pic: a.pic }); await this.piece({ at: a.at + len(x), sec: len(y), buf: y, pic: a.pic });
   }
   async end() {                                  // 끝낼 때 남은 소리까지 받아 적습니다
     this.node.onaudioprocess = null; this.cut();
@@ -174,6 +187,11 @@ function startEars(track, picture, where) {
     if (live !== me) return;
     took(me, d, me.fresh && Date.now() - me.fresh <= 2500);
   });
+  ears.rough = async (at, sec) => {
+    const text = (me.rough || []).filter((r) => r.z > at + 0.5 && r.a < at + sec - 0.5).map((r) => r.text).join(" ");
+    if (live !== me || text.length < 6) return;
+    try { const d = await post(`live/${me.sid}/words`, { text, at, sec, plates: [], screen: "" }); if (live === me) took(me, d, true); } catch { /* 몇 초를 비워 두고 이어 듣습니다 */ }
+  };
   ears.lost = (e, n) => {
     if (live !== me || me.over) return;
     if (n < 3) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });

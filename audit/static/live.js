@@ -198,7 +198,8 @@ function recognize(track, only = false) {                // only: 화면에 글�
   r.onresult = (e) => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript.trim();
+      const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;
+      if (only && e.results[i].isFinal) { if (t) { (me.rough ||= []).push({ a: Math.min(me.roughAt ?? z1 - 4, z1), z: z1, text: t }); if (me.rough.length > 40) me.rough.shift(); } me.roughAt = null; } else if (only) me.roughAt ??= Math.max(0, z1 - 1);      // AI가 놓친 몇 초를 메울 때 씁니다
       if (e.results[i].isFinal && !only) { const z = me.now?.() ?? 0, a = Math.min(me.since ?? z, z); me.since = null; if (t) hear(t, null, undefined, me.now ? [a, Math.max(1, z - a)] : null); } else if (!only || i >= e.results.length - 2) interim += t + " ";
     }
     if (interim.trim()) {

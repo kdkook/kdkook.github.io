@@ -503,9 +503,10 @@ class Flow(unittest.TestCase):
                  dict(who="agency", name="식품의약품안전처장 오유경", text="예산이 확보되면 피해 구제 인력을 늘리는 방안을 검토하겠습니다.")],
                 [dict(who="member", name="", text="검토만 하시면 안 됩니다."), dict(who="other", name="", text="광고입니다")], [dict(who="agency", name="", text="가" * 900)]]
         with mock.patch.object(hearing, "can_hear", return_value=True), mock.patch.object(llm, "ask_json", side_effect=[dict(lines=x, committee="보건복지위원회") for x in said]):
-            send = lambda at: self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "", "at": at, "sec": 20}).json
+            send = lambda at: self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "AAAA", "at": at, "sec": 20}).json
             a, b, c = send(100), send(120), send(140)
         self.assertEqual([x["name"] for x in a["lines"]], ["위원장 박주민", "김영배 위원", "식품의약품안전처장 오유경"])
+        self.assertEqual([hearing.guessed(*x) for x in (("agency", "기상청장 아무개", "기상청"), ("agency", "기상청장", ""), ("member", "김영배 위원", "다음은 김영배 위원님"), ("other", "진행자", ""))], [True, False, False, False])      # 화면도 없고 부른 적도 없는 이름은 짐작입니다
         self.assertEqual(a["lines"][2]["label"], "조건부 검토")
         self.assertEqual([x["name"] for x in b["lines"]], ["김영배 위원"])                     # 이어서 묻는 같은 의원, 광고는 빼기
         self.assertEqual(c["lines"], [])                                                       # 사람이 말할 수 없는 빠르기면 버립니다
@@ -637,7 +638,7 @@ class Flow(unittest.TestCase):
             relay.carry = lambda *_: '{"error": {"code": 429, "why": "ai"}}'
             self.assertTrue(vectors.search("돌발가뭄 감시", "기상청", 2025))                                                # 뜻으로 바꾸는 AI가 잠깐 막히면 낱말로 이어서 찾습니다
             turn, hear = [], [{"type": "input_audio", "input_audio": {"data": "AAAA", "format": "mp3"}}]                  # 소리가 거절되면(403) AI를 끄지 않고 다시 보냅니다
-            relay.carry = lambda *_: turn.append(1) or ('{"choices": [{"message": {"content": "{\\"a\\": 2}"}}], "usage": {}}' if len(turn) == 3 else '{"error": {"code": 403, "why": "ai"}}')
+            relay.carry = lambda *_: turn.append(1) or ('{"choices": [{"message": {"content": "{\\"a\\": 2}"}}], "usage": {}}' if len(turn) == 2 else '{"error": {"code": 403, "why": "ai"}}')
             self.assertEqual((llm.ask_json("s", hear, wait=9), config.PROVIDER), ({"a": 2}, "relay"))
             relay.carry = lambda *_: '{"error": {"code": 429, "why": "cap"}}'
             with self.assertRaises(llm.LLMError):
