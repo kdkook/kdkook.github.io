@@ -130,7 +130,7 @@ function listVideos(d) {
   openPanel();
 }
 async function plan(src) {
-  const d = await post("hearing/look", { video: src.video || "", title: src.title || "" }), box = $("#plan"), first = src.from?.at ?? src.at ?? 0;      // first: 고른 의원의 질의나 링크에 적힌 시각
+  const d = await post("hearing/look", { video: src.video || "", title: src.title || "", marks: src.marks || [] }), box = $("#plan"), first = src.from?.at ?? src.at ?? 0;      // first: 고른 의원의 질의나 링크에 적힌 시각
   planned = { ...src, ...d };
   const agency = el("input", { value: d.agency || (d.kind === "국정감사" ? "" : src.channel || ""), placeholder: "예: 법무부", maxLength: 40, ariaLabel: "기관이나 회의" }), year = el("input", { value: d.year || YEAR(), inputMode: "numeric", maxLength: 4, ariaLabel: "연도" }), past = el("p", { className: "ppast", ariaLive: "polite" });
   const opens = () => (d.start > 60 ? d.start - 3 : 0), skip = el("p", { className: "pskip" }), names = el("div", {});
@@ -148,8 +148,10 @@ async function plan(src) {
     el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), first ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, first - 3))) }, src.from ? `${src.from.name} 위원 질의부터 듣기` : `${clock(first)}부터 듣기`) : d.last ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, d.last - 5))) }, `${clock(d.last)}부터 이어 듣기`) : "", el("button", { type: "button", className: first || d.last ? "" : "primary gold", onclick: () => run(() => go(opens())) }, first || d.last ? "처음부터" : "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), skip, names, past);
   const marked = () => { skip.hidden = !opens() || !!(first || d.last); skip.textContent = `회의가 열리기 전 ${hm(opens())}은 건너뛰고 시작합니다.`; names.replaceChildren(whoFirst(d, (at) => run(() => go(at)))); };
   marked();
-  if (src.video && !d.turns.length && !d.listed) askTimes(src.video).then(async (marks) => {      // 목록에 없는 영상이면 시각표를 받아 와서 채웁니다
-    if (marks.length < 2 || planned?.video !== src.video) return;
+  if (src.video && !src.marks && !d.turns.length && !d.listed) askTimes(src.video).then(async (marks) => {      // 목록에 없는 영상이면 시각표를 받아 와서 채웁니다
+    if (planned?.video !== src.video || !marks.length || $("#plan").hidden) return;
+    if (!planned.title && marks[0][0] === 0 && !agency.value.trim()) return plan({ ...src, title: marks[0][1], marks });      // 링크만 붙여 제목을 모를 때: 시각표의 첫 줄이 제목입니다
+    if (marks.length < 2) return;
     const r = await post("hearing/look", { video: src.video, title: planned.title || "-", marks }); Object.assign(d, { turns: r.turns, start: r.start }); Object.assign(planned, { turns: r.turns, start: r.start, marks }); marked();
   }).catch(() => {});
   for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(() => go(first ? Math.max(0, first - 3) : d.last ? Math.max(0, d.last - 5) : opens())); } };
