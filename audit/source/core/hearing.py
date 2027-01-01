@@ -181,7 +181,7 @@ def listen(s, audio, image, at, sec):
     if names:
         told += "\n지금까지 나온 사람: " + ", ".join(names[-40:])
     user = [{"type": "text", "text": told + "\n\n이 소리를 받아 적으세요." + (" 사진은 이 소리가 나는 동안의 화면입니다." if image else "")},
-            {"type": "input_audio", "input_audio": {"data": audio, "format": "wav"}}]
+            {"type": "input_audio", "input_audio": {"data": audio, "format": "wav" if audio.startswith("UklGR") else "mp3"}}]
     if image:
         user.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image}})
     r = llm.ask_json(SYSTEM + (FREE if free else ""), user, wait=45)

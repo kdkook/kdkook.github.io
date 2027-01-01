@@ -32,7 +32,7 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
     while (this.todo.length) {
       const a = this.todo.shift();
       while (this.todo.length && a.sec + this.todo[0].sec < 28 && Math.abs(a.at + a.sec - this.todo[0].at) < 2) { const b = this.todo.shift(); a.buf = a.buf.concat(b.buf); a.sec += b.sec; a.pic = b.pic || a.pic; }      // 밀리면 붙여서 보냅니다
-      const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: wav(a.buf), image: a.pic || "" };
+      const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: await packed(a.buf), image: a.pic || "" };
       try { await this.send(one); this.bad = 0; }
       catch (e) { try { await sleep(1200); await this.send(one); this.bad = 0; } catch (e2) { this.bad += 1; this.lost?.(e2, this.bad); } }
     }
@@ -44,6 +44,17 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
     this.close();
   }
   close() { this.node.onaudioprocess = null; this.todo = []; if (this.ctx.state !== "closed") this.ctx.close().catch(() => {}); }
+}
+// 소리는 mp3로 줄여서 보냅니다. 열 배쯤 작아져서 느린 인터넷에서도 덜 밀립니다
+let lame = null;
+const lameOn = () => lame ||= new Promise((ok) => document.head.append(el("script", { src: "static/mp3/lame.js", onload: () => ok(true), onerror: () => { lame = null; ok(false); } })));
+async function packed(bufs) {
+  if (!await lameOn() || !window.lamejs) return wav(bufs);
+  const e = new lamejs.Mp3Encoder(1, RATE, 48), out = [], part = (u) => { if (u.length) out.push(new Uint8Array(u.buffer, u.byteOffset, u.length).slice()); };
+  for (const b of bufs) for (let i = 0; i < b.length; i += 11520) part(e.encodeBuffer(Int16Array.from(b.subarray(i, i + 11520), (v) => Math.max(-1, Math.min(1, v)) * 32767)));
+  part(e.flush());
+  let s = ""; for (const u of out) for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+  return btoa(s);
 }
 function wav(bufs) {
   const n = bufs.reduce((s, b) => s + b.length, 0), d = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
@@ -157,7 +168,7 @@ function startEars(track, picture, where) {
   const me = live;
   $("#heardbox").hidden = $("#reelbox").hidden = false;
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
-  try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
+  lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
   const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {
     const d = await post(`live/${me.sid}/listen`, one);
     if (live !== me) return;
