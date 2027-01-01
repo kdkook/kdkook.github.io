@@ -663,9 +663,10 @@ class Flow(unittest.TestCase):
             n = len(sent); vectors.search("가뭄 예보", "기상청", 2025); self.assertEqual(len(sent), n + 1)               # 한 번 바꾼 글은 다시 보내지 않습니다
             relay.carry = lambda *_: '{"error": {"code": 429, "why": "ai"}}'
             self.assertTrue(vectors.search("돌발가뭄 감시", "기상청", 2025))                                                # 뜻으로 바꾸는 AI가 잠깐 막히면 낱말로 이어서 찾습니다
-            turn, hear = [], [{"type": "input_audio", "input_audio": {"data": "AAAA", "format": "mp3"}}]                  # 소리가 거절되면(403) AI를 끄지 않고 다시 보냅니다
-            relay.carry = lambda *_: turn.append(1) or ('{"choices": [{"message": {"content": "{\\"a\\": 2}"}}], "usage": {}}' if len(turn) == 2 else '{"error": {"code": 403, "why": "ai"}}')
-            self.assertEqual((llm.ask_json("s", hear, wait=9), config.PROVIDER), ({"a": 2}, "relay"))
+            relay.carry = lambda *_: '{"error": {"code": 403, "why": "ai"}}'                                              # 소리 하나가 거절돼도(403) AI를 끄지 않습니다. 화면이 나눠서 다시 보냅니다
+            with self.assertRaisesRegex(llm.LLMError, "403"):
+                llm.ask_json("s", "u")
+            self.assertEqual(config.PROVIDER, "relay")
             relay.carry = lambda *_: '{"error": {"code": 429, "why": "cap"}}'
             with self.assertRaises(llm.LLMError):
                 llm.ask_json("s", "u")

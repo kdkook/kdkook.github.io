@@ -2,7 +2,7 @@
 const RATE = 16000;
 class Ears {                                     // 소리를 말이 쉬는 곳에서 끊어 차례대로 넘깁니다
   constructor(track, now, picture, send) {
-    Object.assign(this, { now, picture, send, buf: [], n: 0, still: 0, loud: 0.01, todo: [], busy: false, bad: 0 });
+    Object.assign(this, { now, picture, send, buf: [], n: 0, still: 0, loud: 0.01, todo: [], fly: 0, bad: 0, line: Promise.resolve() });
     this.ctx = new AudioContext({ sampleRate: RATE });
     const src = this.ctx.createMediaStreamSource(new MediaStream([track])), node = this.ctx.createScriptProcessor(4096, 1, 1), mute = this.ctx.createGain();
     mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(this.ctx.destination);
@@ -26,34 +26,36 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
     this.pump();
   }
   drop() { this.buf = []; this.n = 0; this.still = 0; }                                                            // 영상을 옮기면 걸쳐 있던 소리는 버립니다
-  async pump() {
-    if (this.busy) return;
-    this.busy = true;
-    while (this.todo.length) {
+  // 세 토막까지 한꺼번에 듣게 하고, 적는 것은 시각 차례대로 합니다. 하나씩 기다리면 영상보다 점점 늦어집니다
+  pump() {
+    while (this.todo.length && this.fly < 3) {
       const a = this.todo.shift();
-      while (this.todo.length && a.sec + this.todo[0].sec < 28 && Math.abs(a.at + a.sec - this.todo[0].at) < 2) { const b = this.todo.shift(); a.buf = a.buf.concat(b.buf); a.sec += b.sec; a.pic = b.pic || a.pic; }      // 밀리면 붙여서 보냅니다
-      await this.piece(a);
+      while (this.todo.length > 1 && a.sec + this.todo[0].sec < 20 && Math.abs(a.at + a.sec - this.todo[0].at) < 2) { const b = this.todo.shift(); a.buf = a.buf.concat(b.buf); a.sec += b.sec; a.pic = b.pic || a.pic; }      // 그래도 밀리면 붙여서 보냅니다
+      this.fly += 1;
+      const got = this.ask(a).finally(() => { this.fly -= 1; this.pump(); });
+      this.line = this.line.then(async () => { for (const p of await got) await this.write(p); }).catch(() => {});
     }
-    this.busy = false; this.idle?.();
   }
-  async piece(a) {
-    const one = { at: Math.round(a.at * 10) / 10, sec: a.sec, audio: await packed(a.buf), image: a.pic || "" }, no = (e) => /\(403/.test(e.message);
-    try { await this.send(one); this.bad = 0; }
+  // 한 토막을 AI에게. AI가 멀쩡한 말을 가끔 거절하면 가운데쯤 조용한 곳에서 나눠 한꺼번에 다시 보냅니다
+  async ask(a, again = false) {
+    const at = Math.round(a.at * 10) / 10, n = a.buf.length;
+    try { return [{ at, sec: a.sec, ...await this.send({ at, sec: a.sec, audio: await packed(a.buf), image: a.pic || "", raw: true }) }]; }
     catch (e) {
-      if (no(e)) return this.halves(a);
-      try { await sleep(1200); await this.send(one); this.bad = 0; } catch (e2) { if (no(e2)) return this.halves(a); this.bad += 1; this.lost?.(e2, this.bad); }
+      if (!/\(403/.test(e.message)) { if (again) return [{ at, sec: a.sec, err: e }]; await sleep(1200); return this.ask(a, true); }
+      if (a.sec <= 5 || n < 6) return again ? [{ at, sec: a.sec, no: true }] : this.ask(a, true);
+      let k = n >> 1, low = Infinity; for (let i = Math.ceil(n * 0.35); i < n * 0.65; i++) { let p = 0; for (const v of a.buf[i]) p += v * v; if (p < low) { low = p; k = i; } }
+      const len = (b) => b.reduce((s, x) => s + x.length, 0) / RATE, x = a.buf.slice(0, k), y = a.buf.slice(k);
+      return (await Promise.all([this.ask({ at: a.at, sec: len(x), buf: x, pic: a.pic }), this.ask({ at: a.at + len(x), sec: len(y), buf: y, pic: a.pic })])).flat();
     }
   }
-  // AI가 멀쩡한 말을 가끔 거절합니다. 그러면 가운데쯤 조용한 곳에서 나눠 다시 보내고, 그래도 안 되는 몇 초는 크롬이 받아 적은 글로 메웁니다
-  async halves(a) {
-    const n = a.buf.length; if (a.sec <= 5 || n < 6) return this.rough?.(a.at, a.sec);
-    let k = n >> 1, low = Infinity; for (let i = Math.ceil(n * 0.35); i < n * 0.65; i++) { let p = 0; for (const v of a.buf[i]) p += v * v; if (p < low) { low = p; k = i; } }
-    const len = (b) => b.reduce((s, x) => s + x.length, 0) / RATE, x = a.buf.slice(0, k), y = a.buf.slice(k);
-    await this.piece({ at: a.at, sec: len(x), buf: x, pic: a.pic }); await this.piece({ at: a.at + len(x), sec: len(y), buf: y, pic: a.pic });
+  async write(p) {
+    if (p.raw) { this.bad = 0; if (p.raw.length) await this.put(p); }
+    else if (p.no) await this.rough?.(p.at, p.sec);          // 끝내 거절한 몇 초는 크롬이 받아 적은 글로 메웁니다
+    else { this.bad += 1; this.lost?.(p.err, this.bad); }
   }
   async end() {                                  // 끝낼 때 남은 소리까지 받아 적습니다
     this.node.onaudioprocess = null; this.cut();
-    if (this.busy) await Promise.race([new Promise((ok) => { this.idle = ok; }), sleep(40000)]);
+    await Promise.race([(async () => { while (this.todo.length || this.fly) await sleep(150); await this.line; })(), sleep(40000)]);
     this.close();
   }
   close() { this.node.onaudioprocess = null; this.todo = []; if (this.ctx.state !== "closed") this.ctx.close().catch(() => {}); }
@@ -158,7 +160,7 @@ function line(me, l) {
 // 질의가 끝나면 AI가 처음부터 다시 읽고, 뒤에 나온 말을 보고서야 알 수 있는 낱말을 고칩니다. 고친 자리는 밑줄로 보이고 되돌릴 수 있습니다
 function tidyUp(me, z) {
   if (!state.ai || z.end - z.at <= 15) return;
-  me.queue = me.queue.then(() => post(`live/${me.sid}/tidy`, { from: z.at, to: z.end })).then((d) => { if (live === me) d.items.forEach((x) => fixed(me, x)); }).catch(() => {});
+  me.reads = (me.reads || Promise.resolve()).then(() => post(`live/${me.sid}/tidy`, { from: z.at, to: z.end })).then((d) => { if (live === me) d.items.forEach((x) => fixed(me, x)); }).catch(() => {});
 }
 function fixed(me, x, back = false) {
   const swap = (t) => (back ? t.replaceAll(x.new, x.old) : t.replaceAll(x.old, x.new)), li = [...$("#heard").children].find((n) => +n.dataset.at === x.at);
@@ -205,11 +207,8 @@ function startEars(track, picture, where) {
   $("#heardbox").hidden = $("#reelbox").hidden = false; if (me.blocks?.length) drawHeard(me, { blocks: me.blocks });      // 전에 듣던 국감이면 그때까지의 시간표부터 보여 줍니다
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
-  const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {
-    const d = await post(`live/${me.sid}/listen`, one);
-    if (live !== me) return;
-    took(me, d);
-  });
+  const ears = me.ears = new Ears(track, () => me.now(), picture, (one) => post(`live/${me.sid}/listen`, one));
+  ears.put = async (p) => { if (live !== me) return; const d = await post(`live/${me.sid}/put`, { at: p.at, sec: p.sec, raw: p.raw }); if (live === me) took(me, d); };
   ears.rough = async (at, sec) => {
     const text = (me.rough || []).filter((r) => r.z > at + 0.5 && r.a < at + sec - 0.5).map((r) => r.text).join(" ");
     if (live !== me || text.length < 6) return;
@@ -231,7 +230,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 40 ? z : null); seeHeard(me, b); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
   }, 500);
 }
 async function opening(node, hint, h) {

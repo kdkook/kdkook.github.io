@@ -182,6 +182,11 @@ def guessed(who, name, heard):
 
 def listen(s, audio, image, at, sec):
     """몇 초 분량의 소리를 받아 적어 [초, 누가, 이름, 말]로 돌려줍니다."""
+    return put(s, listen_raw(s, audio, image, sec), at, sec)
+
+
+def listen_raw(s, audio, image, sec):
+    """AI가 듣는 부분만. 여러 토막을 한꺼번에 들을 수 있게, 기록은 아직 건드리지 않습니다."""
     if not can_hear():
         raise ValueError("지금 연결된 AI는 소리를 듣지 못해요. 낱말로만 듣습니다.")
     if len(audio) > 3_000_000 or len(image or "") > 1_500_000 or not re.fullmatch(r"[A-Za-z0-9+/=]+", audio or "") or image and not re.fullmatch(r"[A-Za-z0-9+/=]+", image):
@@ -208,14 +213,24 @@ def listen(s, audio, image, at, sec):
     if com and not s.committee and s.hid:
         s.committee = com
         db.run("UPDATE hearings SET committee=? WHERE id=?", com, s.hid)
+    heard = told + " ".join(str(y["text"]) for y in rows)
+    out = []
+    for x in rows:
+        name = tidy(x["who"], x.get("name"))
+        if not image and guessed(x["who"], name, heard):
+            name = "위원장" if x["who"] == "chair" else name.rsplit(" ", 1)[0] if x["who"] == "agency" else ""      # 화면도 없고 부른 적도 없는 이름은 AI가 짐작한 것이라 적지 않습니다
+        out.append(dict(who=x["who"], name=name, text=str(x["text"])))
+    return out
+
+
+def put(s, rows, at, sec):
+    """AI가 들은 것을 시각 차례대로 기록에 넣습니다."""
     total, t, out = sum(len(str(x["text"])) for x in rows) or 1, at, []
     for x in rows:
         text, who = re.sub(r"\s+", " ", str(x["text"])).strip()[:1200], x["who"]
         if out and flat(out[-1][3]) == flat(text) and len(flat(text)) > 8:               # 같은 말을 되풀이해 적은 줄
             continue
-        name = tidy(who, x.get("name"))
-        if not image and guessed(who, name, told + " ".join(str(y["text"]) for y in rows)):
-            name = "위원장" if who == "chair" else name.rsplit(" ", 1)[0] if who == "agency" else ""      # 화면도 없고 부른 적도 없는 이름은 AI가 짐작한 것이라 적지 않습니다
+        name = str(x.get("name") or "")[:30]
         prev = (out or s.rows or [None])[-1]
         if not name and prev and prev[1] == who and t - prev[0] < 40:                    # 이어서 말하는 중
             name = prev[2]

@@ -192,7 +192,17 @@ def live_listen(sid):
     """영상 소리 몇 초와 그때의 화면 한 장. 받아 적은 말을 한 줄씩 보통 때와 똑같이 판정합니다."""
     b, s = request.get_json(force=True), live.get(sid)
     at, sec = float(b.get("at") or 0), min(60.0, max(0.5, float(b.get("sec") or 0)))
+    if b.get("raw"):                               # 여러 토막을 한꺼번에 듣고, 적는 것은 /put 이 차례대로 합니다
+        return jsonify(raw=hearing.listen_raw(s, str(b.get("audio") or ""), str(b.get("image") or ""), sec))
     return heard(s, hearing.listen(s, str(b.get("audio") or ""), str(b.get("image") or ""), at, sec))
+
+
+@app.post("/api/live/<sid>/put")
+def live_put(sid):
+    """들은 토막을 시각 차례대로 적습니다."""
+    b, s = request.get_json(force=True), live.get(sid)
+    rows = [x for x in (b.get("raw") or [])[:60] if isinstance(x, dict) and x.get("who") in ("member", "agency", "chair", "other") and str(x.get("text") or "").strip()]
+    return heard(s, hearing.put(s, rows, float(b.get("at") or 0), min(60.0, max(0.5, float(b.get("sec") or 0)))))
 
 
 @app.post("/api/live/<sid>/words")

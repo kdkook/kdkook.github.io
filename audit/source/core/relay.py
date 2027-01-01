@@ -29,10 +29,6 @@ def obj(x):
     return Obj({k: obj(v) for k, v in x.items()}) if isinstance(x, dict) else [obj(v) for v in x] if isinstance(x, list) else x
 
 
-def sound(messages):
-    return any(isinstance(m.get("content"), list) and any(p.get("type") == "input_audio" for p in m["content"]) for m in messages)
-
-
 def carry(text, wait):
     """중계소에 글을 보내고 답을 받습니다. 주소로 여는 버전은 이 함수만 브라우저의 통신으로 바꿉니다."""
     q = urllib.request.Request(config.RELAY, text.encode(), {"Content-Type": "text/plain;charset=utf-8"})
@@ -62,20 +58,11 @@ class Client:
 
     def create(self, **kw):
         what = dict(ask={k: kw[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in kw})
-        r = obj(self.again(what) if sound(kw["messages"]) else self.send(what))
+        r = obj(self.send(what))
         for c in r.choices:
             m = c["message"]
             m.model_dump = lambda m=m, **_: {k: v for k, v in m.items() if v is not None}
         return r
-
-    def again(self, what):
-        """멀쩡한 말도 AI 회사가 가끔 거절합니다(403). 한 번 더 보내 보고, 그래도 안 되면 화면 쪽(static/ears.js)이 반으로 나눠 보냅니다."""
-        try:
-            return self.send(what)
-        except Refused as e:
-            if e.status_code != 403:
-                raise
-        return self.send(what)
 
     def send(self, what):
         return self.read(carry(json.dumps(dict(v=VISITOR, **what), ensure_ascii=False), self.wait))
@@ -84,7 +71,7 @@ class Client:
         r = json.loads(text)
         if r.get("error"):
             e = r["error"]
-            if e.get("why") in ("cap", "off") or e.get("code") in (401, 402):
+            if e.get("why") in ("cap", "off") or e.get("code") in (401, 402):          # 403은 그 소리 하나를 거절한 것이라 AI를 끄지 않습니다. 화면 쪽(static/ears.js)이 나눠서 다시 보냅니다
                 config.use(None)
             raise Refused(e.get("code") or 500, e.get("why") or "")
         return r

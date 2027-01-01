@@ -6,9 +6,9 @@ async function seeLoad(me, agency, year) {
 }
 // 지금 질의하는 의원 아래에 다섯 가지를 놓고, 나온 것에 불을 켭니다
 function drawFive(me, b) {
-  const box = $("#five"), l = b ? (me.see || []).filter((e) => e.who === b.who && e.ok !== 0 && me.seenIds?.has(e.id) && e.sec >= b.at - 2 && e.sec <= b.end + 2) : [], key = b ? b.who + b.turn + l.map((e) => e.id).join() : "";
+  const box = $("#five"), l = b ? (me.see || []).filter((e) => e.who === b.who && e.ok !== 0 && me.seenIds?.has(e.id) && e.sec >= b.at - 2 && e.sec <= b.end + 2) : [], read = b && me.any ? me.read?.[b.who + b.turn] : "", key = b ? b.who + b.turn + l.map((e) => e.id).join() + read : "";
   box.hidden = !b || !FIVE?.length; if (me.fiveKey === key || !FIVE?.length) return; me.fiveKey = key;
-  box.replaceChildren(el("span", {}, "이 질의에 들어 있는 것"), ...FIVE.map((k) => el("i", { className: l.some((e) => e.kind === k) ? "on" : "" }, k)));
+  box.replaceChildren(el("span", {}, "이 질의에 들어 있는 것"), ...FIVE.map((k) => el("i", { className: l.some((e) => e.kind === k) ? "on" : "" }, k)), !l.length && read ? el("small", {}, read === "no" ? "읽어 봤지만 아직 또렷한 것이 없습니다" : "AI가 읽는 중입니다") : "");
 }
 function seeRow(me, e) {
   const li = el("li", { className: "own see" }), off = () => { li.classList.toggle("off", e.ok === 0); b.textContent = e.ok === 0 ? "되돌리기" : "아니에요"; me.fiveKey = null; };
@@ -24,7 +24,8 @@ function seeNow(me, b, t) {
 // 직접 듣는 국감: 질의를 1분쯤 들었을 때부터 나눠 읽고, 끝나면 한 번 더 읽습니다. 그래서 묻는 동안 불이 켜집니다
 function seeAsk(me, b) {
   if (b.end - b.at <= 25 || /모르는/.test(b.who)) return;
-  me.queue = me.queue.then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => {});
+  const key = b.who + b.turn; (me.read ||= {})[key] ||= "go";          // 불이 안 켜질 때, 아직 안 읽은 것인지 읽었는데 없는 것인지 알려 줍니다
+  me.reads = (me.reads || Promise.resolve()).then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; me.read[key] = "no"; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => {});
 }
 function seeHeard(me, b) {
   if (!me.see) {                                         // 전에 듣던 국감이면 그때 찾은 것부터 이어 갑니다

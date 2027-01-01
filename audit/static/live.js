@@ -265,7 +265,7 @@ async function finish() {
   if (!live || live.over) return;
   const me = live;
   if (me.ears) { $("#stop").disabled = true; $("#now").textContent = "마지막 말까지 받아 적는 중입니다."; try { me.player?.pauseVideo?.(); } catch {} document.querySelector("#media video")?.pause(); await me.ears.end(); me.ears = null; $("#stop").disabled = false; }
-  seeLast(me); await me.queue;
+  seeLast(me); await me.queue; await me.reads;
   if (live !== me) return;
   quiet();
   me.cur = null; drawPast(); count(me);
