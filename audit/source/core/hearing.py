@@ -205,6 +205,10 @@ def listen_raw(s, audio, image, sec, at=None):
     names = sorted({r[2] for r in s.rows if r[2]})
     if names:
         told += "\n지금까지 나온 사람: " + ", ".join(names[-40:])
+    heard = told
+    team = turns.roster(s.committee or s.title) if s.kind in ("국정감사", "회의") else ()
+    if team:
+        told += "\n이 위원회 의원(부른 이름의 소리가 비슷하면 이 이름으로 적고, 부르지 않았으면 쓰지 마세요): " + ", ".join(team)
     user = [{"type": "text", "text": told + "\n\n이 소리를 받아 적으세요." + (" 사진은 이 소리가 나는 동안의 화면입니다." if image else "")},
             {"type": "input_audio", "input_audio": {"data": audio, "format": "wav" if audio.startswith("UklGR") else "mp3"}}]
     if image:
@@ -217,7 +221,7 @@ def listen_raw(s, audio, image, sec, at=None):
     if com and not s.committee and s.hid:
         s.committee = com
         db.run("UPDATE hearings SET committee=? WHERE id=?", com, s.hid)
-    heard = told + " ".join(str(y["text"]) for y in rows)
+    heard += " ".join(str(y["text"]) for y in rows)
     out = []
     for x in rows:
         name = tidy(x["who"], x.get("name"))

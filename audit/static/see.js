@@ -13,7 +13,7 @@ function drawFive(me, b) {
 function seeRow(me, e) {
   const li = el("li", { className: "own see" }), off = () => { li.classList.toggle("off", e.ok === 0); b.textContent = e.ok === 0 ? "되돌리기" : "아니에요"; me.fiveKey = null; };
   const b = el("button", { type: "button", className: "undo", onclick: async () => { const ok = e.ok === 0 ? null : false; try { await post(`eyes/${e.id}`, { ok }); e.ok = ok === false ? 0 : null; off(); } catch (x) { fail(x); } } });
-  li.append(el("p", { className: "at" }, me.seek ? el("button", { type: "button", title: "이 자리 다시 보기", onclick: () => me.seek(Math.max(0, e.sec - 3)) }, clock(e.sec)) : clock(e.sec), el("span", {}, e.kind), `${short(e.who)} 질의`, b), el("b", {}, e.quote));
+  li.append(el("p", { className: "at" }, me.seek ? el("button", { type: "button", title: "이 자리 다시 보기", onclick: () => me.seek(Math.max(0, e.sec - 3)) }, stamp(me, e.sec)) : stamp(me, e.sec), el("span", {}, e.kind), `${short(e.who)} 질의`, b), el("b", {}, e.quote));
   e.node = li; off(); $("#log").prepend(li);
 }
 // 예시 국감: 그 말이 끝날 때쯤 한 줄 적습니다
@@ -34,13 +34,14 @@ function seeHeard(me, b) {
   }
   const was = me.seeOn, z = me.blocks?.at(-1);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
   if (z) {
-    if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); } me.seeNext = 40; }
+    if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); digestAsk(me, was); } me.seeNext = 40; }
     me.seeOn = { who: z.who, turn: z.turn, at: z.at, end: z.end };
+    if (me.now() - z.end > 45) digestAsk(me, me.seeOn);                                         // 정회나 진행 발언으로 조용해지면 다음 의원을 기다리지 않고 적습니다
     if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 75; seeAsk(me, me.seeOn); }
   }
   drawFive(me, b);
 }
-const seeLast = (me) => { if (me.any && me.seeOn) { tidyUp(me, me.seeOn); seeAsk(me, me.seeOn); me.seeOn = null; } };      // 끝낼 때 마지막 질의까지
+const seeLast = (me) => { if (me.any && me.seeOn) { tidyUp(me, me.seeOn); seeAsk(me, me.seeOn); digestAsk(me, me.seeOn); me.seeOn = null; } };      // 끝낼 때 마지막 질의까지
 
 /* ---------- 모니터 연습: 실제 국감의 말을 듣고, 무엇이 들어 있는지 직접 고릅니다 ---------- */
 async function learn() {

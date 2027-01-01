@@ -436,6 +436,37 @@ class Flow(unittest.TestCase):
         self.assertEqual(hearing.put(s, [dict(who="member", name="조배숙 위원", text="제가 묻겠습니다")], 16950, 5)[0][2], "조배숙 위원")      # 화면이나 말에 나온 이름이 먼저입니다
         self.assertEqual(hearing.put(s, [dict(who="agency", name="", text="검토하겠습니다")], 16960, 5)[0][2], "")
 
+    def test_g_live_board(self):
+        """생중계: 위원회 의원 명단, 질의가 끝나면 한 줄 요지, 방송이 끝난 뒤 놓친 의원."""
+        from unittest import mock
+        from core import config, digest, hearing, llm, turns
+        team = turns.roster("법제사법위원회")
+        self.assertTrue(15 <= len(team) <= 22 and "박지원" in team and "박수민" not in team)
+        self.assertTrue(len(turns.roster("외교통일위원회")) >= 15)
+        self.assertEqual(turns.roster(""), ())
+        r = self.c.post("/api/live/start", json={"hearing": True, "agency": "시험부", "year": 2026, "video": "bbbbbbbbbbb", "title": "[국회방송 생중계] 2026년 국정감사 법사위 - 시험부", "committee": "법제사법위원회"}).json
+        self.assertEqual((r["roster"], r["digests"]), (list(team), []))
+        put = lambda at, *rows: self.c.post(f"/api/live/{r['sid']}/put", json={"at": at, "sec": 20, "raw": [dict(who=a, name=n, text=t) for a, n, t in rows]})
+        put(0, ("chair", "위원장", "다음은 박지원 위원님 질의해 주십시오"), ("member", "박지원 위원", "상담 예산 120억 원 가운데 절반도 쓰지 못했습니다 창구를 합칠 것을 제안합니다"))
+        put(20, ("agency", "시험부장관", "올해 12월까지 창구를 합치겠습니다"))
+        go = lambda: self.c.post(f"/api/live/{r['sid']}/digest", json={"from": 0, "to": 40}).json["item"]
+        say = lambda text, quote: mock.patch.object(llm, "ask_json", return_value=dict(text=text, quote=quote))
+        with mock.patch.object(config, "PROVIDER", "x"):
+            with say("예산 120억 원을 절반도 못 썼다고 지적함", "절반도 쓰지 못했습니다"):
+                d = go()
+                self.assertEqual((d["who"], d["said"], d["text"]), ("박지원 위원", False, "예산 120억 원을 절반도 못 썼다고 지적함"))
+            for bad in (("예산 300억 원을 못 썼다고 지적함", "절반도 쓰지 못했습니다"), ("예산을 지적함", "지어낸 말입니다")):           # 숫자나 근거가 원문에 없으면 의원이 한 말을 그대로
+                with say(*bad):
+                    d = go()
+                    self.assertTrue(d["said"] and "120억" in d["text"])
+        rep = self.c.get("/api/report?agency=시험부&year=2026").json
+        self.assertEqual((len(rep["digests"]), rep["left"]), (1, []))
+        left = self.c.post("/api/report/left", json={"agency": "시험부", "year": 2026, "marks": {"bbbbbbbbbbb": [[0, "x"], [100, "박지원 위원 질의"], [500, "김용민 위원 질의"]]}}).json["left"]
+        self.assertEqual([t["name"] for t in left], ["김용민"])
+        self.c.delete("/api/hearing?agency=시험부&year=2026")
+        from core import db
+        self.assertEqual(db.rows("SELECT * FROM digests"), [])                                         # 받아 적은 글을 지우면 요지도 지워집니다
+
     def test_g_turns_left(self):
         """한 사람만 들은 국감의 보고서에는 아직 듣지 않은 의원이 남습니다."""
         from core import turns

@@ -29,6 +29,18 @@ function progress() {
 const part = (k, title, note, ...kids) => el("section", { className: "part", id: "r-" + k }, el("h3", {}, title), note ? el("p", { className: "rnote" }, note) : "", ...kids);
 const share = (b, spans) => spans.reduce((s, [a, z]) => s + Math.max(0, Math.min(z, b.end) - Math.max(a, b.at)), 0) / Math.max(1, b.end - b.at);
 
+// 아직 듣지 않은 의원. 생중계로 들은 국감은 방송이 끝나고 국회방송이 시각을 적으면 그때 나옵니다
+function leftBox() {
+  const box = el("div", { className: "leftwho" }), a = rep.agency, y = rep.year, draw = (l) => box.replaceChildren(el("h4", {}, `아직 듣지 않은 의원 ${l.length}명`), el("p", {}, ...l.map((t) => el("button", { type: "button", title: `${clock(t.at)}부터 듣기`, onclick: () => run(() => { $("#report").hidden = true; home(); return plan({ video: t.video, title: t.title, from: t, back: () => showReport(a, y), go: (h, at) => playYouTube(h, at) }); }) }, t.name))));
+  if (!rep.heard) return "";
+  if (rep.left?.length) draw(rep.left);
+  else if (rep.left && rep.videos?.some((v) => v.id)) (async () => {
+    const marks = {}; for (const v of rep.videos) if (v.id) { const m = await askTimes(v.id); if (m.length > 1) marks[v.id] = m; }
+    if (Object.keys(marks).length) { const d = await post("report/left", { agency: a, year: y, marks }); if (d.left.length) draw(d.left); }
+    else if (!rep.listed) box.replaceChildren(el("p", { className: "rnote" }, "생중계로 들었으면, 방송이 끝나고 국회방송이 영상에 시각을 적은 뒤에 놓친 의원이 여기에 나옵니다."));
+  })().catch(() => {});
+  return box;
+}
 function timePart() {
   const spans = rep.mine.watched || [], max = Math.max(1, ...rep.members.map((m) => m.total || 0));
   if (!rep.real && !rep.heard) return part("time", "의원별 질의 시간", "이 기록에는 말한 사람과 시각이 함께 있지 않아 비워 두었습니다.");
@@ -39,7 +51,7 @@ function timePart() {
     el("div", { className: "times" }, ...rep.members.map((m) => {
       const bar = el("div", { className: "tbar" }, ...m.turns.map((b) => { const n = el("button", { type: "button", title: `${b.turn}차 ${spoke(b.end - b.at)}, ${b.clock}부터`, onclick: () => openAt(b.at + 3) }), i = el("i"); n.style.width = (b.end - b.at) / max * 100 + "%"; i.style.width = b.ask / (b.end - b.at) * 100 + "%"; n.append(i); return n; }));
       return el("div", { className: "trow" }, el("b", { className: rep.real && m.turns.some((b) => share(b, spans) >= 0.5) ? "saw" : "" }, short(m.who)), bar, el("span", {}, spoke(m.total)), el("small", {}, m.turns.map((b) => spoke(b.end - b.at).replace(/ 0/, " ")).join(" + ")));
-    })), rep.left?.length ? el("div", { className: "leftwho" }, el("h4", {}, `아직 듣지 않은 의원 ${rep.left.length}명`), el("p", {}, ...rep.left.map((t) => el("button", { type: "button", title: `${clock(t.at)}부터 듣기`, onclick: () => run(() => { const a = rep.agency, y = rep.year; $("#report").hidden = true; home(); return plan({ video: t.video, title: t.title, from: t, back: () => showReport(a, y), go: (h, at) => playYouTube(h, at) }); }) }, t.name)))) : "");
+    })), leftBox());
 }
 function issuePart() {
   rep.mine.issues = [...(rep.mine.issues || []), {}, {}, {}, {}, {}].slice(0, 5);
@@ -59,13 +71,17 @@ function seenBox(m) {
   };
   draw(); return box;
 }
+function kept(m) {                                       // 보는 동안 적힌 요지를 빈칸에 넣습니다
+  const l = (rep.digests || []).filter((d) => d.who === m.who && !d.said); if (!l.length) return "";
+  return el("button", { type: "button", className: "link", onclick: (e) => { const t = e.currentTarget.parentNode.querySelector("textarea"); t.value = rep.mine.gist[m.who] = [rep.mine.gist[m.who], ...l.map((d) => d.text)].filter(Boolean).join("\n"); saveReport(); e.currentTarget.remove(); } }, "보는 동안 적힌 요지 넣기");
+}
 function askPart() {
   rep.mine.gist ||= {};
   const row = (m) => {
     const box = field(rep.mine.gist, m.who, { placeholder: "질의 요지를 내 말로 적으세요", ariaLabel: `${m.who} 질의 요지`, rows: 3 });
     const ai = rep.ai ? el("button", { type: "button", className: "link", onclick: async () => { ai.disabled = true; ai.textContent = "원문을 읽는 중입니다"; try { box.value = rep.mine.gist[m.who] = (await post("report/gist", { agency: rep.agency, year: rep.year, who: m.who })).text; saveReport(); ai.textContent = "초안입니다. 고쳐 쓰세요"; } catch (e) { ai.textContent = e.message; } ai.disabled = false; } }, "AI 초안 받기") : "";
     return el("article", { className: "arow" }, el("div", {}, el("h4", {}, short(m.who)), el("p", { className: "terms" }, m.words.join(", "))),
-      el("div", {}, ...m.says.filter((x) => !found(m).some((e) => flat(e.quote).includes(flat(x.text).slice(0, 20)))).slice(0, found(m).length ? 2 : 9).map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`)), seenBox(m)), el("div", {}, box, ai));
+      el("div", {}, ...m.says.filter((x) => !found(m).some((e) => flat(e.quote).includes(flat(x.text).slice(0, 20)))).slice(0, found(m).length ? 2 : 9).map((s) => el("p", { className: "quote" }, go(s.at), ` ${s.text}`)), seenBox(m)), el("div", {}, box, kept(m), ai));
   };
   const list = el("div", {}, ...rep.members.slice(0, 5).map(row)), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...rep.members.slice(5).map(row)); more.remove(); } }, `나머지 의원 ${rep.members.length - 5}명 보기`);
   const all = rep.ai && rep.members.length ? el("button", { type: "button", className: "moreline", onclick: async () => {       // 빈칸만 채웁니다. 이미 적은 것은 건드리지 않습니다

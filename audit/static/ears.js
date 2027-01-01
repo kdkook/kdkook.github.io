@@ -163,7 +163,7 @@ function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").class
 
 /* ---------- 듣기 ---------- */
 function line(me, l) {
-  const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, clock(l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: "위원장", other: "진행" }[l.who]), el("span", {}, l.text));
+  const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, stamp(me, l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: "위원장", other: "진행" }[l.who]), el("span", {}, l.text));
   li.dataset.at = l.at; $("#heard").prepend(li); while ($("#heard").children.length > 40) $("#heard").lastChild.remove();
 }
 // 질의가 끝나면 AI가 처음부터 다시 읽고, 뒤에 나온 말을 보고서야 알 수 있는 낱말을 고칩니다. 고친 자리는 밑줄로 보이고 되돌릴 수 있습니다
@@ -181,11 +181,11 @@ function fixed(me, x, back = false) {
   span.replaceChildren(a, ...rest.flatMap((t) => [el("u", { title: `‘${x.old}’로 들렸지만 앞뒤 말을 보고 고쳤습니다` }, x.new), t]), " ", el("button", { type: "button", className: "link", onclick: async () => { try { const d = await post(`live/${me.sid}/tidy`, { undo: true, at: x.at, old: x.old, new: x.new }); d.items.filter(Boolean).forEach((y) => fixed(me, { ...x, text: y.text }, true)); } catch (e) { fail(e); } } }, `‘${x.old}’로 되돌리기`));
 }
 function drawHeard(me, d) {
-  if (d.committee) me.committee = d.committee;
+  if (d.committee) me.committee = d.committee; if (d.roster?.length) me.roster = d.roster;
   me.blocks = d.blocks;
   if (d.cost) $("#cost").textContent = `지금까지 AI 비용 약 ${d.cost < 0.01 ? "0.01달러 아래" : d.cost.toFixed(2) + "달러"}`;
   if (me.blocks.length || me.turns?.length) {
-    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.length?.() || me.turns?.length || 0;
+    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.air ? 0 : me.length?.() || me.turns?.length || 0;
     me.reel = new Reel($("#reel"), { blocks: me.blocks, ahead: me.turns, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
     me.reel.dots(me.log); me.reel.move(me.now());
   }
@@ -232,7 +232,8 @@ function startEars(track, picture, where) {
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다
   const whole = () => { $("#reelbox").hidden = false; drawHeard(me, { blocks: me.blocks || [] }); me.wide = me.length?.() || 0; };
-  if (me.turns?.length) whole();                                                                // 시각표가 있으면 하루 전체가 처음부터 보입니다
+  if (me.turns?.length || me.roster?.length) $("#reelbox").hidden = false;                      // 명단이 있으면 한 사람도 말하기 전부터 누가 남았는지 보입니다
+  pastDraw(me); if (me.turns?.length) whole();                                                                // 시각표가 있으면 하루 전체가 처음부터 보입니다
   me.timer = setInterval(() => {
     if (live !== me || me.over) return;
     const t = me.now(); if (me.turns?.length && !me.wide && me.length?.()) whole();             // 영상 길이를 알게 되면 그 길이에 맞춰 다시 그립니다
@@ -241,14 +242,14 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = clock(t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
   }, 500);
 }
 async function opening(node, hint, h) {
   await begin(node, hint, true, h);
-  Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [] });
+  Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [], past2: live.digests || [] }); $("#roll").hidden = $("#gone").hidden = true;
   $("#heard").replaceChildren(); $("#cost").textContent = ""; $("#reel").replaceChildren(); $("#heardbox").hidden = true; $("#reelbox").hidden = true;
-  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
+  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("button", { type: "button", id: "onlive", hidden: true }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
   return live;
 }
 async function playYouTube(h, at = 0) {

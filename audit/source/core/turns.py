@@ -60,10 +60,23 @@ def left(hearings, done):
     """이 국감에서 질의했는데 아직 듣지 않은 의원과, 그 의원의 첫 질의가 있는 자리"""
     out = {}
     for h in hearings:
-        for t in of(h["video"])["turns"]:
+        for t in of(h["video"], h.get("marks"))["turns"]:
             if t["ask"] and t["name"] + " 위원" not in done and t["name"] not in out:
                 out[t["name"]] = dict(name=t["name"], at=t["at"], video=h["video"], title=h["title"])
     return list(out.values())
+
+
+@functools.lru_cache(maxsize=64)
+def roster(committee):
+    """그 위원회에서 2026년 국정감사에 질의한 의원들. 생중계에는 시각표가 없으므로, 누가 아직 안 했는지는 이 명단으로 봅니다."""
+    com = videos._com(committee or "")
+    seen = {}
+    for name, rows in people().items():
+        n = len({r["video"] for r in rows if r["com"] in (com, videos.SAME.get(com))}) if com else 0
+        if n:
+            seen[name] = n
+    often = [n for n, c in seen.items() if c >= 3]                       # 하루만 대신 나온 의원은 뺍니다. 국감이 며칠뿐인 위원회는 모두 적습니다
+    return tuple(sorted(often if len(often) >= 8 else seen))
 
 
 def near(turns, at, sec=0):

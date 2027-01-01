@@ -1,0 +1,44 @@
+// 생중계를 보는 동안: 의원 명단판, 지나간 질의, 실제 시각. 시각표가 없는 생중계에서 그 자리에서 채워집니다
+const dayTime = (ms) => { const d = new Date(ms), h = d.getHours(); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const stamp = (me, t) => (me.air && me.edge !== undefined ? dayTime((t + (me.base || 0) + me.edge) * 1000) : clock(t));      // 생중계는 영상의 몇 초가 아니라 지금 몇 시인지가 필요합니다
+const mins = (s) => (s < 60 ? `${Math.max(1, Math.round(s))}초` : `${Math.floor(s / 60)}분${s % 60 >= 30 && s < 600 ? " 30초" : ""}`);
+
+// 생중계인지, 방송보다 얼마나 늦게 보고 있는지. 멈췄다 틀면 늦어지므로 한 번에 지금으로 돌아갑니다
+function airNow(me) {
+  const p = me.player; if (!p?.getVideoData) return;
+  if (!me.air) { if (!p.getVideoData()?.isLive || p.getPlayerState?.() !== 1) return; me.air = true; }
+  const gap = Date.now() / 1000 - p.getCurrentTime(); if (p.getPlayerState?.() === 1) me.edge = Math.min(me.edge ?? gap, gap);
+  if (me.edge === undefined) return;
+  const late = Math.round(gap - me.edge), b = $("#onlive"); if (!b) return;
+  b.hidden = false; b.disabled = late < 15; b.textContent = late < 15 ? "생중계" : `${mins(late)} 늦음, 지금으로`;
+  b.onclick = () => { p.seekTo(Date.now() / 1000 - me.edge + 5, true); p.playVideo?.(); };
+}
+/* ---------- 의원 명단판 ---------- */
+function rollDraw(me) {
+  const box = $("#roll"); if (!box || !me.any) return;
+  const by = new Map(); for (const b of me.blocks || []) if (!/모르는/.test(b.who)) { const n = short(b.who), o = by.get(n) || { n: 0, sec: 0, at: b.at }; o.n++; o.sec += b.end - b.at; o.last = b.at; by.set(n, o); }
+  const due = new Map((me.turns || []).filter((t) => t.ask).map((t) => [t.name, t])), names = [...new Set([...(due.size ? [...due.keys()] : me.roster || []), ...by.keys()])];
+  box.hidden = names.length < 2; if (box.hidden) return;
+  if (!due.size) names.sort((a, b) => a.localeCompare(b, "ko"));
+  const z = me.blocks?.at(-1), now = z && !/모르는/.test(z.who) && me.now() - z.end < 60 ? short(z.who) : "", key = JSON.stringify([names, [...by], now]); if (key === me.rollKey) return; me.rollKey = key;
+  box.replaceChildren(el("h2", {}, "질의한 의원 ", el("b", {}, `${by.size}명`), el("small", {}, ` / ${names.length}명`)), el("div", {}, ...names.map((n) => {
+    const o = by.get(n), t = due.get(n), at = o ? o.last : t?.at;
+    return el("button", { type: "button", className: n === now ? "now" : o ? "done" : "", disabled: at === undefined || !me.seek, title: n === now ? "지금 질의하고 있습니다" : o ? `${o.n}번, 모두 ${spoke(o.sec)}` : t ? `${clock(t.at)}로 가기` : "아직 질의하지 않았습니다", onclick: () => me.seek?.(Math.max(0, at - 3)) }, el("b", {}, n), el("i", {}, n === now ? "질의 중" : o ? `${mins(o.sec)}${o.n > 1 ? `, ${o.n}번` : ""}` : ""));
+  })));
+}
+/* ---------- 지나간 질의: 자리를 비웠다 와도, 늦게 들어와도 여기서 봅니다 ---------- */
+function digestAsk(me, z) {
+  if (z.end - z.at <= 25 || /모르는/.test(z.who)) return;
+  const l = (me.past2 ||= []), old = l.find((x) => x.who === z.who && x.at < z.end && x.end > z.at); if (old && z.end - old.end < 20) return;      // 이미 적은 질의가 더 이어졌을 때만 다시 적습니다
+  const d = old || { who: z.who }; Object.assign(d, { at: z.at, end: z.end, wait: !old }); if (!old) l.push(d); pastDraw(me);
+  me.reads = (me.reads || Promise.resolve()).then(() => post(`live/${me.sid}/digest`, { from: z.at, to: z.end })).then((r) => { Object.assign(d, r.item || {}, { wait: false }); }).catch(() => { d.wait = false; }).then(() => { if (live === me) pastDraw(me); });
+}
+const kindsOf = (me, d) => [...new Set((me.see || []).filter((e) => e.who === d.who && e.ok !== 0 && e.sec >= d.at - 2 && e.sec <= d.end + 2).map((e) => e.kind))];
+function pastDraw(me) {
+  const box = $("#gone"), l = (me.past2 || []).filter((d) => d.wait || d.text); if (!box) return;
+  box.hidden = !l.length; if (box.hidden) return;
+  const copy = el("button", { type: "button", className: "link", onclick: async () => { try { await navigator.clipboard.writeText(shareText(me, l)); copy.textContent = "복사했습니다"; } catch { copy.textContent = "복사하지 못했습니다"; } setTimeout(() => { copy.textContent = "단톡방에 보낼 글 복사"; }, 2500); } }, "단톡방에 보낼 글 복사");
+  box.replaceChildren(el("h2", {}, "지나간 질의 ", copy), el("ol", {}, ...[...l].reverse().map((d) => el("li", {}, el("button", { type: "button", disabled: !me.seek, title: "이 질의 다시 보기", onclick: () => me.seek?.(Math.max(0, d.at - 3)) }, stamp(me, d.at)), el("b", {}, short(d.who), el("small", {}, mins(d.end - d.at))),
+    el("p", {}, d.wait ? el("span", { className: "wait" }, "요지를 적는 중입니다") : d.said ? `“${d.text}”` : d.text, ...kindsOf(me, d).map((k) => el("i", {}, k)), d.label ? el("i", { className: "t-" + word(d.label) }, `답변: ${d.label}`) : "")))));
+}
+const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상" ? "" : " " + (me.kind || "국정감사")}] 지나간 질의 ${l.length}건`, ...l.filter((d) => d.text).map((d) => `${stamp(me, d.at)} ${short(d.who)} (${mins(d.end - d.at)})\n- ${d.said ? `"${d.text}"` : d.text}${kindsOf(me, d).length ? `\n- 들어 있는 것: ${kindsOf(me, d).join(", ")}` : ""}${d.label ? `\n- 답변: ${d.label}` : ""}`), "앱이 받아 적은 것이라 틀릴 수 있습니다. 국감 방청석"].join("\n");

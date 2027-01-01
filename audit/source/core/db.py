@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS hearings(
 CREATE TABLE IF NOT EXISTS lines(
   id INTEGER PRIMARY KEY, hearing_id INTEGER REFERENCES hearings(id) ON DELETE CASCADE, sec REAL, who TEXT, name TEXT, text TEXT);
 CREATE INDEX IF NOT EXISTS ix_lines ON lines(hearing_id, sec);
+CREATE TABLE IF NOT EXISTS digests(
+  id INTEGER PRIMARY KEY, hearing_id INTEGER REFERENCES hearings(id) ON DELETE CASCADE, at REAL, end_ REAL, who TEXT, text TEXT, said INTEGER DEFAULT 0, label TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS evals(
   id INTEGER PRIMARY KEY, model TEXT, body TEXT, at TEXT DEFAULT (datetime('now','localtime')));
 CREATE INDEX IF NOT EXISTS ix_pairs ON pairs(agency, year);

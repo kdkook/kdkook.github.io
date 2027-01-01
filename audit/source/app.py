@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
+from core import agent, classify, config, db, digest, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -181,7 +181,16 @@ def live_start():
         s.hid, s.part, s.committee, s.title, s.kind = h["id"], h["part"], h["committee"], h["title"], hearing.kind_of(h["title"])
         s.turns = turns.of(h["video"], marks(b))["turns"]
         s.rows = [[r["sec"], r["who"], r["name"], r["text"]] for r in db.rows("SELECT * FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])]
-    return jsonify(dict(opened(s), blocks=report.heard_blocks(s.rows) if s.rows else [], thanks=learn.thanks(str(b.get("name") or "").strip())))
+    return jsonify(dict(opened(s), blocks=report.heard_blocks(s.rows) if s.rows else [], roster=turns.roster(s.committee), digests=digest.all_(s.hid), thanks=learn.thanks(str(b.get("name") or "").strip())))
+
+
+@app.post("/api/report/left")
+def report_left():
+    """생중계로 들은 국감: 방송이 끝나고 국회방송이 적은 시각표를 받아 놓친 의원을 알려 줍니다."""
+    b = request.get_json(force=True)
+    agency, year, got = str(b.get("agency") or ""), int(b.get("year") or 0), b.get("marks") if isinstance(b.get("marks"), dict) else {}
+    hs = [dict(h, marks=marks(dict(marks=got.get(h["video"]) or []))) for h in hearing.parts(agency, year)]
+    return jsonify(left=turns.left(hs, {m["who"] for m in report.build(agency, year)["members"]}))
 
 
 @app.post("/api/live/<sid>/past")
@@ -240,7 +249,7 @@ def heard(s, rows):
         out.append(dict(ev, text=text, who=who, name=name, at=t, say=senior.say(ev, s.by, s.left), taught=learn.tell(learn.spot(text, who)),
                         gloss=me.explain(text, s.told) if s.me["first"] else None, watch=watch.spot(s, text, who, name, t)))
     bs = report.heard_blocks(s.rows)
-    return jsonify(lines=out, committee=s.committee, blocks=bs, pace=report.pace(s.rows, bs), cost=round(llm.spent - s.paid, 3))
+    return jsonify(lines=out, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(s.rows, bs), cost=round(llm.spent - s.paid, 3))
 
 
 @app.post("/api/live/<sid>/hear")
@@ -337,6 +346,13 @@ def live_tidy(sid):
     if b.get("undo"):
         return jsonify(items=[tidy.undo(s, float(b.get("at") or 0), str(b.get("old") or ""), str(b.get("new") or ""))])
     return jsonify(items=tidy.again(s, float(b.get("from") or 0), float(b.get("to") or 0)))
+
+
+@app.post("/api/live/<sid>/digest")
+def live_digest(sid):
+    """방금 끝난 질의를 한 줄로. 자리를 비웠다 온 사람이 봅니다."""
+    b, s = request.get_json(force=True), live.get(sid)
+    return jsonify(item=digest.one(s, float(b.get("from") or 0), float(b.get("to") or 0)))
 
 
 @app.post("/api/live/<sid>/think")

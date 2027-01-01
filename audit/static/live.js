@@ -77,7 +77,7 @@ function addRow(r, me = live) {
     });
     const memo = !r.label && el("input", { value: r.memo || "", maxLength: 120, placeholder: "메모 적기", ariaLabel: "메모", oninput: () => { r.memo = memo.value; }, onchange: guard(() => keep(me, r, null)),
       onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) memo.blur(); } });
-    li.replaceChildren(el("p", { className: "at" }, r.at !== null && r.at !== undefined ? (me.seek ? el("button", { type: "button", title: "이 자리 다시 보기", onclick: () => me.seek(Math.max(0, r.at - 3)) }, clock(r.at)) : clock(r.at)) : "",
+    li.replaceChildren(el("p", { className: "at" }, r.at !== null && r.at !== undefined ? (me.seek ? el("button", { type: "button", title: "이 자리 다시 보기", onclick: () => me.seek(Math.max(0, r.at - 3)) }, stamp(me, r.at)) : stamp(me, r.at)) : "",
         r.label ? el("span", {}, r.label) : "직접 체크", r.ok === false ? el("em", {}, "내가 고침") : ""),
       el("b", {}, r.text), p ? el("p", { className: "with" }, `${p.topic}. ${title(p, r)}`) : "",
       r.open ? el("div", { className: "pick" }, el("p", {}, "어떻게 들렸나요?"), ...LABELS.filter((l) => l !== r.label).map((l) => el("button", { type: "button", onclick: fix(l) }, l)),
@@ -111,7 +111,7 @@ async function scene(kind) {
   const t = me.now?.() ?? null, near = me.blocks?.at(-1), who = me.reel?.on?.who || (near && t !== null && t - near.end < 90 ? near.who : ""), d = await post(`live/${me.sid}/scene`, { at: t, year: me.year, kind, who });
   if (live !== me) return;
   const memo = el("input", { maxLength: 200, placeholder: "메모 적기", ariaLabel: "메모", onchange: () => post(`scene/${d.id}`, { memo: memo.value }).catch(fail), onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) memo.blur(); } });
-  const li = el("li", { className: "own acted scene" }, el("p", { className: "at" }, me.seek ? el("button", { type: "button", onclick: () => me.seek(Math.max(0, t - 3)) }, clock(t)) : clock(t), "회의장에서 본 것", el("button", { type: "button", className: "undo", onclick: async () => { try { await api(`scene/${d.id}`, { method: "DELETE" }); li.remove(); } catch (e) { fail(e); } } }, "지우기")), el("b", {}, d.name + (who ? `, ${short(who)} 질의 중` : "")), memo);
+  const li = el("li", { className: "own acted scene" }, el("p", { className: "at" }, me.seek ? el("button", { type: "button", onclick: () => me.seek(Math.max(0, t - 3)) }, stamp(me, t)) : stamp(me, t), "회의장에서 본 것", el("button", { type: "button", className: "undo", onclick: async () => { try { await api(`scene/${d.id}`, { method: "DELETE" }); li.remove(); } catch (e) { fail(e); } } }, "지우기")), el("b", {}, d.name + (who ? `, ${short(who)} 질의 중` : "")), memo);
   $("#log").prepend(li);
 }
 
