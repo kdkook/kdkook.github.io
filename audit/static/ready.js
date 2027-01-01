@@ -25,7 +25,10 @@ async function ready() {
     try {
       const ctx = new OfflineAudioContext(1, RATE, RATE), a = await ctx.decodeAudioData(await (await fetch("static/check.mp3")).arrayBuffer());
       const s = await post("live/start", { ...who, hearing: true, title: "소리 점검 국정감사" }); made = true;
-      const one = { at: 0, sec: a.duration, audio: await packed([a.getChannelData(0)]), image: "" }, d = await post(`live/${s.sid}/listen`, one).catch(() => post(`live/${s.sid}/listen`, one)), m = d.lines.filter((l) => l.who === "member");
+      const x = a.getChannelData(0), buf = [], e1 = Object.create(Ears.prototype), d = { lines: [] }; for (let k = 0; k < x.length; k += 4096) buf.push(x.slice(k, k + 4096));
+      e1.send = (one) => post(`live/${s.sid}/listen`, one);                    // 실제로 들을 때와 같은 길로 보냅니다. 거절되면 나눠서 다시 보내는 것까지
+      for (const p of await e1.ask({ at: 0, sec: a.duration, buf, pic: "" })) { if (p.err) throw p.err; if (p.raw?.length) d.lines.push(...(await post(`live/${s.sid}/put`, p)).lines); }
+      const m = d.lines.filter((l) => l.who === "member");
       if (!m.length) throw new Error(d.lines.length ? `들은 말: ${d.lines.map((l) => l.text).join(" ").slice(0, 60)}` : "적힌 말이 없습니다.");
       const e = (await post("eyes", { ...who, who: m[0].name })).items, sec = Math.round((Date.now() - t) / 1000);
       set("ear", e.length ? "ok" : "no", e.length ? `${sec}초 만에 ${d.lines.length}줄을 적었습니다. 질의에서 찾은 것: ${e.map((x) => x.kind).join(", ")}` : `받아 적기는 됩니다. 질의에 들어 있는 것은 찾지 못했습니다`, again);
