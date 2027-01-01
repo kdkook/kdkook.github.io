@@ -26,10 +26,10 @@ async function ready() {
       const ctx = new OfflineAudioContext(1, RATE, RATE), a = await ctx.decodeAudioData(await (await fetch("static/check.mp3")).arrayBuffer());
       const s = await post("live/start", { ...who, hearing: true, title: "소리 점검 국정감사" }); made = true;
       const d = await post(`live/${s.sid}/listen`, { at: 0, sec: a.duration, audio: wav([a.getChannelData(0)]), image: "" }), m = d.lines.filter((l) => l.who === "member");
-      if (!m.length) throw 0;
+      if (!m.length) throw new Error(d.lines.length ? `들은 말: ${d.lines.map((l) => l.text).join(" ").slice(0, 60)}` : "적힌 말이 없습니다.");
       const e = (await post("eyes", { ...who, who: m[0].name })).items, sec = Math.round((Date.now() - t) / 1000);
       set("ear", e.length ? "ok" : "no", e.length ? `${sec}초 만에 ${d.lines.length}줄을 적었습니다. 질의에서 찾은 것: ${e.map((x) => x.kind).join(", ")}` : `받아 적기는 됩니다. 질의에 들어 있는 것은 찾지 못했습니다`, again);
-    } catch { set("ear", "no", "AI가 듣지 못했습니다. 잠시 뒤 다시 해 보세요. 그래도 안 되면 크롬이 대신 받아 적습니다", again); }
+    } catch (e) { set("ear", "no", `AI가 듣지 못했습니다. ${e?.message || ""} 잠시 뒤 다시 해 보세요. 그래도 안 되면 크롬이 대신 받아 적습니다`, again); }
     if (made) await api(`hearing?agency=${encodeURIComponent(who.agency)}&year=${who.year}`, { method: "DELETE" }).then(refresh).catch(() => {});
   };
   const speak1 = () => { if (!voice) { set("voice", "no", "이 브라우저에는 한국어 목소리가 없습니다. 글로만 나옵니다"); return; } const u = new SpeechSynthesisUtterance("소리가 들리시나요?"); Object.assign(u, { voice, lang: "ko-KR" }); speechSynthesis.cancel(); speechSynthesis.speak(u); set("voice", "go", "방금 “소리가 들리시나요?”라고 말했습니다", btn("들려요", () => set("voice", "ok", "들립니다")), btn("안 들려요", () => set("voice", "no", "컴퓨터 소리를 켜고, 스피커 선을 확인하세요", btn("다시", speak1)))); };

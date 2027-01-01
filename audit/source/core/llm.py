@@ -32,7 +32,7 @@ def _explain(e):
     if isinstance(e, LLMError):
         return e
     if isinstance(e, relay.Refused):
-        return LLMError("오늘 쓸 수 있는 AI를 다 썼어요." if e.args[0] == "cap" else "AI와 연결이 잠깐 끊겼어요.")
+        return LLMError("오늘 쓸 수 있는 AI를 다 썼어요." if e.args[0] == "cap" else f"AI와 연결이 잠깐 끊겼어요. ({e.status_code} {e.args[0]})")
     msg = {401: "API 키가 맞지 않아요. .env 파일의 키를 확인해 주세요.",
            402: "AI 키의 잔액이 모자라요. 키를 만든 곳에서 잔액을 확인해 주세요.",
            403: "이 API 키로는 이 모델을 쓸 수 없어요. 키의 권한을 확인해 주세요.",
