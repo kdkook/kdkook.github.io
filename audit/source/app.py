@@ -162,7 +162,7 @@ def live_start():
         if not agency or not 1988 <= year <= 2100:
             raise ValueError("어느 기관의 몇 년 국감인지 적어 주세요.")
         if report.is_real(agency, year):
-            raise ValueError("이 국감은 예시로 이미 들어 있어요. 첫 화면 아래의 '기상청 국감 틀어 보기'를 눌러 주세요.")
+            raise ValueError("이 국감은 예시로 이미 들어 있어요. 메뉴의 '예시 국감 같이 보기'를 눌러 주세요.")
         prev = (hearing.past_year(agency, year) or {}).get("year", 0)
     s = live.start(agency, prev, str(b.get("me") or ""), year)
     if b.get("hearing"):
