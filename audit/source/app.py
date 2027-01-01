@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, evaluate, eyes, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
+from core import agent, classify, config, db, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -306,6 +306,15 @@ def edit_scene(scene_id):
 def delete_check(check_id):
     db.run("DELETE FROM checks WHERE id=?", check_id)
     return jsonify(ok=True)
+
+
+@app.post("/api/live/<sid>/tidy")
+def live_tidy(sid):
+    """질의 하나가 끝나면 처음부터 다시 읽고, 잘못 들은 이름과 용어만 고칩니다. 되돌릴 수도 있습니다."""
+    b, s = request.get_json(force=True), live.get(sid)
+    if b.get("undo"):
+        return jsonify(items=[tidy.undo(s, float(b.get("at") or 0), str(b.get("old") or ""), str(b.get("new") or ""))])
+    return jsonify(items=tidy.again(s, float(b.get("from") or 0), float(b.get("to") or 0)))
 
 
 @app.post("/api/live/<sid>/think")

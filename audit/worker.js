@@ -1,6 +1,6 @@
 // 화면 뒤에서 파이썬을 돌리는 일꾼. 보는 사람의 브라우저 안에서만 돕니다
 import { loadPyodide } from "./py/pyodide.mjs";
-const FILES = {"lib.zip": "ad480b00f1", "app.zip": "b04879511b", "numpy.zip": "1c036d2fc2", "seed.db": "dfc196157e"};           // 만들 때 채웁니다: 파일마다 제 번호를 붙여, 앱을 고쳐도 바뀐 것만 다시 받습니다
+const FILES = {"lib.zip": "ad480b00f1", "app.zip": "026fdd12c2", "numpy.zip": "1c036d2fc2", "seed.db": "a432555fd5"};           // 만들 때 채웁니다: 파일마다 제 번호를 붙여, 앱을 고쳐도 바뀐 것만 다시 받습니다
 let py, call, turn, saving = 0;
 const say = (text) => postMessage({ say: text });
 const save = () => { clearTimeout(saving); saving = setTimeout(() => py.FS.syncfs(false, () => {}), 400); };

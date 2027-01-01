@@ -153,7 +153,21 @@ function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").class
 /* ---------- 듣기 ---------- */
 function line(me, l) {
   const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, clock(l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: "위원장", other: "진행" }[l.who]), el("span", {}, l.text));
-  $("#heard").prepend(li); while ($("#heard").children.length > 40) $("#heard").lastChild.remove();
+  li.dataset.at = l.at; $("#heard").prepend(li); while ($("#heard").children.length > 40) $("#heard").lastChild.remove();
+}
+// 질의가 끝나면 AI가 처음부터 다시 읽고, 뒤에 나온 말을 보고서야 알 수 있는 낱말을 고칩니다. 고친 자리는 밑줄로 보이고 되돌릴 수 있습니다
+function tidyUp(me, z) {
+  if (!state.ai || z.end - z.at <= 15) return;
+  me.queue = me.queue.then(() => post(`live/${me.sid}/tidy`, { from: z.at, to: z.end })).then((d) => { if (live === me) d.items.forEach((x) => fixed(me, x)); }).catch(() => {});
+}
+function fixed(me, x, back = false) {
+  const swap = (t) => (back ? t.replaceAll(x.new, x.old) : t.replaceAll(x.old, x.new)), li = [...$("#heard").children].find((n) => +n.dataset.at === x.at);
+  for (const r of me.log) if (r.text && r.at !== null && Math.abs(r.at - x.at) < 0.05 && !r.rough) { r.text = swap(r.text); const b = r.node.querySelector(":scope > b"); if (b) b.textContent = r.text; }
+  for (const e of me.see || []) if (e.sec === x.at) { e.quote = swap(e.quote); const b = e.node?.querySelector(":scope > b"); if (b) b.textContent = e.quote; }
+  if (!li) return;
+  const span = li.querySelector(":scope > span"), [a, ...rest] = x.text.split(x.new);
+  if (back) return span.replaceChildren(x.text);
+  span.replaceChildren(a, ...rest.flatMap((t) => [el("u", { title: `‘${x.old}’로 들렸지만 앞뒤 말을 보고 고쳤습니다` }, x.new), t]), " ", el("button", { type: "button", className: "link", onclick: async () => { try { const d = await post(`live/${me.sid}/tidy`, { undo: true, at: x.at, old: x.old, new: x.new }); d.items.filter(Boolean).forEach((y) => fixed(me, { ...x, text: y.text }, true)); } catch (e) { fail(e); } } }, `‘${x.old}’로 되돌리기`));
 }
 function drawHeard(me, d) {
   if (d.committee) me.committee = d.committee;

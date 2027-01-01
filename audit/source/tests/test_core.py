@@ -618,6 +618,30 @@ class Flow(unittest.TestCase):
             c.execute("DELETE FROM knowledge")
         self.c.post("/api/forget")
 
+    def test_z_tidy(self):
+        """질의가 끝나면 앞뒤 말을 보고 잘못 들은 낱말만 고칩니다. 뜻이 바뀌는 것은 AI가 시켜도 고치지 않습니다."""
+        from unittest import mock
+        from core import tidy, hearing, llm
+        good = [("이게 수돗가예요", "수돗가", "스토커"), ("보안수사 요구권", "보안수사", "보완수사"), ("상고심 적재가", "적재", "적체")]
+        good += [("과민 수용", "과민", "과밀"), ("돌발 강물", "강물", "가뭄")]
+        bad = [("계속 기소를 합니다", "기소", "불기소"), ("불기소한 것", "불기소", "기소"), ("230건", "230건", "130건"), ("이백삼십 건", "이백삼십", "백삼십"), ("반대하지 않습니다", "반대하지 않습니다", "반대합니다"),
+               ("가석방 심사", "가석방", "석방"), ("승인했습니다", "승인", "불승인"), ("공수처는", "공수처", "공소청"), ("증가했습니다", "증가", "감소"), ("찬성합니다", "찬성", "반성"), ("없는 말", "다른 말", "바른 말"), ("기후예보모델이", "기후예보모델", "수치예보모델"), ("돌발 강물", "강물", "돌발가뭄")]
+        self.assertEqual([tidy.ok(*x, {"공수처"}) for x in good + bad], [True] * len(good) + [False] * len(bad))
+        try:
+            with mock.patch.object(hearing, "title_of", return_value=""):
+                s = self.c.post("/api/live/start", json={"hearing": True, "agency": "법제처", "year": 2026, "video": "tidytidyaaa", "title": "2026년 국정감사 법사위 - 법제처"}).json
+            said = [dict(who="member", name="김영배 의원", text="이것도 문제 아니에요? 이게 수돗가예요. 검찰이 계속 기소를 합니다."), dict(who="member", name="김영배 의원", text="스토커를 처벌하는 법이 있는데 왜 적용하지 않습니까?")]
+            with mock.patch.object(hearing, "can_hear", return_value=True), mock.patch.object(llm, "ask_json", return_value=dict(lines=said)):
+                at = self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "AAAA", "at": 10, "sec": 14}).json["lines"][0]["at"]
+            with mock.patch.object(config, "PROVIDER", "relay"), mock.patch.object(llm, "ask_json", return_value=dict(items=[{"n": 0, "from": "수돗가", "to": "스토커"}, {"n": 0, "from": "기소", "to": "불기소"}, {"n": 9, "from": "x", "to": "y"}])):
+                d = self.c.post(f"/api/live/{s['sid']}/tidy", json={"from": 0, "to": 60}).json["items"]
+            self.assertEqual([(x["old"], x["new"], x["text"]) for x in d], [("수돗가", "스토커", "이것도 문제 아니에요? 이게 스토커예요. 검찰이 계속 기소를 합니다.")])
+            self.assertIn("스토커예요", hearing.lines("법제처", 2026)[0][3])
+            self.c.post(f"/api/live/{s['sid']}/tidy", json={"undo": True, "at": at, "old": "수돗가", "new": "스토커"})
+            self.assertIn("수돗가예요", hearing.lines("법제처", 2026)[0][3])
+        finally:
+            self.c.delete("/api/hearing?agency=법제처&year=2026")
+
     def test_z_relay(self):
         """키가 없는 사람도 중계소로 같은 AI를 씁니다. 하루치를 다 쓰면 AI 없이 이어집니다."""
         import json
