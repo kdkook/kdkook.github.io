@@ -185,7 +185,7 @@ function drawHeard(me, d) {
   me.blocks = d.blocks;
   if (d.cost) $("#cost").textContent = `지금까지 AI 비용 약 ${d.cost < 0.01 ? "0.01달러 아래" : d.cost.toFixed(2) + "달러"}`;
   if (me.blocks.length || me.turns?.length) {
-    const end = Math.max(me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.air ? 0 : me.length?.() || me.turns?.length || 0;
+    const end = Math.max(me.air ? 0 : me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.air ? 0 : me.length?.() || me.turns?.length || 0;
     me.reel = new Reel($("#reel"), { blocks: me.blocks, ahead: me.turns, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
     me.reel.dots(me.log); me.reel.move(me.now());
   }
