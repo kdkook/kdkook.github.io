@@ -120,7 +120,7 @@ async function ask4(text) { const f = new FormData(); f.append("text", text); re
 function listVideos(d) {
   const box = $("#plan"), pick = (y, c) => run(async () => { const q = `${y}년 ${c ? c + "위" : ""} 국정감사`; $("#text").value = q; listVideos({ ...await ask4(q), q }); }), y = d.year || 2026;
   const chip = (text, on, go) => el("button", { type: "button", ariaPressed: String(on), onclick: go }, text);
-  const open1 = (v) => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, back: () => listVideos(d), go: (h) => playYouTube(h) })));
+  const open1 = (v) => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, back: () => listVideos(d), go: (h, at) => playYouTube(h, at) })));
   box.replaceChildren(tubeHead(d.q || "", "list"), el("p", { className: "ptitle" }, d.total ? `${d.what} 국감 영상 ${d.total}개` : `${d.what} 국감 영상은 목록에 없습니다`), d.note ? el("p", { className: "vnote" }, d.note) : "",
     el("div", { className: "chips" }, ...d.years.map((n) => chip(`${n}년`, d.year === n, () => pick(n, d.com)))), el("div", { className: "chips" }, ...d.coms.map((c) => chip(c + "위", d.com === c, () => pick(y, c)))),
     el("ul", { className: "videos" }, ...d.items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => open1(v) }, el("span", {}, `${d.year ? "" : v.year + "년 "}${v.date}`), el("em", {}, v.com + "위"), el("b", {}, v.org), el("i", {}, v.part ? v.part + "부" : ""))))),
@@ -136,14 +136,14 @@ async function plan(src) {
     past.replaceChildren(...(r.past ? [`${r.past.year}년 ${r.agency} 답변 ${r.past.n}개와 비교하면서 봅니다.`] : d.kind !== "국정감사" ? ["국정감사가 아니어도 똑같이 받아 적습니다. 보고서에는 위에 적은 이름으로 남습니다."] : ["작년 회의록이 있으면 넣어 주세요. 작년 답변과 비교해 드립니다. 없어도 시작할 수 있습니다.", pastOffer(() => agency.value.trim(), () => Number(year.value), show)]));
   };
   agency.onchange = year.onchange = () => show().catch(fail);
-  const go = async () => {
+  const go = async (at) => {
     if (!agency.value.trim()) { agency.focus(); throw new Error(d.kind === "국정감사" ? "어느 기관의 국감인지 적어 주세요." : "무슨 회의나 방송인지 이름을 적어 주세요."); }
     const h = { ...planned, agency: agency.value.trim(), year: Number(year.value) || 0 };
-    await src.go(h); box.hidden = true; box.replaceChildren();
+    await src.go(h, at); box.hidden = true; box.replaceChildren();
   };
   box.replaceChildren(el("p", { className: "ptitle" }, planned.title || "제목을 읽지 못했습니다. 기관과 연도를 적어 주세요."),
-    el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), el("button", { type: "button", className: "primary gold", onclick: () => run(go) }, "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), past);
-  for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(go); } };
+    el("div", { className: "prow" }, el("label", {}, d.kind === "국정감사" ? "기관" : "이름", agency), el("label", {}, "연도", year), d.last ? el("button", { type: "button", className: "primary gold", onclick: () => run(() => go(Math.max(0, d.last - 5))) }, `${clock(d.last)}부터 이어 듣기`) : "", el("button", { type: "button", className: d.last ? "" : "primary gold", onclick: () => run(() => go()) }, d.last ? "처음부터" : "시작하기"), el("button", { type: "button", onclick: () => (src.back ? run(src.back) : unplan()) }, src.back ? "목록으로" : "취소")), past);
+  for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(() => go(d.last ? Math.max(0, d.last - 5) : undefined)); } };
   if (src.video) box.prepend(el("img", { className: "shot", src: `https://i.ytimg.com/vi/${src.video}/mqdefault.jpg`, alt: "", onerror: (e) => e.target.remove() }));
   if (document.body.dataset.view === "home" && document.body.dataset.tab !== "find") goto1("find"); $("#box").classList.remove("finding"); $("#box").classList.add("planning"); scrollTo(0, 0); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
   await show(); if (!agency.value) agency.focus();
@@ -179,7 +179,7 @@ function took(me, d, mute) {                          // 새로 적은 말을 �
 }
 function startEars(track, picture, where) {
   const me = live;
-  $("#heardbox").hidden = $("#reelbox").hidden = false;
+  $("#heardbox").hidden = $("#reelbox").hidden = false; if (me.blocks?.length) drawHeard(me, { blocks: me.blocks });      // 전에 듣던 국감이면 그때까지의 시간표부터 보여 줍니다
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
   const ears = me.ears = new Ears(track, () => me.now(), picture, async (one) => {

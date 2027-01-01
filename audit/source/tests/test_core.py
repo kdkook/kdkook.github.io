@@ -505,6 +505,8 @@ class Flow(unittest.TestCase):
         with mock.patch.object(hearing, "can_hear", return_value=True), mock.patch.object(llm, "ask_json", side_effect=[dict(lines=x, committee="보건복지위원회") for x in said]):
             send = lambda at: self.c.post(f"/api/live/{s['sid']}/listen", json={"audio": "AAAA", "image": "AAAA", "at": at, "sec": 20}).json
             a, b, c = send(100), send(120), send(140)
+        h = next(h for h in self.c.get("/api/state").json["hearings"] if h["agency"] == "식품의약품안전처")
+        self.assertEqual((h["video"], h["to"] >= 120, self.c.post("/api/hearing/look", json={"video": "abcdefghijk"}).json["last"]), ("abcdefghijk", True, h["to"]))      # 멈춘 자리부터 이어 듣습니다
         self.assertEqual([x["name"] for x in a["lines"]], ["위원장 박주민", "김영배 위원", "식품의약품안전처장 오유경"])
         self.assertEqual([hearing.guessed(*x) for x in (("agency", "기상청장 아무개", "기상청"), ("agency", "기상청장", ""), ("member", "김영배 위원", "다음은 김영배 위원님"), ("other", "진행자", ""))], [True, False, False, False])      # 화면도 없고 부른 적도 없는 이름은 짐작입니다
         self.assertEqual(a["lines"][2]["label"], "조건부 검토")

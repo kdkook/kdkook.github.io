@@ -70,7 +70,7 @@ async function tube(text, tab = "", found = null, say = "") {
   if (n !== searching) return;
   note.textContent = items.length ? `‘${ask}’ ${live ? "지금 생중계 중인 영상" : "유튜브 영상"} ${items.length}개` : `‘${ask}’ ${live ? "생중계는 지금 없습니다. 다른 말로 찾거나 위의 방송을 틀어 보세요." : "영상을 찾지 못했습니다. 다른 말로 찾아 보세요."}`;
   const again = () => tube(text, tab);
-  body.append(...items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, channel: v.channel, back: again, go: (h) => playYouTube(h) }))) },
+  body.append(...items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, channel: v.channel, back: again, go: (h, at) => playYouTube(h, at) }))) },
     el("span", { className: "pic" }, v.pic ? el("img", { src: v.pic, alt: "", loading: "lazy" }) : "", v.live ? el("em", { className: "on" }, "생중계") : v.soon ? el("em", {}, "예정") : v.long && el("em", {}, v.long)), el("b", {}, v.title), el("small", {}, [v.channel, v.live ? "지금 방송 중" : ago(v.at)].filter(Boolean).join(", "))))));
   foot.prepend(link("유튜브에서 더 보기"), " ", el("a", { href: "https://www.youtube.com/t/terms", target: "_blank", rel: "noopener" }, "유튜브 약관"), " ");
 }
@@ -79,7 +79,7 @@ async function tuneIn(name, channel, back, at) {
   if (at && await canFind()) {                                        // 뉴스 채널은 검색으로 찾습니다
     const v = (await ytAsk("", true, channel))[0];
     if (!v) throw new Error(`${name}에는 지금 생중계가 없어요. 다른 방송을 틀거나 링크를 붙여 넣어 주세요.`);
-    return plan({ video: v.video, title: v.title, channel: name, back, go: (h) => playYouTube(h) });
+    return plan({ video: v.video, title: v.title, channel: name, back, go: (h, at) => playYouTube(h, at) });
   }
   await youtubeApi();
   const frame = el("iframe", { className: "probe", allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin", title: name + " 생중계 찾기", src: `https://www.youtube.com/embed/live_stream?channel=${channel}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` });
@@ -90,7 +90,7 @@ async function tuneIn(name, channel, back, at) {
       const p = new YT.Player(frame, { events: { onReady: async () => { for (let i = 0; i < 25; i++) { const v = p.getVideoData?.(); if (/^[\w-]{11}$/.test(v?.video_id || "") && v.video_id !== "live_stream") return ok(v); await sleep(200); } none(); }, onError: none } });
       setTimeout(none, 12000);
     });
-    await plan({ video: d.video_id, title: d.title || "", channel: name, back, go: (h) => playYouTube(h) });
+    await plan({ video: d.video_id, title: d.title || "", channel: name, back, go: (h, at) => playYouTube(h, at) });
   } finally { frame.remove(); }
 }
 

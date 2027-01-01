@@ -94,7 +94,13 @@ def look(video="", title="", agency="", year=0):
     agency = knowledge.canonical(agency.strip()[:40]) if agency.strip() else (old or g)["agency"]
     year = year or (old or g)["year"]
     title = title or (old or {}).get("title", "")
-    return dict(title=title, kind=kind_of(title), agency=agency, year=year, committee=g["committee"] or (old or {}).get("committee", ""), past=past_year(agency, year))
+    return dict(title=title, kind=kind_of(title), agency=agency, year=year, committee=g["committee"] or (old or {}).get("committee", ""), past=past_year(agency, year), last=heard_to(old))
+
+
+def heard_to(h):
+    """그 영상을 어디까지 들었는지(초). 뒤쪽을 잠깐 눌러 본 것이 아니라 마지막으로 적은 자리입니다."""
+    r = h and db.one("SELECT sec FROM lines WHERE hearing_id=? ORDER BY id DESC LIMIT 1", h["id"])
+    return round(r["sec"]) if r else 0
 
 
 def open_(agency, year, video, title="", committee=""):

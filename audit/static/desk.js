@@ -8,7 +8,7 @@ try { desk = { ...desk, ...JSON.parse(mine("desk") || "{}") }; } catch {}
 const past4 = (d) => d.video === EXAMPLE || state.docs?.some((x) => x.year < d.year && x.kind !== "live" && x.agency !== SAMPLE && d.org.includes(x.agency));       // 비교할 작년 기록이 있는 국감
 function openDay(d) {
   const title = `${d.part ? d.part + "부 - " : ""}${d.year}년 국정감사 ${d.com}위 - ${d.org} (${String(d.year).slice(2)}.${+d.md.slice(0, 2)}.${+d.md.slice(2)}.)`;
-  run(() => (d.video === EXAMPLE ? playReal() : plan({ video: d.video, title, back: async () => unplan(), go: (h) => playYouTube(h) })));
+  run(() => (d.video === EXAMPLE ? playReal() : plan({ video: d.video, title, back: async () => unplan(), go: (h, at) => playYouTube(h, at) })));
 }
 function drawDesk(rows) {
   if (rows) days = rows.map(([year, video, com, part, org, md]) => ({ year, video, com, part, org, md }));
@@ -32,14 +32,17 @@ function drawDesk(rows) {
 /* ---------- 하던 일 ---------- */
 const touched = (h) => h.min || h.checks || h.wrote;
 const mineOnly = () => (state.hearings || []).filter((h) => touched(h) || !(h.agency === twice?.agency && h.year === twice?.year));      // 예시 국감은 손을 댔을 때만 내 것으로 칩니다
+const again1 = (h) => run(() => playYouTube({ video: h.video, title: h.title, committee: h.committee, agency: h.agency, year: h.year }, Math.max(0, h.to - 5)));
 function drawMine() {
+  const b = $("#go1"), last = mineOnly().find((h) => h.video);                 // 듣던 국감이 있으면 첫 화면에서 바로 이어 듣습니다
+  b.hidden = !last; $("#learn1").hidden = !!last; if (last) { b.textContent = `${last.agency} 이어 듣기`; b.onclick = () => again1(last); }
   const list = mineOnly().slice(0, 4), real = (h) => h.agency === twice?.agency && h.year === twice?.year;
   $("#mine").hidden = !list.length;
   $("#mine ul").replaceChildren(...list.map((h) => {
     const fresh = !h.min && !h.checks && !h.wrote, fill = el("i"); fill.style.width = `${(h.wrote || 0) / 6 * 100}%`;
     return el("li", {}, el("div", { className: "mname" }, el("b", {}, `${h.year}년 ${h.agency}`), el("span", {}, fresh ? "보고서에 질의 시간과 답변이 채워져 있습니다" : [h.min ? `${h.min}분 봄` : "", h.checks ? `체크 ${h.checks}개` : ""].filter(Boolean).join(", ") || "보고서를 쓰는 중")),
       el("div", { className: "mbar", role: "img", ariaLabel: `직접 쓰는 칸 여섯 가지 가운데 ${h.wrote || 0}가지를 썼습니다` }, el("span", {}, fill), el("small", {}, `직접 쓰는 칸 ${h.wrote || 0}/6`)),
-      el("div", { className: "mact" }, real(h) ? el("button", { type: "button", onclick: () => run(() => playReal(h.last || 0)) }, h.last ? "이어서 보기" : "처음부터 보기") : "", el("button", { type: "button", className: "go", onclick: () => run(() => showReport(h.agency, h.year)) }, "보고서 쓰기")));
+      el("div", { className: "mact" }, real(h) ? el("button", { type: "button", onclick: () => run(() => playReal(h.last || 0)) }, h.last ? "이어서 보기" : "처음부터 보기") : h.video ? el("button", { type: "button", onclick: () => again1(h) }, `${clock(h.to)}부터 이어 듣기`) : "", el("button", { type: "button", className: "go", onclick: () => run(() => showReport(h.agency, h.year)) }, "보고서 쓰기")));
   }));
 }
 

@@ -169,7 +169,7 @@ def live_start():
         h = hearing.open_(agency, year, str(b.get("video") or "")[:20], str(b.get("title") or ""), str(b.get("committee") or ""))
         s.hid, s.part, s.committee, s.title, s.kind = h["id"], h["part"], h["committee"], h["title"], hearing.kind_of(h["title"])
         s.rows = [[r["sec"], r["who"], r["name"], r["text"]] for r in db.rows("SELECT * FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])]
-    return jsonify(dict(opened(s), thanks=learn.thanks(str(b.get("name") or "").strip())))
+    return jsonify(dict(opened(s), blocks=report.heard_blocks(s.rows) if s.rows else [], thanks=learn.thanks(str(b.get("name") or "").strip())))
 
 
 @app.post("/api/live/<sid>/past")

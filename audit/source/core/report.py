@@ -308,7 +308,13 @@ def _mine(agency, year):
     sec = sum(z - a for a, z in b.get("watched", [])) or n("SELECT coalesce(sum(s),0) AS n FROM (SELECT max(l.sec)-min(l.sec) AS s FROM lines l JOIN hearings h ON h.id=l.hearing_id WHERE h.agency=? AND h.year=? GROUP BY h.id)")
     some = lambda v: any(some(x) for x in (v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) else bool(v)
     last = max((z for _, z in b.get("watched", [])), default=None)
-    return dict(min=round(sec / 60), checks=n("SELECT count(*) AS n FROM checks WHERE agency=? AND year=?"), wrote=sum(some(b.get(k)) for k in ("name", "issues", "gist", "attitude", "scores", "feel")), last=last)
+    return dict(min=round(sec / 60), checks=n("SELECT count(*) AS n FROM checks WHERE agency=? AND year=?"), wrote=sum(some(b.get(k)) for k in ("name", "issues", "gist", "attitude", "scores", "feel")), last=last, **_tape(agency, year))
+
+
+def _tape(agency, year):
+    """직접 들은 국감: 마지막에 듣던 영상과 그 자리. 이어서 들을 때 씁니다."""
+    h = db.one("SELECT * FROM hearings WHERE agency=? AND year=? AND video<>'' ORDER BY at DESC, id DESC LIMIT 1", agency, year)
+    return dict(video=h["video"], title=h["title"], committee=h["committee"], to=hearing.heard_to(h)) if h else {}
 
 
 def then(agency, year, ans):

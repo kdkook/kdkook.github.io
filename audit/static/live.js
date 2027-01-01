@@ -524,7 +524,7 @@ $("#box").onsubmit = (e) => {
     if (y) {                                   // 링크에 시각이 있으면 거기서 시작합니다 (t=3735 또는 1h2m15s)
       const m = /[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?/.exec(t) || [];
       const at = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
-      return y[1] === "NnqpPyK58Ik" ? playReal(at) : plan({ video: y[1], go: (h) => playYouTube(h, at) });      // 회의록을 맞춰 둔 영상이면 바로 봅니다
+      return y[1] === "NnqpPyK58Ik" ? playReal(at) : plan({ video: y[1], go: (h, to) => playYouTube(h, to ?? at) });      // 회의록을 맞춰 둔 영상이면 바로 봅니다
     }
     if (/^https?:\/\/\S+$/.test(t)) throw new Error("유튜브가 아닌 사이트는 그 사이트에서 영상을 연 다음 '다른 방법'에서 '다른 탭의 영상 듣기'를 눌러 주세요.");
     if (!t && planned && !$("#plan").hidden) return;
