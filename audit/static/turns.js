@@ -18,7 +18,7 @@ function whoFirst(d, go) {                            // 시작하기 전 화면
 /* ---------- 입력창에 의원 이름을 적었을 때 ---------- */
 function listTurns(d) {
   const box = $("#plan"), coms = [...new Set(d.items.map((v) => v.com))];
-  box.replaceChildren(el("p", { className: "ptitle" }, `${d.name} 위원이 2026년 국정감사${d.what ? ` ${d.what}` : ""}에서 한 질의 ${d.total}번`), coms.length > 1 ? el("p", { className: "vnote" }, "위원회가 다르면 이름이 같은 다른 의원일 수 있습니다.") : "",
+  box.replaceChildren(el("p", { className: "ptitle" }, `${d.name} 위원이 2026년 국정감사${d.what ? ` ${d.what}` : ""}에서 한 질의 ${d.total}번`), coms.length > 1 ? el("p", { className: "vnote" }, "오른쪽은 질의한 시간과 영상의 시각입니다. 위원회가 다르면 이름이 같은 다른 의원일 수 있습니다.") : "",
     el("ul", { className: "videos byname" }, ...d.items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => run(() => plan({ video: v.video, title: v.title, from: v, back: () => listTurns(d), go: (h, at) => playYouTube(h, at) })) },
       el("span", {}, v.date), el("em", {}, v.com + "위"), el("b", {}, v.org + (v.part ? ` ${v.part}부` : "")), el("i", {}, v.long ? hm(v.long) : ""), el("i", {}, clock(v.at)))))),
     el("p", { className: "vnote" }, "누르면 그 질의부터 들을 수 있습니다. ", el("button", { type: "button", className: "link", onclick: () => run(() => tube(d.q)) }, "유튜브에서 찾기"), " ", el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기")));

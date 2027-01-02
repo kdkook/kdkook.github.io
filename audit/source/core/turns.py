@@ -58,10 +58,10 @@ def heard(d, hid):
 
 def left(hearings, done):
     """이 국감에서 질의했는데 아직 듣지 않은 의원과, 그 의원의 첫 질의가 있는 자리"""
-    out = {}
+    out, done = {}, {re.sub(r"\s|위원장|위원|의원", "", d) for d in done}      # 위원장도 질의를 합니다
     for h in hearings:
         for t in of(h["video"], h.get("marks"))["turns"]:
-            if t["ask"] and t["name"] + " 위원" not in done and t["name"] not in out:
+            if t["ask"] and t["name"] not in done and t["name"] not in out:
                 out[t["name"]] = dict(name=t["name"], at=t["at"], video=h["video"], title=h["title"])
     return list(out.values())
 

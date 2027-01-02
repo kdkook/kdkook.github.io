@@ -307,7 +307,7 @@ def _mine(agency, year):
     """첫 화면의 '하던 일': 얼마나 봤고, 몇 개를 체크했고, 보고서의 직접 쓰는 칸 여섯 가지 가운데 몇 가지를 쓰기 시작했는지"""
     b, n = saved(agency, year), lambda q: db.one(q, agency, year)["n"]
     sec = sum(z - a for a, z in b.get("watched", [])) or n("SELECT coalesce(sum(s),0) AS n FROM (SELECT max(l.sec)-min(l.sec) AS s FROM lines l JOIN hearings h ON h.id=l.hearing_id WHERE h.agency=? AND h.year=? GROUP BY h.id)")
-    sec = sec or n("SELECT coalesce(max(max(at, coalesce(end_, at))) - min(at), 0) AS n FROM floor WHERE agency=? AND year=?")
+    sec = sec or floor.spent(floor.rows(agency, year))
     some = lambda v: any(some(x) for x in (v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) else bool(v)
     last = max((z for _, z in b.get("watched", [])), default=None)
     return dict(min=round(sec / 60), checks=n("SELECT count(*) AS n FROM checks WHERE agency=? AND year=?"), wrote=sum(some(b.get(k)) for k in ("name", "issues", "gist", "attitude", "scores", "feel")), last=last, **_tape(agency, year))
@@ -338,7 +338,7 @@ def is_real(agency, year):
 def build(agency, year):
     d, rs = _build(agency, year), floor.rows(agency, year)
     spoke = [m["who"] for m in d["members"]] if d.get("heard") else []
-    return dict(d, seats=floor.seats(rs, d["committee"], spoke) if rs else None, notes=[dict(r, clock=floor.clock(r["at"])) for r in rs if r["kind"] == "ask"] if rs and not d.get("floor") else [])
+    return dict(d, seats=floor.seats(rs, d["committee"], spoke) if rs else None, notes=[dict(r, clock=floor.clock(r["at"], floor._days(rs))) for r in rs if r["kind"] == "ask"] if rs and not d.get("floor") else [])
 
 
 def _build(agency, year):

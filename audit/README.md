@@ -17,4 +17,4 @@
 
 `source/`에는 읽어 볼 수 있게 설명서(README.md, AGENT.md)와 코드를 두었습니다. 키와 쓰던 기록은 들어 있지 않습니다.
 
-`build.py`가 이 폴더의 파일과 앱을 묶어 웹에 올릴 폴더를 만듭니다. 함께 쓰는 공개 소프트웨어: Pyodide(MPL-2.0), NumPy(BSD), Flask(BSD), pypdf(BSD), openpyxl(MIT), Pretendard(OFL), Tesseract.js(Apache-2.0).
+`build.py`가 이 폴더의 파일과 앱을 묶어 웹에 올릴 폴더를 만듭니다. 함께 쓰는 공개 소프트웨어: Pyodide(MPL-2.0), NumPy(BSD), Flask(BSD), pypdf(BSD), openpyxl(MIT), Pretendard(OFL), Tesseract.js(Apache-2.0), [LAME](https://lame.sourceforge.net)(LGPL). 점검 화면의 시험용 목소리는 Mimic 3의 KSS 목소리(CC BY-NC-SA 4.0)입니다.

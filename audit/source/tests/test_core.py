@@ -497,8 +497,12 @@ class Flow(unittest.TestCase):
         cells = [str(c.value) for row in book.worksheets[0].iter_rows() for c in row if c.value]
         self.assertTrue(any("주진우" in c for c in cells) and any("오전" in c for c in cells))
         self.assertEqual(len(pack.dump()["floor"]), 5)
+        put(kind="ask", name="박은정", at=t0 + 20 * 86400)                                       # 같은 기관의 종합감사: 날짜를 붙이고, 끝을 안 누른 것이 며칠로 늘지 않습니다
+        two = self.c.get("/api/report?agency=눌러부&year=2026").json
+        self.assertEqual((two["date"], two["blocks"][0]["clock"]), ("2026년 10월 6일, 2026년 10월 26일", "10/6 " + floor.clock(t0)))
+        self.assertLess(max(b["end"] - b["at"] for b in two["blocks"]), 900)
         self.c.delete(f"/api/floor/{a}")
-        self.assertEqual(len(floor.rows("눌러부", 2026)), 4)
+        self.assertEqual(len(floor.rows("눌러부", 2026)), 5)
         self.c.delete("/api/hearing?agency=눌러부&year=2026")
         self.assertEqual(db.rows("SELECT * FROM floor"), [])
 

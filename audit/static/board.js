@@ -7,12 +7,13 @@ const mins = (s) => (s < 60 ? `${Math.max(1, Math.round(s))}초` : `${Math.floor
 function airNow(me) {
   const p = me.player; if (!p?.getVideoData) return;
   if (!me.air) { if (!p.getVideoData()?.isLive || p.getPlayerState?.() !== 1) return; me.air = true; }
-  const gap = Date.now() / 1000 - p.getCurrentTime(); if (p.getPlayerState?.() === 1) me.edge = Math.min(me.edge ?? gap, gap);
+  const gap = Date.now() / 1000 - p.getCurrentTime(); if (p.getPlayerState?.() === 1) { if (me.edge === undefined && me.from1) { const d = p.getDuration?.() - p.getCurrentTime(); if (d > 30 && d < 43200) me.edge = gap - d; } me.edge = Math.min(me.edge ?? gap, gap); }      // 듣던 자리부터 이어 들으면 처음부터 늦은 것입니다
   if (me.edge === undefined) return;
   const late = Math.round(gap - me.edge), b = $("#onlive"); if (!b) return;
   b.hidden = false; b.disabled = late < 15; b.textContent = late < 15 ? "생중계" : `${mins(late)} 늦음, 지금으로`;
   b.onclick = () => { p.seekTo(Date.now() / 1000 - me.edge + 5, true); p.playVideo?.(); };
 }
+const justSaid = (me) => me.blocks?.findLast((b) => b.at <= me.now() + 2);      // 방금 적은 질의. 뒤쪽 의원을 먼저 들었을 수 있으므로, 맨 뒤가 아니라 지금 듣는 자리의 것을 봅니다
 /* ---------- 의원 명단판 ---------- */
 function rollDraw(me) {
   const box = $("#roll"); if (!box || !me.any) return;
@@ -20,9 +21,9 @@ function rollDraw(me) {
   const due = new Map((me.turns || []).filter((t) => t.ask).map((t) => [t.name, t])), names = [...new Set([...(due.size ? [...due.keys()] : me.roster || []), ...by.keys()])];
   box.hidden = names.length < 2; if (box.hidden) return;
   if (!due.size) names.sort((a, b) => a.localeCompare(b, "ko"));
-  const z = me.blocks?.at(-1), now = z && !/모르는/.test(z.who) && me.now() - z.end < 60 ? short(z.who) : "", seat = me.seatOn, away = (n) => me.seats?.away(n); if (now && away(now)) me.seats.back(now);      // 말하고 있으면 돌아온 것입니다
-  const key = JSON.stringify([names, [...by], now, seat, me.seats?.rows.map((r) => [r.name, r.kind, Math.floor((Date.now() / 1000 - r.at) / 60), r.end])]); if (key === me.rollKey) return; me.rollKey = key;
-  box.replaceChildren(el("h2", {}, "질의한 의원 ", el("b", {}, `${by.size}명`), el("small", {}, ` / ${names.length}명`), el("button", { type: "button", className: "seat1", ariaPressed: String(!!seat), onclick: () => run(async () => { if (!me.seats) me.seats = await new Seats(me.agency, me.year, me.committee || "").load(); me.seatOn = !me.seatOn; me.rollKey = ""; rollDraw(me); }) }, seat ? "자리 적기 마침" : "자리 비움 적기"),
+  const z = justSaid(me), now = z && !/모르는/.test(z.who) && me.now() - z.end < 60 ? short(z.who) : "", seat = me.seatOn, away = (n) => me.seats?.away(n), left = now && away(now); if (left && z.end > (left.sec ?? Infinity) + 5) me.seats.back(now);      // 비웠다고 적은 뒤에 다시 말하면 돌아온 것입니다
+  const can = me.air || !me.player; const key = JSON.stringify([names, [...by], now, seat, can, me.seats?.rows.map((r) => [r.name, r.kind, Math.floor((Date.now() / 1000 - r.at) / 60), r.end])]); if (key === me.rollKey) return; me.rollKey = key;
+  box.replaceChildren(el("h2", {}, "질의한 의원 ", el("b", {}, `${by.size}명`), el("small", {}, ` / ${names.length}명`), !can ? "" : el("button", { type: "button", className: "seat1", ariaPressed: String(!!seat), onclick: () => run(async () => { if (!me.seats) me.seats = await new Seats(me.agency, me.year, me.committee || "").load(); me.seatOn = !me.seatOn; me.rollKey = ""; rollDraw(me); }) }, seat ? "자리 적기 마침" : "자리 비움 적기"),
     seat ? el("span", { className: "seat2" }, "자리를 비운 의원을 누르고, 돌아오면 한 번 더 누르세요. ", names.some((n) => !me.seats.seen(n)) ? el("button", { type: "button", className: "link", onclick: () => { me.seats.all(names); rollDraw(me); } }, "모두 자리에 있음") : "", me.seats.undo.length ? el("button", { type: "button", className: "link", onclick: () => { me.seats.undo.pop()(); rollDraw(me); } }, "방금 것 취소") : "") : ""), el("div", {}, ...names.map((n) => {
     const g = away(n); if (seat || g) return el("button", { type: "button", className: (g ? "out" : me.seats.seen(n) || by.has(n) ? "done" : ""), disabled: !seat, title: g ? "자리를 비웠습니다" : "", onclick: () => { me.seats.tap(n, me.now()); rollDraw(me); } }, el("b", {}, n), el("i", {}, g ? `${sinceNow(g.at)}째 비움` : n === now ? "질의 중" : me.seats.gone(n).length ? `${me.seats.gone(n).length}번 비움` : me.seats.seen(n) ? "자리에 있음" : ""));
     const o = by.get(n), t = due.get(n), at = o ? o.last : t?.at;

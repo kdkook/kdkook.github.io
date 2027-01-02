@@ -213,7 +213,7 @@ function took(me, d, mute) {                          // 새로 적은 말을 �
   drawHeard(me, d); count(me);
 }
 function startEars(track, picture, where) {
-  const me = live;
+  const me = live; me.started = true;
   $("#heardbox").hidden = $("#reelbox").hidden = false; if (me.blocks?.length) drawHeard(me, { blocks: me.blocks });      // 전에 듣던 국감이면 그때까지의 시간표부터 보여 줍니다
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
@@ -259,11 +259,11 @@ async function playYouTube(h, at = 0) {
   const frame = el("iframe", { allow: "autoplay; encrypted-media; fullscreen", referrerPolicy: "strict-origin-when-cross-origin", title: h.title || "유튜브 영상" });
   const me = await opening(frame, "‘듣기 시작’을 누르고, 뜨는 창에서 ‘허용’을 눌러 주세요. 이 탭의 소리만 듣습니다.", h);
   frame.src = `https://www.youtube.com/embed/${h.video}?enablejsapi=1&rel=0&playsinline=1&autoplay=1${at ? "&start=" + at : ""}&origin=${encodeURIComponent(location.origin)}`;
-  me.base = 0;                                           // 며칠째 이어지는 생중계는 시각이 너무 커서, 듣기 시작한 때를 0으로 셉니다
+  me.from1 = at; me.base = 0;                            // 며칠째 이어지는 생중계는 시각이 너무 커서, 듣기 시작한 때를 0으로 셉니다
   let last = 0, from = 0;                                // 앞이나 중간에 광고가 나오면 재생기가 광고의 시각을 말합니다. 그동안은 시계를 멈추고, 본방송이 오면 그 뒤로 이어 셉니다
   me.now = () => {
     const t = me.player?.getCurrentTime?.() ?? at;
-    if (me.ears && me.player?.getPlayerState?.() === -1) { from ||= Date.now(); const w = (Date.now() - from) / 1000; me.ad = w < 180; return last + Math.max(0, w - 180); }
+    if (me.started && me.player?.getPlayerState?.() === -1) { from ||= Date.now(); const w = (Date.now() - from) / 1000; me.ad = w < 180; return last + Math.max(0, w - 180); }
     if (from) { last += Math.max(0, (Date.now() - from) / 1000 - 180); from = 0; } me.ad = false;
     if (!me.base && t > 90000) me.base = Math.floor(t) - Math.ceil(last);
     return (last = Math.max(0, t - me.base));

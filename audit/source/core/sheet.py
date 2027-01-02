@@ -58,7 +58,7 @@ class Page:
 
 def make(agency, year):
     d = report.build(agency, year)
-    m, t = d["mine"], lambda s: "" if s is None else report.floor.clock(d["t0"] + s) if d.get("floor") else report.clock(s) if d["real"] else report.tape(s % report.hearing.STEP if len(d.get("videos") or []) == 1 else s)
+    m, t = d["mine"], lambda s: "" if s is None else report.floor.clock(d["t0"] + s, "," in d["date"]) if d.get("floor") else report.clock(s) if d["real"] else report.tape(s % report.hearing.STEP if len(d.get("videos") or []) == 1 else s)
     wb = Workbook(); wb.remove(wb.active)
 
     p = Page(wb, "1 질의 시간", [16, 13, 13, 13, 13, 16, 16, 20], f"{year}년 {agency} {d.get('kind', '국정감사')} 모니터 보고서", "흰 칸은 앱이 " + ("국감장에서 누른 것에서" if d.get("floor") else "영상을 듣고 받아 적은 것에서" if d.get("heard") else "회의록과 영상 시각에서") + " 채웠습니다. 노란 칸은 모니터 위원이 씁니다." + (" 이름과 말이 틀릴 수 있으니 영상으로 확인하세요." if d.get("heard") else ""))
@@ -69,7 +69,7 @@ def make(agency, year):
     p.row(["의원", "1차", "2차", "3차", "4차", "합계", "의원이 말한 시간", "시작한 시각"], head=True)
     for x in d["members"]:
         ts = [span(b["end"] - b["at"]) for b in x["turns"]][:4]
-        p.row([x["who"].replace(" 위원", "")] + ts + [""] * (4 - len(ts)) + [span(x["total"]), span(x["ask"]), ", ".join(t(b["at"]) for b in x["turns"])])
+        p.row([x["who"].replace(" 위원", "")] + ts + [""] * (4 - len(ts)) + [span(x["total"]), span(x["ask"]), ", ".join(b["clock"] if d.get("floor") else t(b["at"]) for b in x["turns"])])
 
     x = d.get("pace")
     if x or d.get("scenes"):
@@ -86,7 +86,7 @@ def make(agency, year):
         p.row(["의원", "횟수", "모두", "비운 때", "", "", "", ""], head=True)
         for s in d["seats"]["rows"]:
             if s["away"]:
-                p.row([s["name"], f"{len(s['away'])}번", span(s["total"]), ", ".join(f"{a['out']}~{a['back']}" if a["back"] else f"{a['out']}부터" for a in s["away"]), "", "", "", ""], wide=4); p.w.merge_cells(start_row=p.w.max_row, start_column=4, end_row=p.w.max_row, end_column=8)
+                p.row([s["name"], f"{len(s['away'])}번", span(s["total"]) if s["total"] else "", ", ".join(f"{a['out']}~{a['back']}" if a["back"] else f"{a['out']}에 나가고, 돌아온 것은 못 봄" for a in s["away"]), "", "", "", ""], wide=4); p.w.merge_cells(start_row=p.w.max_row, start_column=4, end_row=p.w.max_row, end_column=8)
         if d["seats"]["unseen"]:
             p.row(["확인하지 못함", ", ".join(d["seats"]["unseen"]), "", "", "", "", "", ""], wide=2); p.w.merge_cells(start_row=p.w.max_row, start_column=2, end_row=p.w.max_row, end_column=8)
 

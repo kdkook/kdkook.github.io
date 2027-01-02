@@ -1,8 +1,14 @@
 // 국감장에서 쓰기: 의원들 뒤에 앉아, 소리는 듣지 않고 누르기만 합니다. 적은 시각은 이 기기의 시계입니다
 class Seats {                                            // 누른 것은 화면에 먼저 나오고, 저장은 차례대로 뒤따릅니다
   constructor(agency, year, committee) { Object.assign(this, { agency, year, committee, rows: [], line: Promise.resolve(), undo: [] }); }
-  async load() { const d = await api(`floor?agency=${encodeURIComponent(this.agency)}&year=${this.year}`); this.rows = d.rows.map((r) => ({ ...r })); this.agency = d.agency; return this; }
-  keep(r) { this.line = this.line.then(async () => { if (r.gone) { if (r.id) await api(`floor/${r.id}`, { method: "DELETE" }); return; } const d = await post("floor", { ...r, agency: this.agency, year: this.year, committee: this.committee }); r.id = d.id; }).catch(fail); }
+  async load() { const d = await api(`floor?agency=${encodeURIComponent(this.agency)}&year=${this.year}`); this.rows = d.rows.map((r) => ({ ...r })); this.agency = d.agency; this.rest(); return this; }
+  rest() {                                               // 창을 닫고 십 분이 지나 다시 열면, 재던 질의는 닫은 때에 끝난 것으로 합니다. 날이 바뀌었으면 비운 자리도 그렇습니다
+    const last = Math.max(0, ...this.rows.map((r) => Math.max(r.at, r.end || 0))), gap = Date.now() / 1000 - last, day = (t) => new Date(t * 1000).toDateString();
+    for (const r of this.rows) if (!r.end && (r.kind === "ask" && gap > 600 && this.rows.at(-1).kind === "close" || (r.kind === "ask" || r.kind === "away") && gap > 4 * 3600)) this.set(r, { end: Math.max(r.at, ...this.rows.filter((x) => day(x.at) === day(r.at)).map((x) => Math.max(x.at, x.end || 0))) });
+  }
+  close() { if (this.rows.length && this.rows.at(-1).kind !== "close") this.add("close", ""); }
+  async flush() { await this.line; for (const r of this.rows) if (!r.id) this.keep(r); await this.line; if (this.rows.some((r) => !r.id)) throw new Error("저장하지 못한 것이 있어요. 잠시 뒤에 다시 눌러 주세요."); }
+  keep(r) { this.line = this.line.then(async () => { if (r.gone) { if (r.id) await api(`floor/${r.id}`, { method: "DELETE" }); return; } const d = await post("floor", { ...r, agency: this.agency, year: this.year, committee: this.committee }); r.id = d.id; this.bad?.(""); }).catch((e) => { fail(e); this.bad?.("방금 것을 저장하지 못했어요. 화면에는 남아 있고, 끝낼 때 다시 저장합니다."); }); }
   add(kind, name, more = {}) { const r = { kind, name, at: Date.now() / 1000, end: null, sec: null, memo: "", marks: [], ...more }; this.rows.push(r); this.keep(r); return r; }
   set(r, more) { Object.assign(r, more); this.keep(r); }
   drop(r) { r.gone = true; this.rows = this.rows.filter((x) => x !== r); this.keep(r); }
@@ -27,18 +33,18 @@ async function floorOpen(pre = {}) {
     el("h2", {}, "국감장에서 쓰기"), el("p", {}, "회의장에 앉아 누르기만 하면 됩니다. 소리는 듣지 않고, 화면도 어둡게 두었습니다."),
     el("label", {}, "위원회", com), el("label", {}, "기관", org), start,
     el("ul", {}, el("li", {}, el("b", {}, "질의"), "의원 이름을 누르면 시간을 잽니다. 다음 의원을 누르면 저절로 넘어갑니다."), el("li", {}, el("b", {}, "자리"), "비운 의원을 누르고, 돌아오면 한 번 더 누릅니다."), el("li", {}, el("b", {}, "보고서"), "끝내면 질의 시간과 자리 비움이 채워져 있습니다."))));
-  box.onclose = () => { clearInterval(box.timer); box.lock?.release?.().catch(() => {}); box.lock = null; box.replaceChildren(); refresh().catch(() => {}); };
+  box.onclose = () => { box.pad?.close(); box.pad = null; clearInterval(box.timer); box.lock?.release?.().catch(() => {}); box.lock = null; box.replaceChildren(); refresh().catch(() => {}); };
   tvStop(); box.showModal();
 }
 async function floorRun(box, agency, year, team) {
-  const s = await new Seats(agency, year, team.com + "위").load(); let mode = "ask";
+  const s = await new Seats(agency, year, team.com + "위").load(); let mode = "ask"; const bad = el("p", { className: "fbad", role: "alert", hidden: true }); s.bad = (t) => { bad.textContent = t; bad.hidden = !t; }; box.pad = s;
   const names = () => [...new Set([...team.names, ...s.rows.filter((r) => r.name).map((r) => r.name)])].sort((a, b) => a.localeCompare(b, "ko"));
   const cur = () => s.rows.findLast((r) => r.kind === "ask" && !r.end), asks = (n) => s.rows.filter((r) => r.kind === "ask" && r.name === n);
   const clockNow = el("b", {}), seg = el("div", { className: "fseg", role: "group", ariaLabel: "무엇을 적을지" }), head = el("section", { className: "fnow", ariaLive: "polite" }), grid = el("div", { className: "fgrid" }), foot = el("footer", { className: "ffoot" });
   const KINDS5 = (await api("practice")).kinds.map((k) => k.name);
   const stopAsk = () => { const c = cur(); if (c) s.set(c, { end: Date.now() / 1000 }); return c; };
   const tapAsk = (n) => { const c = cur(); if (c?.name === n) return; const was = stopAsk(); const b = s.away(n); if (b) s.set(b, { end: Date.now() / 1000 }); const r = s.add("ask", n); s.undo.push(() => { s.drop(r); if (was) s.set(was, { end: null }); if (b) s.set(b, { end: null }); }); };
-  const other = () => { const i = el("input", { placeholder: "명단에 없는 의원", maxLength: 10, ariaLabel: "명단에 없는 의원 이름" }), f = el("form", { className: "fadd", onsubmit: (e) => { e.preventDefault(); const n = i.value.replace(/\s|위원|의원/g, ""); if (n.length < 2) return; mode === "ask" ? tapAsk(n) : s.tap(n); draw(); } }, i, el("button", { type: "submit" }, "더하기")); return f; };
+  const other = () => { const i = el("input", { placeholder: "명단에 없는 의원", maxLength: 20, ariaLabel: "명단에 없는 의원 이름" }), f = el("form", { className: "fadd", onsubmit: (e) => { e.preventDefault(); const n = i.value.replace(/\s|위원|의원/g, ""); if (n.length < 2) return; mode === "ask" ? tapAsk(n) : s.tap(n); draw(); } }, i, el("button", { type: "submit" }, "의원 추가")); return f; };
   const tick = () => {
     clockNow.textContent = dayTime(Date.now()); const c = cur(), t = head.querySelector(".ftime"); if (c && t) t.textContent = spoke(Date.now() / 1000 - c.at);
     for (const b of grid.querySelectorAll(".out i")) { const r = s.away(b.parentNode.dataset.n); if (r) b.textContent = `${sinceNow(r.at)}째 비움`; }
@@ -51,10 +57,10 @@ async function floorRun(box, agency, year, team) {
       head.replaceChildren(...(c ? [el("p", { className: "fwho" }, el("b", {}, c.name), el("span", { className: "ftime" }), el("button", { type: "button", onclick: () => { stopAsk(); s.undo.push(() => s.set(c, { end: null })); draw(); } }, "질의 끝")),
         el("div", { className: "fchips" }, ...KINDS5.map((k) => el("button", { type: "button", ariaPressed: String(c.marks.includes(k)), onclick: () => { s.set(c, { marks: c.marks.includes(k) ? c.marks.filter((x) => x !== k) : [...c.marks, k] }); draw(); } }, k))),
         el("div", { className: "fchips" }, el("span", {}, "답변"), ...["약속", "조건부 검토", "회피"].map((k) => el("button", { type: "button", className: "t-" + word(k), onclick: (e) => { const r = s.add("reply", c.name, { marks: [k] }); s.undo.push(() => s.drop(r)); const b = e.currentTarget; b.textContent = `${k} 적음`; setTimeout(() => { b.textContent = k; }, 1200); drawFoot(); } }, k))), memo]
-        : [el("p", { className: "fhint" }, s.rows.length ? "다음에 질의하는 의원을 누르세요" : "질의를 시작하는 의원을 누르세요")]));
+        : [el("p", { className: "fhint" }, s.rows.some((r) => r.kind === "ask") ? "다음에 질의하는 의원을 누르세요" : "질의를 시작하는 의원을 누르세요")]));
     } else {
       const out = names().filter((n) => s.away(n)), rest = names().filter((n) => !s.seen(n));
-      head.replaceChildren(el("p", { className: "fwho" }, el("b", {}, out.length ? `비운 자리 ${out.length}` : "자리를 비운 의원을 누르세요"), rest.length ? el("button", { type: "button", onclick: () => { s.all(rest); draw(); } }, `남은 ${rest.length}명 모두 자리에 있음`) : ""));
+      head.replaceChildren(el("p", { className: "fwho" }, el("b", {}, out.length ? `비운 자리 ${out.length}` : "자리를 비운 의원을 누르세요"), rest.length ? el("button", { type: "button", onclick: () => { s.all(rest); draw(); } }, `나머지 ${rest.length}명은 자리에 있음`) : ""));
     }
     grid.className = "fgrid " + mode;
     grid.replaceChildren(...names().map((n) => {
@@ -63,10 +69,10 @@ async function floorRun(box, agency, year, team) {
     }), other());
     drawFoot(); tick();
   };
-  const drawFoot = () => foot.replaceChildren(el("button", { type: "button", disabled: !s.undo.length, onclick: () => { s.undo.pop()?.(); draw(); } }, "방금 것 취소"), el("span", {}, `질의 ${s.rows.filter((r) => r.kind === "ask").length}, 답변 ${s.rows.filter((r) => r.kind === "reply").length}`),
-    el("button", { type: "button", className: "primary gold", onclick: async () => { const any = s.rows.length; stopAsk(); await s.line; box.close(); if (any) { await refresh(); await showReport(s.agency, year); } } }, s.rows.length ? "끝내고 보고서 보기" : "닫기"));
-  box.replaceChildren(el("header", { className: "ftop" }, clockNow, el("span", {}, `${team.com}위, ${s.agency}`), seg), head, grid, foot);
-  draw(); clearInterval(box.timer); box.timer = setInterval(tick, 1000);
+  const drawFoot = () => foot.replaceChildren(el("button", { type: "button", disabled: !s.undo.length, onclick: () => { s.undo.pop()?.(); draw(); } }, "되돌리기"), el("span", {}, `질의 ${s.rows.filter((r) => r.kind === "ask").length}, 답변 ${s.rows.filter((r) => r.kind === "reply").length}`),
+    el("button", { type: "button", className: "primary gold", onclick: async () => { const any = s.rows.length; stopAsk(); s.close(); try { await s.flush(); } catch (e) { return s.bad(e.message); } box.close(); if (any) { await refresh(); await showReport(s.agency, year); } } }, s.rows.length ? "끝내고 보고서 보기" : "닫기"));
+  box.replaceChildren(el("header", { className: "ftop" }, clockNow, el("span", {}, `${team.com}위, ${s.agency}`), seg), bad, head, grid, foot);
+  draw(); box.scrollTop = 0; clearInterval(box.timer); box.timer = setInterval(tick, 1000);
   const lock = async () => { try { box.lock = await navigator.wakeLock?.request("screen"); } catch { /* 화면이 꺼져도 적은 것은 남습니다 */ } }; lock();
   document.addEventListener("visibilitychange", function again() { if (!box.open) return document.removeEventListener("visibilitychange", again); if (!document.hidden) lock(); });
 }

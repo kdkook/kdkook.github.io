@@ -32,7 +32,7 @@ function seeHeard(me, b) {
     me.see = []; me.seenIds = new Set();
     api(`eyes?agency=${encodeURIComponent(me.agency)}&year=${me.year || 0}`).then((d) => { FIVE = d.kinds.map((k) => k.name); for (const e of d.items) if (!me.seenIds.has(e.id)) { me.seenIds.add(e.id); me.see.push(e); } }).catch(() => {});
   }
-  const was = me.seeOn, z = me.blocks?.at(-1);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
+  const was = me.seeOn, z = justSaid(me);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
   if (z) {
     if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); digestAsk(me, was); } me.seeNext = 40; }
     me.seeOn = { who: z.who, turn: z.turn, at: z.at, end: z.end };

@@ -68,7 +68,7 @@ async function tube(text, tab = "", found = null, say = "") {
   let items; try { items = await ytSearch(ask, live); } catch (e) { if (n === searching && found && !live) return listVideos({ ...found, q: said });      // 유튜브 검색이 안 되면 넣어 둔 국감 목록에서 보여 줍니다
     if (n === searching) { note.replaceChildren(e.message + " ", link("유튜브에서 직접 찾기")); body.remove(); } return; }
   if (n !== searching) return;
-  note.textContent = items.length ? `‘${ask}’ ${live ? "지금 생중계 중인 영상" : "유튜브 영상"} ${items.length}개` : `‘${ask}’ ${live ? "생중계는 지금 없습니다. 다른 말로 찾거나 위의 방송을 틀어 보세요." : "영상을 찾지 못했습니다. 다른 말로 찾아 보세요."}`;
+  note.textContent = items.length ? `‘${ask}’ ${live ? "지금 생중계 중인 영상" : "유튜브 영상"} ${items.length}개` : `‘${ask}’ ${live ? "생중계는 지금 없습니다. 다른 말로 찾거나 위의 방송을 틀어 보세요." : "영상을 찾지 못했습니다. 기관이나 의원 이름으로 찾아 보세요."}`;
   const again = () => tube(text, tab);
   body.append(...items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, channel: v.channel, back: again, go: (h, at) => playYouTube(h, at) }))) },
     el("span", { className: "pic" }, v.pic ? el("img", { src: v.pic, alt: "", loading: "lazy" }) : "", v.live ? el("em", { className: "on" }, "생중계") : v.soon ? el("em", {}, "예정") : v.long && el("em", {}, v.long)), el("b", {}, v.title), el("small", {}, [v.channel, v.live ? "지금 방송 중" : ago(v.at)].filter(Boolean).join(", "))))));
