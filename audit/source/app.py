@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, demands, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, people, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
+from core import agent, classify, config, db, demands, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, people, photo, relay, report, senior, service, sheet, speaker, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -295,6 +295,7 @@ def live_jump(sid):
     """실제 영상을 다른 자리로 옮겼을 때: 그 자리의 질의가 작년 어느 문제인지 바로 알려 줍니다."""
     s = live.get(sid)
     at = float(request.get_json(force=True).get("at") or 0)
+    s.ear = speaker.Listener()                     # 옮기기 전에 묻던 의원의 이름이 옮긴 자리에 붙지 않게
     if s.year:                                     # 직접 듣는 국감은 지금까지 들은 말에서 찾습니다
         ev = s.jump(hearing.before(s, at))
         return jsonify(dict(ev, say=senior.say(ev, s.by, s.left)))

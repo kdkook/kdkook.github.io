@@ -87,7 +87,7 @@ def _pool(s, a, said):
         for w in b:
             df[w] = df.get(w, 0) + 1
     own = hearing.ALIAS.get(s.agency, s.agency)
-    score = lambda b, d: sum(math.log(1 + len(asked) / df[w]) for w in said_w & b) * (1.3 if d["org"] == own else 1)
+    score = lambda b, d: sum(math.log(1 + len(asked) / df[w]) for w in said_w & b) / max(8, len(b)) ** .4 * (1.3 if d["org"] == own else 1)      # 긴 글이 낱말이 많다는 까닭만으로 앞에 오지 않게
     for n, d in sorted(((score(b, d), d) for b, d in zip(bag, asked)), key=lambda x: -x[0])[:28]:
         if n > 0:
             out.append(dict(kind="demand", at=None, who=d["org"], text=d["text"], when=f"{demands.YEAR}년 국정감사"))
