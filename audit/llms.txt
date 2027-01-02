@@ -4,6 +4,7 @@
 > A free Korean web app for citizen volunteers who monitor the National Assembly's annual audit (국정감사). It listens to the live broadcast, notes who asked what and for how long, points out with quotes whether each question names wrongdoing, offers an alternative, questions spending, follows up on last year or challenges policy, and fills in the volunteer's monitoring report. It never scores lawmakers or parties.
 
 - 하는 일: 생중계나 유튜브 국감 영상을 들으며 말한 사람, 질의 시간, 기관의 답변(약속, 조건부 검토, 회피)을 적습니다.
+- 국감장에서 쓰기: 회의장에 앉아 휴대폰으로 누르면 질의 시간과 자리 비움이 적힙니다. 소리를 듣지 않습니다.
 - 실시간: 생중계 소리를 들으며 위원회 의원 명단에 질의한 사람을 표시하고, 질의가 끝날 때마다 요지를 한 줄로 적습니다. 놓친 의원은 방송이 끝난 뒤 채웁니다.
 - 지난 국감에서 의원 골라 듣기: 의원 이름을 누르면 긴 국감 영상에서 그 질의부터 나옵니다. 이름으로 찾으면 2026년 국정감사에서 한 질의가 모두 나옵니다.
 - 질의를 보는 눈: 잘못 지적, 대안 제시, 예산 지적, 지난 지적 확인, 정책 지적이 들어 있는지 근거 문장과 함께 짚습니다.

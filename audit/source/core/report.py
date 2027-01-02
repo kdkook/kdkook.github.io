@@ -8,7 +8,7 @@ import functools
 import json
 import re
 from collections import Counter, defaultdict
-from . import config, db, digest, eyes, hearing, knowledge, learn, llm, service, watch, turns
+from . import config, db, digest, eyes, floor, hearing, knowledge, learn, llm, service, watch, turns
 from .parse import contains, flat
 
 CALL = re.compile(r"위원님.{0,14}질의\s*(?:해|하(?!신|실|고|는))|간사님 질의하|보충질의를 하|제가 몇 가지 물어보")
@@ -298,6 +298,7 @@ def watched(agency, year, a, b):
 def hearings():
     """보고서를 쓸 수 있는 국감들. 방금 들은 것이 맨 앞입니다."""
     out = db.rows("SELECT agency, year, max(at) AS at FROM hearings h WHERE EXISTS (SELECT 1 FROM lines WHERE hearing_id=h.id) GROUP BY agency, year ORDER BY at DESC, max(id) DESC")
+    out += [r for r in db.rows("SELECT agency, year FROM floor GROUP BY agency, year ORDER BY max(at) DESC") if not any(o["agency"] == r["agency"] and o["year"] == r["year"] for o in out)]
     real = db.rows("SELECT agency, max(year) AS year FROM docs WHERE kind='curated' GROUP BY agency")
     return [dict(agency=r["agency"], year=r["year"], **_mine(r["agency"], r["year"])) for r in out + [r for r in real if not any(o["agency"] == r["agency"] and o["year"] == r["year"] for o in out)]]
 
@@ -306,6 +307,7 @@ def _mine(agency, year):
     """첫 화면의 '하던 일': 얼마나 봤고, 몇 개를 체크했고, 보고서의 직접 쓰는 칸 여섯 가지 가운데 몇 가지를 쓰기 시작했는지"""
     b, n = saved(agency, year), lambda q: db.one(q, agency, year)["n"]
     sec = sum(z - a for a, z in b.get("watched", [])) or n("SELECT coalesce(sum(s),0) AS n FROM (SELECT max(l.sec)-min(l.sec) AS s FROM lines l JOIN hearings h ON h.id=l.hearing_id WHERE h.agency=? AND h.year=? GROUP BY h.id)")
+    sec = sec or n("SELECT coalesce(max(max(at, coalesce(end_, at))) - min(at), 0) AS n FROM floor WHERE agency=? AND year=?")
     some = lambda v: any(some(x) for x in (v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) else bool(v)
     last = max((z for _, z in b.get("watched", [])), default=None)
     return dict(min=round(sec / 60), checks=n("SELECT count(*) AS n FROM checks WHERE agency=? AND year=?"), wrote=sum(some(b.get(k)) for k in ("name", "issues", "gist", "attitude", "scores", "feel")), last=last, **_tape(agency, year))
@@ -334,6 +336,12 @@ def is_real(agency, year):
 
 
 def build(agency, year):
+    d, rs = _build(agency, year), floor.rows(agency, year)
+    spoke = [m["who"] for m in d["members"]] if d.get("heard") else []
+    return dict(d, seats=floor.seats(rs, d["committee"], spoke) if rs else None, notes=[dict(r, clock=floor.clock(r["at"])) for r in rs if r["kind"] == "ask"] if rs and not d.get("floor") else [])
+
+
+def _build(agency, year):
     mine, seen = saved(agency, year), learn.checks(agency, year)
     head = dict(agency=agency, year=year, kind="국정감사", real=is_real(agency, year), mine=mine, checks=seen, ai=bool(config.PROVIDER), scenes=scenes(agency, year), watched=watch.hits(agency, year), pace=None, eyes=eyes.rows(agency, year), kinds=eyes.kinds())
     if head["real"]:
@@ -351,6 +359,9 @@ def build(agency, year):
                     issues=_issues(ls, ls[0][0], least=2), answers=[dict(at=a["at"], label=a["label"], quote=a["quote"], who=a["who"]) for a in ans if a["label"] != "단순 설명"],
                     demands=[], past=then(agency, year, ans), source="", span=[ls[0][0], ls[-1][0] + 5], left=turns.left(hs, {m["who"] for m in ms}),
                     digests=[dict(d, at=d["at"] + h["part"] * hearing.STEP) for h in hs for d in digest.all_(h["id"])])
+    rs = floor.rows(agency, year)
+    if rs:                                                    # 국감장에서 눌러 적은 국감
+        return dict(head, **floor.report(agency, year, rs))
     pairs = db.rows("SELECT asker, question, label, quote, topic FROM pairs WHERE agency=? AND year=? ORDER BY doc_id, seq", agency, year)
     ms = {}
     for p in pairs:

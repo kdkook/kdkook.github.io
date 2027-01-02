@@ -1,6 +1,6 @@
 // 모니터 보고서: 앱이 채운 것과 사람이 쓰는 것을 한 장에 놓습니다. 적는 대로 저장합니다.
 let rep = null;
-const PARTS = [["time", "질의 시간"], ["issue", "주요 이슈"], ["asks", "질의 내용"], ["flow", "회의 진행"], ["watch", "지켜본 말"], ["reply", "기관의 답변"], ["last", "작년 지적"], ["rate", "의원별 평가"], ["feel", "추천과 소감"]];
+const PARTS = [["time", "질의 시간"], ["issue", "주요 이슈"], ["asks", "질의 내용"], ["flow", "회의 진행"], ["seat", "자리 비움"], ["watch", "지켜본 말"], ["reply", "기관의 답변"], ["last", "작년 지적"], ["rate", "의원별 평가"], ["feel", "추천과 소감"]];
 const saveReport = () => { clearTimeout(rep.timer); $("#rsave").textContent = "저장하는 중"; rep.timer = setTimeout(async () => {
   try { await post("report", { agency: rep.agency, year: rep.year, body: rep.mine }); $("#rsave").textContent = "저장했습니다"; } catch (e) { $("#rsave").textContent = "저장하지 못했습니다"; fail(e); }
 }, 500); progress(); };
@@ -8,8 +8,8 @@ const field = (o, k, props = {}, tag = "textarea") => {
   const n = el(tag, { value: o[k] || "", maxLength: 1000, ...(tag === "textarea" ? { rows: 2 } : {}), ...props, oninput: () => { o[k] = n.value; props.oninput?.(n); saveReport(); } });
   return n;
 };
-const when = (at) => (rep.real ? dayClock(at) : clock(rep.videos?.length === 1 ? at % PART : at)), video = (at) => rep.videos?.find((v) => v.part === Math.floor(at / PART))?.id;
-const go = (at, text) => at === null || at === undefined ? "" : rep.heard && !video(at) && !here() ? el("span", { className: "jump" }, text || when(at)) : el("button", { type: "button", className: "jump", title: "영상에서 보기", onclick: () => openAt(at) }, text || when(at));
+const when = (at) => (rep.floor ? dayTime((rep.t0 + at) * 1000) : rep.real ? dayClock(at) : clock(rep.videos?.length === 1 ? at % PART : at)), video = (at) => rep.videos?.find((v) => v.part === Math.floor(at / PART))?.id;
+const go = (at, text) => at === null || at === undefined ? "" : rep.floor || rep.heard && !video(at) && !here() ? el("span", { className: "jump" }, text || when(at)) : el("button", { type: "button", className: "jump", title: "영상에서 보기", onclick: () => openAt(at) }, text || when(at));
 const here = () => live?.any && live.seek && live.agency === rep.agency && live.year === rep.year;
 async function openAt(at) {                              // 보고서에서 누르면 영상의 그 자리로
   if (live?.real && live.seek) { $("#report").hidden = true; live.seek(Math.max(0, at - 3)); scrollTo(0, 0); return; }
@@ -19,7 +19,7 @@ async function openAt(at) {                              // 보고서에서 누�
 function done() {
   const m = rep.mine, filled = (a, n) => (a || []).filter((x) => Object.values(x || {}).some(Boolean)).length >= n;
   return { time: !!m.name, issue: filled(m.issues, 5), asks: Object.values(m.gist || {}).filter(Boolean).length >= rep.members.length && rep.members.length > 0, reply: !!(m.attitude || []).length && !!m.dodge,
-    last: true, flow: true, watch: true, rate: rep.members.length > 0 && rep.members.every((x) => (m.scores?.[x.who] || []).filter(Boolean).length > 0), feel: filled(m.best, 1) && (m.feel || "").length >= 200 };
+    last: true, flow: true, seat: true, watch: true, rate: rep.members.length > 0 && rep.members.every((x) => (m.scores?.[x.who] || []).filter(Boolean).length > 0), feel: filled(m.best, 1) && (m.feel || "").length >= 200 };
 }
 function progress() {
   const d = done(), left = PARTS.filter(([k]) => !d[k]).length;
@@ -41,13 +41,21 @@ function leftBox() {
   })().catch(() => {});
   return box;
 }
+const wipe = () => el("button", { type: "button", className: "link", onclick: async () => { if (!confirm(`${rep.year}년 ${rep.agency} 국감에서 적은 것을 모두 지울까요? 되돌릴 수 없습니다.`)) return; try { await api(`hearing?agency=${encodeURIComponent(rep.agency)}&year=${rep.year}`, { method: "DELETE" }); await refresh(); home(); } catch (e) { fail(e); } } }, rep.floor ? "적은 것 지우기" : "받아 적은 글 지우기");
+function seatPart() {                                    // 결석이라고 단정하지 않습니다. 본 것과 못 본 것만 나눕니다
+  const d = rep.seats, l = rep.notes || []; if (!d && !l.length) return "";
+  const out = d?.rows.filter((r) => r.away.length) || [], stay = d?.rows.filter((r) => !r.away.length) || [];
+  return part("seat", d ? "자리 비움" : "국감장에서 적은 것", d ? "위원이 보고 누른 시각입니다. 왜 비웠는지는 적지 않습니다." : "", d ? (out.length ? el("ul", { className: "replies seats" }, ...out.map((r) => el("li", {}, el("b", {}, r.name), el("span", {}, `${r.away.length}번, ${mins(r.total)}`), el("p", {}, ...r.away.map((a) => el("span", { className: "gone1" }, a.back ? `${a.out}~${a.back}` : `${a.out}부터`, el("button", { type: "button", className: "link", ariaLabel: "지우기", onclick: async (e) => { const n = e.currentTarget.parentNode; try { await api(`floor/${a.id}`, { method: "DELETE" }); n.remove(); } catch (x) { fail(x); } } }, "지우기"))))))) : el("p", { className: "rnote" }, "자리를 비운 것을 적은 의원이 없습니다.")) : "",
+    stay.length ? el("p", { className: "rnote" }, `비운 것을 보지 못한 의원 ${stay.length}명: ${stay.map((r) => r.name).join(", ")}`) : "", d?.unseen.length ? el("p", { className: "rnote" }, `확인하지 못한 의원 ${d.unseen.length}명: ${d.unseen.join(", ")}`) : "",
+    l.length ? el("h4", {}, "국감장에서 적은 질의") : "", l.length ? el("ul", { className: "replies" }, ...l.map((r) => el("li", {}, el("span", { className: "jump" }, r.clock), el("span", {}, r.name), el("p", {}, [r.end ? spoke(r.end - r.at) : "", r.marks.join(", "), r.memo].filter(Boolean).join(". "))))) : "");
+}
 function timePart() {
   const spans = rep.mine.watched || [], max = Math.max(1, ...rep.members.map((m) => m.total || 0));
-  if (!rep.real && !rep.heard) return part("time", "의원별 질의 시간", "이 기록에는 말한 사람과 시각이 함께 있지 않아 비워 두었습니다.");
+  if (!rep.real && !rep.heard && !rep.floor) return part("time", "의원별 질의 시간", "이 기록에는 말한 사람과 시각이 함께 있지 않아 비워 두었습니다.");
   const all = rep.blocks.reduce((s, b) => s + b.end - b.at, 0), saw = rep.blocks.reduce((s, b) => s + share(b, spans) * (b.end - b.at), 0);
   if (rep.heard && !rep.members.length) return part("time", "의원별 질의 시간", "누가 말했는지 알 수 있는 말을 아직 듣지 못했습니다. 화면에 이름표가 나오거나 위원장이 이름을 부르면 채워집니다.");
-  return part("time", "의원별 질의 시간", rep.heard ? "앱이 직접 들은 부분만 계산한 것입니다. 답변 시간을 포함한 길이이고, 진한 부분은 의원이 말한 시간입니다. 이름은 화면의 이름표, 부른 말, 국회방송 시각표를 보고 적어 틀릴 수 있습니다." : "답변 시간을 포함한 길이입니다. 진한 부분은 의원이 말한 시간입니다. 회의록과 영상 시각으로 계산해 몇 초 차이가 날 수 있습니다.",
-    rep.heard ? el("p", { className: "sawline" }, el("b", {}, `들은 질의 ${Math.max(1, Math.round(all / 60))}분`), `, 의원 ${rep.members.length}명입니다. 내기 전에 이름과 시각을 영상으로 확인하세요. `, el("button", { type: "button", className: "link", onclick: async () => { if (!confirm(`${rep.year}년 ${rep.agency} 국감에서 받아 적은 글을 모두 지울까요? 되돌릴 수 없습니다.`)) return; try { await api(`hearing?agency=${encodeURIComponent(rep.agency)}&year=${rep.year}`, { method: "DELETE" }); await refresh(); home(); } catch (e) { fail(e); } } }, "받아 적은 글 지우기")) : el("p", { className: "sawline" }, el("b", {}, `내가 본 질의 ${Math.round(saw / 60)}분`), ` / 전체 ${Math.round(all / 60)}분. 본 의원에는 금색 점이 붙습니다. 점이 없는 의원은 내기 전에 영상으로 확인하세요.`),
+  return part("time", "의원별 질의 시간", rep.floor ? "국감장에서 이름을 누른 때부터 다음 의원을 누른 때까지입니다. 답변 시간을 포함합니다." : rep.heard ? "앱이 직접 들은 부분만 계산한 것입니다. 답변 시간을 포함한 길이이고, 진한 부분은 의원이 말한 시간입니다. 이름은 화면의 이름표, 부른 말, 국회방송 시각표를 보고 적어 틀릴 수 있습니다." : "답변 시간을 포함한 길이입니다. 진한 부분은 의원이 말한 시간입니다. 회의록과 영상 시각으로 계산해 몇 초 차이가 날 수 있습니다.",
+    rep.floor ? el("p", { className: "sawline" }, el("b", {}, `적은 질의 ${Math.max(1, Math.round(all / 60))}분`), `, 의원 ${rep.members.length}명입니다. `, wipe()) : rep.heard ? el("p", { className: "sawline" }, el("b", {}, `들은 질의 ${Math.max(1, Math.round(all / 60))}분`), `, 의원 ${rep.members.length}명입니다. 내기 전에 이름과 시각을 영상으로 확인하세요. `, wipe()) : el("p", { className: "sawline" }, el("b", {}, `내가 본 질의 ${Math.round(saw / 60)}분`), ` / 전체 ${Math.round(all / 60)}분. 본 의원에는 금색 점이 붙습니다. 점이 없는 의원은 내기 전에 영상으로 확인하세요.`),
     el("div", { className: "times" }, ...rep.members.map((m) => {
       const bar = el("div", { className: "tbar" }, ...m.turns.map((b) => { const n = el("button", { type: "button", title: `${b.turn}차 ${spoke(b.end - b.at)}, ${b.clock}부터`, onclick: () => openAt(b.at + 3) }), i = el("i"); n.style.width = (b.end - b.at) / max * 100 + "%"; i.style.width = b.ask / (b.end - b.at) * 100 + "%"; n.append(i); return n; }));
       return el("div", { className: "trow" }, el("b", { className: rep.real && m.turns.some((b) => share(b, spans) >= 0.5) ? "saw" : "" }, short(m.who)), bar, el("span", {}, spoke(m.total)), el("small", {}, m.turns.map((b) => spoke(b.end - b.at).replace(/ 0/, " ")).join(" + ")));
@@ -158,10 +166,10 @@ async function showReport(agency, year) {
     el("div", { className: "rbar" }, el("button", { type: "button", onclick: () => { $("#report").hidden = true; if (at === "home" || !live) home(); else view(live.over ? "end" : "play"); scrollTo(0, 0); } }, "돌아가기"), el("p", {}, el("b", { id: "rleft" }), el("span", { id: "rsave", role: "status" }, "")), pick,
       el("button", { type: "button", onclick: () => { document.querySelectorAll("#report details").forEach((x) => { x.open = true; }); document.querySelectorAll("#report .moreline").forEach((b) => b.click()); setTimeout(print, 60); } }, "인쇄하기"),
       el("a", { className: "primary gold", href: `/api/report.xlsx?agency=${encodeURIComponent(agency)}&year=${year}`, onclick: async (e) => { e.preventDefault(); await download(e.currentTarget.href); } }, "엑셀로 받기")),
-    el("nav", { id: "rnav", ariaLabel: "보고서 차례" }, ...PARTS.filter(([k]) => k !== "watch" || rep.watched?.length).map(([k, t]) => { const a = el("a", { href: "#r-" + k, onclick: (e) => { e.preventDefault(); document.getElementById("r-" + k).scrollIntoView({ behavior: calm ? "auto" : "smooth" }); } }, t); a.dataset.k = k; return a; })),
+    el("nav", { id: "rnav", ariaLabel: "보고서 차례" }, ...PARTS.filter(([k]) => (k !== "watch" || rep.watched?.length) && (k !== "seat" || rep.seats || rep.notes?.length)).map(([k, t]) => { const a = el("a", { href: "#r-" + k, onclick: (e) => { e.preventDefault(); document.getElementById("r-" + k).scrollIntoView({ behavior: calm ? "auto" : "smooth" }); } }, t); a.dataset.k = k; return a; })),
     el("div", { className: "paper" }, el("header", {}, el("p", {}, rep.kind === "국정감사" ? `${year}년도 국정감사` : `${year}년 ${rep.kind || ""}`), el("h2", {}, `${agency} 모니터 보고서`),
       el("dl", {}, ...meta.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))), el("div", {}, el("dt", {}, "모니터 위원"), el("dd", {}, field(rep.mine, "name", { placeholder: "이름", ariaLabel: "이름", maxLength: 20 }, "input"))), el("div", {}, el("dt", {}, "소속"), el("dd", {}, field(rep.mine, "org", { placeholder: "학교나 단체", ariaLabel: "소속", maxLength: 40 }, "input"))))),
-      timePart(), issuePart(), askPart(), flowPart(), watchPart(), replyPart(), lastPart(), ratePart(), feelPart()));
+      timePart(), issuePart(), askPart(), flowPart(), seatPart(), watchPart(), replyPart(), lastPart(), ratePart(), feelPart()));
   $("#records").hidden = $("#answer").hidden = true; $("#report").hidden = false; view("report"); progress(); scrollTo(0, 0);
 }
 // 입장 암호가 있을 때도 내려받을 수 있게 직접 받아서 저장합니다

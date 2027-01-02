@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, digest, evaluate, eyes, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
+from core import agent, classify, config, db, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -316,6 +316,25 @@ def live_check(sid):
     return jsonify(dict(c, status=g and g["status"]))
 
 
+@app.get("/api/floor")
+def floor_rows():
+    """국감장에서 눌러 적은 것. 기관을 안 적으면 위원회별 의원 명단을 줍니다."""
+    a = request.args.get("agency", "")
+    return jsonify(rows=floor.rows(floor.name_of(a), request.args.get("year", 0, type=int)), agency=floor.name_of(a)) if a else jsonify(teams=floor.teams())
+
+
+@app.post("/api/floor")
+def floor_save():
+    b = request.get_json(force=True)
+    return jsonify(id=floor.save(b), agency=floor.name_of(b.get("agency") or ""))
+
+
+@app.delete("/api/floor/<int:row>")
+def floor_drop(row):
+    db.run("DELETE FROM floor WHERE id=?", row)
+    return jsonify(ok=True)
+
+
 @app.post("/api/live/<sid>/scene")
 def live_scene(sid):
     """모니터 위원이 보면서 누르는 현장 기록: 고성, 자리 비움, 시간 넘김처럼 사람이 봐야 아는 것"""
@@ -562,7 +581,7 @@ def report_file():
 @app.delete("/api/hearing")
 def drop_hearing():
     """직접 들은 국감의 받아 적은 글을 지웁니다."""
-    for t in ("hits", "eyes"):
+    for t in ("hits", "eyes", "floor"):
         db.run(f"DELETE FROM {t} WHERE agency=? AND year=?", request.args.get("agency", ""), request.args.get("year", 0, type=int))
     db.run("DELETE FROM hearings WHERE agency=? AND year=?", request.args.get("agency", ""), request.args.get("year", 0, type=int))
     return jsonify(ok=True)

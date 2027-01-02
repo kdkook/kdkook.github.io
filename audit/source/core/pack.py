@@ -12,7 +12,7 @@ from .parse import flat
 
 APP, OLD = "국감 방청석", "검토하겠습니다 추적기"          # OLD: 이름을 바꾸기 전에 만든 기억 파일도 받습니다
 OF = dict(notes="agency year name topic text words look used source at", checks="agency year sec text label_ai label ok memo at", scenes="agency year sec kind who memo at",
-          hits="agency year sec word term who name text at", hearings="agency year video title committee part answers at", lines="sec who name text", docs="agency year title text kind created",
+          floor="agency year committee kind name at end_ sec memo marks", hits="agency year sec word term who name text at", hearings="agency year video title committee part answers at", lines="sec who name text", docs="agency year title text kind created",
           pairs="seq agency year asker speaker question answer topic label label_ai reason quote due q_basis q_alt needs_human check_note")
 
 
@@ -22,7 +22,7 @@ def _cols(t):
 
 def dump(by=""):
     out = dict(app=APP, v=1, at=datetime.date.today().isoformat(), by=str(by or "")[:20])
-    for t in ("notes", "checks", "scenes", "hits"):
+    for t in ("notes", "checks", "scenes", "floor", "hits"):
         out[t] = db.rows(f"SELECT {_cols(t)} FROM {t} ORDER BY id")
     out["hearings"] = [dict({k: h[k] for k in OF["hearings"].split()}, lines=[list(r.values()) for r in db.rows(f"SELECT {_cols('lines')} FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])]) for h in db.rows("SELECT * FROM hearings ORDER BY id")]
     out["docs"] = [dict({k: d[k] for k in OF["docs"].split()}, pairs=db.rows(f"SELECT {_cols('pairs')} FROM pairs WHERE doc_id=? ORDER BY seq", d["id"])) for d in db.rows("SELECT * FROM docs WHERE kind IN ('minutes','live') AND agency<>'가상기상원' ORDER BY id")]
@@ -86,6 +86,8 @@ def load(d):
         got["checks"] += bool(_put("checks", c, "agency year sec text"))
     for s in rows("scenes"):
         _put("scenes", s, "agency year sec kind")
+    for s in rows("floor"):
+        _put("floor", s, "agency year kind name at")
     for h in rows("hits"):
         _put("hits", h, "agency year sec word")
     for h in rows("hearings"):

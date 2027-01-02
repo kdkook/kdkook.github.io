@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Cg fill='none' stroke='%23e8cd96' stroke-width='2.6'%3E%3Cpath d='M5.5 22.5a10.5 10.5 0 0 1 21 0' stroke-dasharray='4.4 2.2'/%3E%3Cpath d='M10.8 22.5a5.2 5.2 0 0 1 10.4 0' stroke-dasharray='4.2 1.85'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="manifest" href="static/app.webmanifest?v=36799f5c01">
-<link rel="apple-touch-icon" href="static/icon-192.png?v=36799f5c01">
+<link rel="manifest" href="static/app.webmanifest?v=bef138f67c">
+<link rel="apple-touch-icon" href="static/icon-192.png?v=bef138f67c">
 <title>국감 방청석</title>
 <meta name="description" content="국정감사를 지켜보는 시민 모니터 봉사자의 앱. 영상을 틀어 두면 누가 몇 분 동안 무엇을 물었는지 적고, 질의에 들어 있는 것을 근거와 함께 짚어, 모니터 보고서를 채웁니다.">
 <link rel="canonical" href="https://kdkook.github.io/audit/">
@@ -24,7 +24,7 @@
 {"@type": "Question", "name": "국정감사 모니터가 처음인데 무엇을 봐야 하나요?", "acceptedAnswer": {"@type": "Answer", "text": "질의마다 잘못을 짚었는지, 대안을 냈는지, 예산 문제를 짚었는지, 지난 지적을 확인했는지, 정책 문제를 짚었는지 봅니다. 앱의 3분 연습에서 실제 질의를 듣고 직접 골라 볼 수 있습니다."}},
 {"@type": "Question", "name": "“검토하겠습니다”가 작년에도 나온 답변인지 어떻게 아나요?", "acceptedAnswer": {"@type": "Answer", "text": "작년 회의록을 넣어 두면, 올해 같은 문제의 답변이 나올 때 두 해의 답을 나란히 보여 줍니다. 안 나왔다고 말하기 전에는 에이전트가 회의록 전체를 검색어를 바꿔 가며 다시 찾습니다."}},
 {"@type": "Question", "name": "설치나 가입이 필요한가요?", "acceptedAnswer": {"@type": "Answer", "text": "필요 없습니다. 컴퓨터의 크롬이나 엣지에서 주소를 열면 바로 쓸 수 있습니다."}}]}]}</script>
-<link rel="stylesheet" href="static/style.css?v=36799f5c01">
+<link rel="stylesheet" href="static/style.css?v=bef138f67c">
 </head>
 <body data-view="home" data-tab="front">
 <header class="top">
@@ -78,6 +78,7 @@
           </div>
           <section id="desk" class="desk" aria-label="위원회에서 고르기"></section>
           <div class="ways">
+            <button type="button" id="floor1">국감장에 있어요</button>
             <button type="button" id="onair"><i></i>다른 생중계</button>
             <button type="button" id="more" aria-expanded="false" aria-controls="moreways">다른 방법</button>
           </div>
@@ -179,13 +180,13 @@
       <div class="pagehead"><h2 id="moret">메뉴</h2></div>
       <div class="mcols">
       <div><h3>국감을 볼 때</h3><ul>
-        <li><button type="button" id="mlearn"><b>모니터 연습</b><span>실제 질의를 듣고 무엇이 들어 있는지 골라 봅니다</span></button></li><li><button type="button" id="mlive"><b>지금 생중계 같이 듣기</b><span>나오는 방송을 앱이 듣고 받아 적습니다</span></button></li><li><button type="button" id="mwatch"><b>지켜볼 말 적어 두기</b><span>어느 방송에서든 나오는 순간 알려 드립니다</span></button></li><li><button type="button" id="torecords" hidden><b>넣은 회의록 보기</b><span>두 해의 회의록을 나란히 비교합니다</span></button></li><li><button type="button" id="toknow"><b>판단 기준 고치기</b><span>약속, 검토, 회피를 나누는 기준을 사람이 정합니다</span></button></li>
+        <li><button type="button" id="mlearn"><b>모니터 연습</b><span>실제 질의를 듣고 무엇이 들어 있는지 골라 봅니다</span></button></li><li><button type="button" id="mlive"><b>지금 생중계 같이 듣기</b><span>나오는 방송을 앱이 듣고 받아 적습니다</span></button></li><li><button type="button" id="mfloor"><b>국감장에서 쓰기</b><span>회의장에 앉아 눌러서 적습니다. 소리는 듣지 않습니다</span></button></li><li><button type="button" id="mwatch"><b>지켜볼 말 적어 두기</b><span>어느 방송에서든 나오는 순간 알려 드립니다</span></button></li><li><button type="button" id="torecords" hidden><b>넣은 회의록 보기</b><span>두 해의 회의록을 나란히 비교합니다</span></button></li><li><button type="button" id="toknow"><b>판단 기준 고치기</b><span>약속, 검토, 회피를 나누는 기준을 사람이 정합니다</span></button></li>
       </ul></div>
       <div><h3>예시로 둘러보기</h3><ul>
         <li><button type="button" id="mplay"><b>예시 국감 같이 보기</b><span>영상을 틀어 두면 무엇이 적히는지 봅니다</span></button></li><li><button type="button" id="mreport"><b>채워진 보고서</b><span>국감 하나를 다 보고 나면 이렇게 남습니다</span></button></li><li><button type="button" id="torush"><b>7시간 국감, 30초로 보기</b><span>누가 몇 번, 얼마나 물었는지 한눈에 봅니다</span></button></li><li><button type="button" id="totwice"><b>작년과 비교</b><span>작년에 지적한 것이 고쳐졌는지 살펴볼 때</span></button></li><li><button type="button" id="mask"><b>옆자리 선배에게 묻기</b><span>“슈퍼컴퓨터는 어떻게 됐어요?”</span></button></li><li><button type="button" id="tostand"><b>기관장 자리에 앉아 보기</b><span>답해 보면 AI가 빠져나간 답인지 보고 되묻습니다</span></button></li>
       </ul></div>
       <div><h3>이 앱에 대해</h3><ul>
-        <li><button type="button" id="mabout"><b>만든 이유와 AI를 쓴 방법</b><span>세 해 모니터를 하며 겪은 일</span></button></li><li><button type="button" id="toready"><b>소리와 영상 점검</b><span>발표나 국감 전에 한 번</span></button></li><li><a href="static/guide.html?v=36799f5c01"><b>이용 안내와 개인정보</b><span>무엇을 어디로 보내는지</span></a></li>
+        <li><button type="button" id="mabout"><b>만든 이유와 AI를 쓴 방법</b><span>세 해 모니터를 하며 겪은 일</span></button></li><li><button type="button" id="toready"><b>소리와 영상 점검</b><span>발표나 국감 전에 한 번</span></button></li><li><a href="static/guide.html?v=bef138f67c"><b>이용 안내와 개인정보</b><span>무엇을 어디로 보내는지</span></a></li>
       </ul></div>
       </div>
     </section>
@@ -198,7 +199,7 @@
     <section class="why" aria-labelledby="whyt">
       <h2 id="whyt">적다 보면<br>다음 말을<br>놓쳤습니다</h2>
       <div>
-        <p>저는 2019년에는 국감장에서, 2020년과 2021년에는 온라인으로 국정감사를 지켜보고 보고서를 냈습니다. 의원마다 몇 번, 몇 분을 물었는지 시계로 재고, 무엇을 물었는지 받아 적고, 질의를 다섯 가지 눈으로 보고 점수를 매기는 일입니다.</p>
+        <p>저는 국감장의 의원들 뒤에 앉아 국정감사를 지켜보고 보고서를 냈습니다. 의원마다 몇 번, 몇 분을 물었는지 시계로 재고, 무엇을 물었는지 받아 적고, 질의를 다섯 가지 눈으로 보고 점수를 매기는 일입니다.</p>
         <p>하루가 일곱 시간입니다. 받아 적는 동안 다음 말이 지나가고, 처음 온 위원은 무엇을 봐야 하는지부터 막막합니다. 그렇게 배운 요령은 봉사가 끝나면 사람과 함께 떠납니다.</p>
         <p class="point">그래서 손이 하던 일은 앱이 맡고, 위원은 듣고 판단하게 했습니다.</p>
       </div>
@@ -351,6 +352,7 @@
 <dialog id="theater" class="rush theater" aria-label="두 해의 말 나란히 듣기"></dialog>
 <dialog id="rush" class="rush" aria-label="7시간 국감을 30초로 보기"></dialog>
 <dialog id="stand" class="rush stand" aria-label="기관장 자리에 앉아 보기"></dialog>
+<dialog id="floor" class="floor" aria-label="국감장에서 쓰기"></dialog>
 <dialog id="learn" class="rush learn" aria-label="모니터 연습"></dialog>
 <dialog id="ready" class="ready" aria-labelledby="readyt"></dialog>
 <dialog id="memobox" aria-labelledby="mtitle">
@@ -358,30 +360,31 @@
   <div id="mbody"></div>
   <p id="merr" class="error" role="alert" hidden></p>
 </dialog>
-<script src="engine.js?v=36799f5c01" data-v="36799f5c01"></script>
-<script src="static/common.js?v=36799f5c01"></script>
-<script src="static/sound.js?v=36799f5c01"></script>
-<script src="static/records.js?v=36799f5c01"></script>
-<script src="static/hall.js?v=36799f5c01"></script>
-<script src="static/reel.js?v=36799f5c01"></script>
-<script src="static/turns.js?v=36799f5c01"></script>
-<script src="static/board.js?v=36799f5c01"></script>
-<script src="static/twice.js?v=36799f5c01"></script>
-<script src="static/duo.js?v=36799f5c01"></script>
-<script src="static/desk.js?v=36799f5c01"></script>
-<script src="static/live.js?v=36799f5c01"></script>
-<script src="static/ears.js?v=36799f5c01"></script>
-<script src="static/eyes.js?v=36799f5c01"></script>
-<script src="static/tube.js?v=36799f5c01"></script>
-<script src="static/watch.js?v=36799f5c01"></script>
-<script src="static/grow.js?v=36799f5c01"></script>
-<script src="static/senior.js?v=36799f5c01"></script>
-<script src="static/report.js?v=36799f5c01"></script>
-<script src="static/memo.js?v=36799f5c01"></script>
-<script src="static/rush.js?v=36799f5c01"></script>
-<script src="static/see.js?v=36799f5c01"></script>
-<script src="static/stand.js?v=36799f5c01"></script>
-<script src="static/ready.js?v=36799f5c01"></script>
-<script src="static/front.js?v=36799f5c01"></script>
+<script src="engine.js?v=bef138f67c" data-v="bef138f67c"></script>
+<script src="static/common.js?v=bef138f67c"></script>
+<script src="static/sound.js?v=bef138f67c"></script>
+<script src="static/records.js?v=bef138f67c"></script>
+<script src="static/hall.js?v=bef138f67c"></script>
+<script src="static/reel.js?v=bef138f67c"></script>
+<script src="static/turns.js?v=bef138f67c"></script>
+<script src="static/board.js?v=bef138f67c"></script>
+<script src="static/twice.js?v=bef138f67c"></script>
+<script src="static/duo.js?v=bef138f67c"></script>
+<script src="static/desk.js?v=bef138f67c"></script>
+<script src="static/live.js?v=bef138f67c"></script>
+<script src="static/ears.js?v=bef138f67c"></script>
+<script src="static/eyes.js?v=bef138f67c"></script>
+<script src="static/tube.js?v=bef138f67c"></script>
+<script src="static/watch.js?v=bef138f67c"></script>
+<script src="static/grow.js?v=bef138f67c"></script>
+<script src="static/senior.js?v=bef138f67c"></script>
+<script src="static/report.js?v=bef138f67c"></script>
+<script src="static/memo.js?v=bef138f67c"></script>
+<script src="static/rush.js?v=bef138f67c"></script>
+<script src="static/see.js?v=bef138f67c"></script>
+<script src="static/stand.js?v=bef138f67c"></script>
+<script src="static/ready.js?v=bef138f67c"></script>
+<script src="static/front.js?v=bef138f67c"></script>
+<script src="static/floor.js?v=bef138f67c"></script>
 </body>
 </html>

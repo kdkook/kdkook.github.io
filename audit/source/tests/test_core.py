@@ -468,6 +468,40 @@ class Flow(unittest.TestCase):
         from core import db
         self.assertEqual(db.rows("SELECT * FROM digests"), [])                                         # 받아 적은 글을 지우면 요지도 지워집니다
 
+    def test_g_floor(self):
+        """국감장에서 눌러 적은 것만으로 보고서와 엑셀이 나오고, 자리 비움은 본 것만 적습니다."""
+        import io
+        from openpyxl import load_workbook
+        from core import db, floor, pack, turns
+        teams = {t["com"]: t["names"] for t in self.c.get("/api/floor").json["teams"]}
+        self.assertEqual(teams["법사"], list(turns.roster("법사위")))
+        self.assertNotIn("기재", teams)
+        t0 = 1791250920.0                                                                   # 2026년 10월 6일 오전 10:42
+        put = lambda **b: self.c.post("/api/floor", json=dict(agency="눌러부", year=2026, committee="법사위") | b)
+        a = put(kind="ask", name="박지원", at=t0, end=t0 + 420, memo="예산 집행이 늦은 까닭", marks=["예산 지적"]).json["id"]
+        put(kind="ask", name="김용민", at=t0 + 420, end=t0 + 800)
+        put(kind="reply", name="박지원", at=t0 + 300, marks=["조건부 검토"])
+        g = put(kind="away", name="주진우", at=t0 + 60).json["id"]
+        put(kind="here", name="손솔", at=t0 + 10)
+        self.assertEqual(put(kind="ask", name="", at=t0).status_code, 422)
+        put(id=g, kind="away", name="주진우", at=t0 + 60, end=t0 + 840)
+        r = self.c.get("/api/report?agency=눌러부&year=2026").json
+        self.assertEqual([(m["who"], m["total"]) for m in r["members"]], [("박지원 위원", 420), ("김용민 위원", 380)])
+        self.assertEqual((r["blocks"][0]["clock"], r["date"], r["answers"][0]["label"], r["answers"][0]["who"]), (floor.clock(t0), "2026년 10월 6일", "조건부 검토", "박지원 위원"))
+        self.assertIn("예산 집행이 늦은 까닭 [예산 지적]", r["members"][0]["says"][0]["text"])
+        seat = r["seats"]["rows"][0]
+        self.assertEqual((seat["name"], seat["total"], seat["away"][0]["back"]), ("주진우", 780, floor.clock(t0 + 840)))
+        self.assertTrue("곽규택" in r["seats"]["unseen"] and "손솔" not in r["seats"]["unseen"])
+        self.assertTrue(any(h["agency"] == "눌러부" for h in self.c.get("/api/state").json["hearings"]))
+        book = load_workbook(io.BytesIO(self.c.get("/api/report.xlsx?agency=눌러부&year=2026").data))
+        cells = [str(c.value) for row in book.worksheets[0].iter_rows() for c in row if c.value]
+        self.assertTrue(any("주진우" in c for c in cells) and any("오전" in c for c in cells))
+        self.assertEqual(len(pack.dump()["floor"]), 5)
+        self.c.delete(f"/api/floor/{a}")
+        self.assertEqual(len(floor.rows("눌러부", 2026)), 4)
+        self.c.delete("/api/hearing?agency=눌러부&year=2026")
+        self.assertEqual(db.rows("SELECT * FROM floor"), [])
+
     def test_g_turns_left(self):
         """한 사람만 들은 국감의 보고서에는 아직 듣지 않은 의원이 남습니다."""
         from core import turns
