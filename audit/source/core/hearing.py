@@ -87,7 +87,8 @@ def past_year(agency, year):
 
 
 def look(video="", title="", agency="", year=0, marks=None):
-    title = title or title_of(video)
+    from . import videos
+    title = title or next((v["title"] for v in videos.every() if v["video"] == video), "") or title_of(video)      # 넣어 둔 목록에 있으면 제목을 물어보지 않습니다
     g = guess(title)
     old = db.one("SELECT * FROM hearings WHERE video=? AND video<>'' ORDER BY id DESC LIMIT 1", video)      # 전에 들은 영상이면 그때 적은 것을 씁니다
     agency = ALIAS.get(agency.strip(), agency)

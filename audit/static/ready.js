@@ -65,4 +65,7 @@ async function ready() {
   tube("now", twice.video, twice.items[0].at); tube("was", twice.prev_video, twice.items[0].was.at[0]);
 }
 $("#toready").onclick = () => run(ready);
+// 주소 뒤에 #v=영상번호,초 를 붙이면 그 국감의 시작 화면으로 바로 갑니다. 다른 위원에게 들을 자리를 보낼 때 씁니다
+const jump2 = location.hash.match(/^#v=([\w-]{11})(?:,(\d+))?$/);
+if (jump2) addEventListener("load", () => run(() => { goto1("find"); return plan({ video: jump2[1], at: Number(jump2[2]) || 0, go: (h, to) => playYouTube(h, to) }); }));
 if (location.hash === "#check") addEventListener("load", () => ready().catch(fail));

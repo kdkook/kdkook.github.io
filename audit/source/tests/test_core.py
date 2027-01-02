@@ -423,6 +423,7 @@ class Flow(unittest.TestCase):
         self.assertEqual((r["kind"], r["name"]), ("turns", "박지원"))
         self.assertTrue(r["total"] >= 2 and all("법무부" in i["org"] for i in r["items"]))
         self.assertIsNone(turns.find("박지원 의원이 뭐라고 했어?"))
+        self.assertIn("법무부", self.c.post("/api/hearing/look", json={"video": "4U2cu4jNxDc"}).json["title"])      # 주소만 있어도 목록에서 제목을 찾습니다
         self.assertEqual(ask("2026년 기재위 국감")["kind"], "videos")
         d = self.c.post("/api/hearing/look", json={"video": "4U2cu4jNxDc", "title": "1부 - 2026년 국정감사 법사위 - 법무부·법제처 등 종합감사"}).json
         self.assertEqual((d["start"], d["turns"][0]["name"], d["turns"][0]["at"]), (2069, "이성윤", 2642))
