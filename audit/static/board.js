@@ -55,7 +55,7 @@ async function whoNow(me, z) {
   const key = z.who + z.turn; if (me.cardKey === key) return; me.cardKey = key; me.hints = [];
   const l = (await peopleAll()).get(name) || []; if (live !== me || me.cardKey !== key) return;
   const p = l.length > 1 ? l.find((x) => me.committee && x.coms.length === 1 && me.committee.startsWith(x.coms[0])) || null : l[0], n = l.length === 1 ? l[0].n : 0;
-  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, TALK.has(me.kind) ? "지금 발언" : "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
+  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, SPEECH.has(me.kind) ? "지금 발언" : "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
     n ? el("p", { className: "nold" }, `2026년 국감에서 ${n}번 질의했습니다.`, l[0].orgs.length ? ` ${l[0].orgs.join(", ")}` : "") : "", el("ul", { className: "nhint" }));
   box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
 }
@@ -65,7 +65,7 @@ function whoAsk(me, z, box) {
   const i = el("input", { placeholder: "예: 홍길동", maxLength: 20, ariaLabel: "말하는 사람의 이름", autocomplete: "off" }), list = el("datalist", { id: "allnames" }); i.setAttribute("list", "allnames");
   peopleAll().then((m) => list.replaceChildren(...[...m.keys()].map((n) => el("option", { value: n }))));
   const save = async () => { const b = me.blocks?.findLast((x) => x.who === z.who && x.turn === z.turn) || z; if (!i.value.trim()) return i.focus(); const d = await post(`live/${me.sid}/who`, { from: b.at, to: b.end, name: i.value }); if (live !== me) return; me.seeOn = null; me.cardKey = ""; drawHeard(me, d); const last = me.blocks.at(-1); if (last) whoNow(me, last); };
-  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, TALK.has(me.kind) ? "지금 발언" : "지금 질의"), el("span", {}, "누구인지 아직 모릅니다")), el("form", { className: "nask", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, i, list, el("button", { type: "submit" }, "이름 적기")), el("ul", { className: "nhint" }));
+  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, SPEECH.has(me.kind) ? "지금 발언" : "지금 질의"), el("span", {}, "누구인지 아직 모릅니다")), el("form", { className: "nask", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, i, list, el("button", { type: "submit" }, "이름 적기")), el("ul", { className: "nhint" }));
   box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
 }
 function hint(me, key, title, text, go) {                // 같은 것을 두 번 알리지 않습니다

@@ -1,7 +1,8 @@
 // 국감 하루를 한 줄로. 막대 하나가 의원 한 사람의 질의 한 번입니다. 누르면 그 자리로 갑니다.
 const short = (w) => (w || "").replace(/ 위원$|^위원장(대리)? /, "");
 const TALK = new Set(["기자회견", "영상"]);                     // 묻고 답하는 회의가 아니면 '질의'라고 하지 않습니다
-const asking1 = (b, kind) => TALK.has(kind) ? (/모르는/.test(b.who) ? "이름을 모르는 사람의 발언" : `${short(b.who)} 발언`) : /모르는/.test(b.who) ? "이름을 모르는 의원의 질의" : `${short(b.who)} ${b.turn}차 질의`;
+const SPEECH = new Set([...TALK, "본회의"]);                     // 무제한토론처럼 차례로 말하는 자리도 발언이라고 적습니다
+const asking1 = (b, kind) => SPEECH.has(kind) ? (/모르는/.test(b.who) ? "이름을 모르는 사람의 발언" : `${short(b.who)} 발언`) : /모르는/.test(b.who) ? "이름을 모르는 의원의 질의" : `${short(b.who)} ${b.turn}차 질의`;
 const spoke = (s) => `${Math.floor(s / 60)}분 ${String(Math.floor(s % 60)).padStart(2, "0")}초`;
 const dayClock = (sec) => { const m = 607 + Math.floor((sec - 714) / 60), h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`; };
 
