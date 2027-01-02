@@ -123,5 +123,6 @@ def again(s, a, z):
             hit = pool[no - 1]
             break
     if hit and hit["kind"] == "demand" and s.hid:
-        demands.note(s.hid, a, rows[0][2] or "", hit)
+        part = flat(str(r.get("quote") or ""))[:12]
+        demands.note(s.hid, next((x[0] for x in rows if part and part in flat(x[3])), a), rows[0][2] or "", hit)                  # 그 말이 나온 자리
     return hit

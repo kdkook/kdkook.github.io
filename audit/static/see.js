@@ -25,20 +25,20 @@ function seeNow(me, b, t) {
 function seeAsk(me, b) {
   if (b.end - b.at <= 25 || /모르는/.test(b.who)) return;
   const key = b.who + b.turn; (me.read ||= {})[key] ||= "go";          // 불이 안 켜질 때, 아직 안 읽은 것인지 읽었는데 없는 것인지 알려 줍니다
-  me.reads = (me.reads || Promise.resolve()).then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; me.read[key] = "no"; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => { me.read[key] = ""; });
+  me.reads = (me.reads || Promise.resolve()).then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end, part: me.part || 0 })).then((d) => { if (live !== me) return; me.read[key] = "no"; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => { me.read[key] = ""; });
 }
 function seeHeard(me, b) {
   if (!me.see) {                                         // 전에 듣던 국감이면 그때 찾은 것부터 이어 갑니다
     me.see = []; me.seenIds = new Set();
-    api(`eyes?agency=${encodeURIComponent(me.agency)}&year=${me.year || 0}`).then((d) => { FIVE = d.kinds.map((k) => k.name); for (const e of d.items) if (!me.seenIds.has(e.id)) { me.seenIds.add(e.id); me.see.push(e); } }).catch(() => {});
+    api(`eyes?agency=${encodeURIComponent(me.agency)}&year=${me.year || 0}`).then((d) => { FIVE = d.kinds.map((k) => k.name); for (const e of d.items) if (!me.seenIds.has(e.id) && Math.floor(e.sec / 100000) === (me.part || 0)) { me.seenIds.add(e.id); me.see.push({ ...e, sec: e.sec % 100000 }); } }).catch(() => {});
   }
   const was = me.seeOn, z = justSaid(me);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
   if (z) {
     if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); digestAsk(me, was); } me.seeNext = 40; whoNow(me, z); }
     me.seeOn = { who: z.who, turn: z.turn, at: z.at, end: z.end };
     if (me.now() - z.end > 45) digestAsk(me, me.seeOn);                                         // 정회나 진행 발언으로 조용해지면 다음 의원을 기다리지 않고 적습니다
-    if (z.end - z.at > 27 && me.sameAt !== z.who + z.turn) { me.sameAt = z.who + z.turn; againAsk(me, me.seeOn); }      // 앞에서나 작년에 나온 문제인지는 반 분이면 견줍니다
-    if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 75; seeAsk(me, me.seeOn); againAsk(me, me.seeOn); }
+    if (me.sameAt !== z.who + z.turn) { me.sameAt = z.who + z.turn; me.sameEnd = z.at; } if (z.end - me.sameEnd > 27) { const from = Math.max(z.at, me.sameEnd - 12); me.sameEnd = z.end; againAsk(me, me.seeOn, from); }      // 앞에서나 작년에 나온 문제인지는 반 분이면 견줍니다
+    if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 50; seeAsk(me, me.seeOn); }
   }
   drawFive(me, b);
 }

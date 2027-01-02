@@ -79,11 +79,11 @@ function hint(me, key, title, text, go) {                // 같은 것을 두 �
   const ul = $("#nowcard .nhint"); if (!ul || (me.hints ||= []).includes(key)) return; me.hints.push(key);
   ul.prepend(el("li", {}, el("b", {}, title), el("span", {}, text), go ? el("button", { type: "button", className: "link", onclick: go }, "그때 보기") : "")); while (ul.children.length > 3) ul.lastChild.remove();
 }
-function againAsk(me, b) {                               // 사십 초쯤 들었을 때와, 더 길어지면 한 번 더 견줍니다
-  if (!me.sid || b.end - b.at <= 25) return; const key = b.who + b.turn; if ((me.same2 ||= {})[key]) return;
-  post(`live/${me.sid}/again`, { from: b.at, to: b.end }).then(({ item: d }) => {
-    if (live !== me || !d || me.same2[key]) return; me.same2[key] = d; const old = (me.past2 || []).find((x) => x.who === b.who && Math.abs(x.at - b.at) < 3); if (old) { old.again = d; pastDraw(me); }
+function againAsk(me, b, from) {                         // 한 사람이 십 분 넘게 여러 문제를 묻기도 합니다. 그래서 새로 한 말만 반 분마다 견줍니다
+  if (!me.sid || b.end - from <= 20) return; const key = b.who + b.turn, told = ((me.same2 ||= {})[key] ||= []);
+  post(`live/${me.sid}/again`, { from, to: b.end }).then(({ item: d }) => {
+    if (live !== me || !d || told.includes(d.text)) return; told.push(d.text); const old = (me.past2 || []).find((x) => x.who === b.who && Math.abs(x.at - b.at) < 3); if (old && !old.again) { old.again = d; pastDraw(me); }
     if (me.cardKey !== key) return; const who = short(d.who);
-    hint(me, "same", d.kind === "today" ? (d.who === b.who ? "앞에서도 물은 문제입니다" : `앞서 ${who} 의원도 물었습니다`) : d.kind === "demand" ? `${d.when.slice(0, 5)}에 국회가 고치라고 한 문제입니다` : d.kind === "year" ? `${d.when.slice(0, 5)}에도 나온 문제입니다` : `${d.when}에도 나온 문제입니다`, `${d.kind === "today" ? stamp(me, d.at) + " " : who && d.kind !== "today" ? who + " " : ""}“${d.text}”`, d.kind === "today" && me.seek ? () => me.seek(Math.max(0, d.at - 3)) : null);
+    hint(me, "same" + d.text, d.kind === "today" ? (d.who === b.who ? "앞에서도 물은 문제입니다" : `앞서 ${who} 의원도 물었습니다`) : d.kind === "demand" ? `${d.when.slice(0, 5)}에 국회가 고치라고 한 문제입니다` : d.kind === "year" ? `${d.when.slice(0, 5)}에도 나온 문제입니다` : `${d.when}에도 나온 문제입니다`, `${d.kind === "today" ? stamp(me, d.at) + " " : who && d.kind !== "today" ? who + " " : ""}“${d.text}”`, d.kind === "today" && me.seek ? () => me.seek(Math.max(0, d.at - 3)) : null);
   }).catch(() => {});
 }

@@ -874,6 +874,12 @@ class PlateTest(unittest.TestCase):
         hearing.once()
         self.assertEqual([r[3] for r in hearing.lines("되풀이", 2032)], [a + " 그래서 월세를 봅니다", "네", "네"])
 
+    def test_agency_name_in_one_way(self):
+        from core import hearing
+        old = [[1, "agency", "국무총리 한성숙", "네"]]
+        self.assertEqual([hearing.called(n, old) for n in ("한성숙", "한성숙 국무총리", "국무총리 한성숙", "기상청장", "부총리 겸 재정경제부장관 구윤철")],
+                         ["국무총리 한성숙"] * 3 + ["기상청장", "부총리 겸 재정경제부장관 구윤철"])
+
     def test_called_needs_a_call(self):
         for t in ("한동근 의원이 말씀하신 부분에 대해서", "존경하는 이학영 위원님께서 질의하셨는데요"):
             self.assertIsNone(speaker.CALLED.search(t))

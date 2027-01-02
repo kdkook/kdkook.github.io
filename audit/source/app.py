@@ -590,8 +590,9 @@ def eyes_all():
 def eyes_look():
     b = request.get_json(force=True)
     num = lambda k: b[k] if isinstance(b.get(k), (int, float)) else None
-    a, z = num("from"), num("to")
-    return jsonify(items=eyes.look(str(b.get("agency", ""))[:40], int(b.get("year") or 0), str(b.get("who", ""))[:30], a, z if a is None or z is not None else a + 3600))
+    a, z, far = num("from"), num("to"), int(num("part") or 0) * hearing.STEP                    # 둘째 영상(2부)의 시각은 저장할 때 STEP 만큼 더해 둡니다
+    a, z = a if a is None else a + far, z if z is None else z + far
+    return jsonify(items=[dict(e, sec=e["sec"] - far) for e in eyes.look(str(b.get("agency", ""))[:40], int(b.get("year") or 0), str(b.get("who", ""))[:30], a, z if a is None or z is not None else a + 3600)])
 
 
 @app.post("/api/eyes/<int:row_id>")

@@ -273,6 +273,17 @@ def name_it(s, a, z, name):
     return name
 
 
+def called(name, rows):
+    """'한성숙', '한성숙 국무총리', '국무총리 한성숙'을 회의록처럼 '국무총리 한성숙'으로 맞춥니다."""
+    from . import speaker
+    m = re.fullmatch(r"([가-힣]{2,4})\s+(.*(?:장|관|총리|처장|대표|사장|총재|후보자))", name)
+    if m and speaker.name_ok(m.group(1)):
+        return f"{m.group(2)} {m.group(1)}"
+    if speaker.name_ok(name):                                                            # 이름만 적었으면 앞에서 적은 직함을 붙입니다
+        return next((r[2] for r in reversed(rows[-80:]) if r[1] == "agency" and r[2].endswith(" " + name)), name)
+    return name
+
+
 def put(s, rows, at, sec):
     """AI가 들은 것을 시각 차례대로 기록에 넣습니다."""
     from . import turns
@@ -283,6 +294,8 @@ def put(s, rows, at, sec):
         if out and flat(out[-1][3]) == flat(text) and len(flat(text)) > 8:               # 같은 말을 되풀이해 적은 줄
             continue
         name = str(x.get("name") or "")[:30]
+        if who == "agency" and name:
+            name = called(name, past + out)
         if not name and who == "member":                                                 # 부른 이름도 이름표도 없으면 국회방송 시각표에서
             name = turns.name_at(s.turns, t)
         prev = (out or past or [None])[-1]
