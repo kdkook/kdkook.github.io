@@ -197,6 +197,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   const me = live, r = new Recog();
   Object.assign(r, { lang: "ko-KR", continuous: true, interimResults: true });
   r.onresult = (e) => {
+    if (me.ad) return;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;

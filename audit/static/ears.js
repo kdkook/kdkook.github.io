@@ -10,6 +10,7 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
     this.node = node;                            // 브라우저가 지우지 않게 붙들어 둡니다
   }
   take(x) {
+    if (this.hush?.()) return this.drop();         // 유튜브 광고는 적지 않습니다
     let p = 0; for (const v of x) p += v * v;
     const rms = Math.sqrt(p / x.length), sec = x.length / RATE;
     if (!this.buf.length) { if (rms < 0.0015) return; this.at = this.now(); this.peak = 0; this.pic = null; }      // 멈춰 있을 때는 아무것도 보내지 않습니다
@@ -217,6 +218,7 @@ function startEars(track, picture, where) {
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
   const ears = me.ears = new Ears(track, () => me.now(), picture, (one) => post(`live/${me.sid}/listen`, one));
+  ears.hush = () => me.ad;
   ears.put = async (p) => { if (live !== me) return; const d = await post(`live/${me.sid}/put`, { at: p.at, sec: p.sec, raw: p.raw }); if (live === me) took(me, d); };
   ears.rough = async (at, sec) => {
     const text = (me.rough || []).filter((r) => r.z > at + 0.5 && r.a < at + sec - 0.5).map((r) => r.text).join(" ");
@@ -242,7 +244,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); if (me.ad) $("#rough").hidden = true; $("#reelwho").textContent = me.ad ? "광고가 끝나면 이어 듣습니다" : b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
   }, 500);
 }
 async function opening(node, hint, h) {
@@ -258,7 +260,14 @@ async function playYouTube(h, at = 0) {
   const me = await opening(frame, "‘듣기 시작’을 누르고, 뜨는 창에서 ‘허용’을 눌러 주세요. 이 탭의 소리만 듣습니다.", h);
   frame.src = `https://www.youtube.com/embed/${h.video}?enablejsapi=1&rel=0&playsinline=1&autoplay=1${at ? "&start=" + at : ""}&origin=${encodeURIComponent(location.origin)}`;
   me.base = 0;                                           // 며칠째 이어지는 생중계는 시각이 너무 커서, 듣기 시작한 때를 0으로 셉니다
-  me.now = () => { const t = me.player?.getCurrentTime?.() ?? at; if (!me.base && t > 90000) me.base = Math.floor(t); return Math.max(0, t - me.base); };
+  let last = 0, from = 0;                                // 앞이나 중간에 광고가 나오면 재생기가 광고의 시각을 말합니다. 그동안은 시계를 멈추고, 본방송이 오면 그 뒤로 이어 셉니다
+  me.now = () => {
+    const t = me.player?.getCurrentTime?.() ?? at;
+    if (me.ears && me.player?.getPlayerState?.() === -1) { from ||= Date.now(); const w = (Date.now() - from) / 1000; me.ad = w < 180; return last + Math.max(0, w - 180); }
+    if (from) { last += Math.max(0, (Date.now() - from) / 1000 - 180); from = 0; } me.ad = false;
+    if (!me.base && t > 90000) me.base = Math.floor(t) - Math.ceil(last);
+    return (last = Math.max(0, t - me.base));
+  };
   me.length = () => Math.max(0, (me.player?.getDuration?.() || 0) - me.base);
   me.seek = (t) => { back(me); me.player?.seekTo?.(t + me.base, true); me.player?.playVideo?.(); };
   const playing = () => me.player?.getPlayerState?.() === 1;
