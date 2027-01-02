@@ -7,6 +7,7 @@ from . import config, db, hearing, knowledge
 from .parse import flat
 
 YEAR = 2025
+WIDE = ("대정부질문", "본회의")
 
 
 @functools.lru_cache(maxsize=1)
@@ -26,7 +27,7 @@ def of(agency, committee="", year=0, kind=""):
     """그 기관의 것을 앞에, 같은 위원회의 다른 기관 것을 뒤에. 그해보다 앞선 국감에는 쓰지 않습니다."""
     if year and year <= YEAR:
         return []
-    if kind in ("대정부질문", "본회의"):                      # 여러 부처가 번갈아 답하는 자리라 모두 견줍니다
+    if kind in WIDE:                                          # 여러 부처가 번갈아 답하는 자리라 모두 견줍니다
         return every()
     a = flat(knowledge.canonical(hearing.ALIAS.get((agency or "").strip(), agency or "")))
     same = [d for d in every() if len(a) > 2 and a in flat(d["org"])]                      # '국무조정실'은 '국무조정실 및 국무총리비서실'에 걸립니다

@@ -53,11 +53,11 @@ function meet({ memory: m, past, me, thanks, eyes, year, kind, asked }) {
   $("#seye").hidden = $("#sgloss").hidden = true;
   if (!past.length && !year) return;
   dots($("#sface"), size(m));
-  $("#smem").textContent = counted(m) + (eyes ? `. 봉사자에게 배운 눈은 ${eyes}개입니다` : "");
+  $("#smem").textContent = (asked && !past.length ? `작년 지적 ${asked}가지를 기억합니다` : counted(m)) + (eyes ? `. 봉사자에게 배운 눈은 ${eyes}개입니다` : "");
   $("#sreply").replaceChildren(); $("#sreply").hidden = true; $("#sq").value = "";
   const back = thanks?.used ? `${mine("name")} 님, 또 오셨네요. 남겨 주신 말을 제가 ${thanks.used}번 썼어요. ` : "";
   const hello = back ? (me?.hello || "").replace(/^(처음이시군요\. 어려운 말이 나오면 제가 바로 풀어 드릴게요\.|반가워요\.)\s*/, "") : me?.hello;
-  senior(back + (hello && me.likes.length ? hello : back ? "올해도 같이 볼게요." : (me?.first ? "처음이시군요. 어려운 말은 제가 풀어 드릴게요. " : "같이 볼게요. ") + (past.length ? "작년에 들은 말이 나오면 바로 알려 드릴게요." : (asked ? `작년에 국회가 이 기관에 고치라고 한 ${asked}가지를 알고 있어요. 올해 또 나오면 바로 알려 드릴게요.` : kind && kind !== "국정감사" ? "오늘 들은 말은 제가 기억해 둘게요." : "이 기관의 작년 기록은 아직 없어요. 오늘 들은 말은 제가 기억해 둘게요."))), true);
+  senior(back + (hello && me.likes.length ? hello : back ? "올해도 같이 볼게요." : (me?.first ? "처음이시군요. 어려운 말은 제가 풀어 드릴게요. " : "같이 볼게요. ") + (past.length ? "작년에 들은 말이 나오면 바로 알려 드릴게요." : (asked ? `작년에 국회가 고치라고 한 ${asked}가지 가운데 또 나오는 것이 있으면 알려 드릴게요.` : kind && kind !== "국정감사" ? "오늘 들은 말은 제가 기억해 둘게요." : "이 기관의 작년 기록은 아직 없어요. 오늘 들은 말은 제가 기억해 둘게요."))), true);
 }
 function jumpTo(at, video) {               // 보는 중이면 그 자리로, 아니면 영상을 엽니다
   const t = Math.max(0, at - 3);

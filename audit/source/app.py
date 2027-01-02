@@ -161,7 +161,7 @@ def marks(b):
 
 
 def opened(s):
-    return dict(sid=s.id, agency=s.agency, year=s.year, prev=s.prev, past=s.past, memory=senior.memory(s.agency, s.prev), me=s.me, kind=s.kind, committee=s.committee, part=s.part, eyes=len(learn.eyes()), asked=len(demands.mine(s.agency, s.year or 0)))
+    return dict(sid=s.id, agency=s.agency, year=s.year, prev=s.prev, past=s.past, memory=senior.memory(s.agency, s.prev), me=s.me, kind=s.kind, committee=s.committee, part=s.part, eyes=len(learn.eyes()), asked=len(demands.of("", "", s.year or 0, s.kind) if s.kind in demands.WIDE else demands.mine(s.agency, s.year or 0)))
 
 
 @app.post("/api/live/start")
