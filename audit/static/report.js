@@ -133,7 +133,7 @@ function toldPart(only) {                       // 작년 결과보고서에서 
   const l = rep.told || [], out = l.filter((d) => d.now); if (!l.length) return [];
   const row = (d) => el("li", { className: d.now ? "hit" : "" }, el("p", {}, d.text, d.org && !flatSame(d.org, rep.agency) ? el("small", {}, d.org) : ""), d.now ? el("span", {}, go(d.now.at), d.now.who ? ` ${short(d.now.who)} 질의` : "") : "");
   const n = Math.max(6, out.length), list = el("ul", { className: "told" }, ...l.slice(0, n).map(row)), left = l.slice(n), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...left.map(row)); more.remove(); } }, `나머지 ${left.length}개 보기`);
-  return [only ? "" : el("h4", {}, "작년에 국회가 고치라고 한 것"), el("p", { className: "sawline" }, el("b", {}, `${l.length}개`), rep.floor ? "입니다." : " 가운데 ", rep.floor ? "" : el("b", {}, `${out.length}개`), rep.floor ? "" : "가 올해 들은 부분에서 다시 나왔습니다."), list, left.length ? more : "", el("p", { className: "rnote" }, "위원회가 낸 2025년도 국정감사 결과보고서에서 옮겼습니다. 같은 문제인지는 직접 확인하세요.")];
+  return [only ? "" : el("h4", {}, "작년에 국회가 고치라고 한 것"), el("p", { className: "sawline" }, el("b", {}, `${l.length}개`), rep.floor ? "입니다." : " 가운데 ", rep.floor ? "" : el("b", {}, `${out.length}개`), rep.floor ? "" : "가 올해 들은 부분에서 다시 나왔습니다."), list, left.length ? more : "", el("p", { className: "rnote" }, "2025년 국정감사 뒤 국회가 기관에 보낸 시정·처리 요구사항입니다(정무위 결과보고서, 그 밖의 위원회는 뉴탐사 공개 데이터). 같은 문제인지는 직접 확인하세요.")];
 }
 const flatSame = (a, b) => a.replace(/\s/g, "").includes(String(b || "").replace(/\s/g, ""));
 function lastPart() {

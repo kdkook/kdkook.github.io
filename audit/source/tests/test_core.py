@@ -821,13 +821,14 @@ class DemandsTest(unittest.TestCase):
 
     def test_of_and_note(self):
         from core import demands
-        self.assertGreater(len(demands.every()), 850)
+        self.assertGreater(len(demands.every()), 5000)
         self.assertTrue(all(d["com"] and d["org"] and len(d["text"]) > 5 for d in demands.every()))
         l = demands.of("금감원", year=2026)
         self.assertEqual((l[0]["org"], l[-1]["com"]), ("금융감독원", "정무위원회"))
         self.assertEqual(demands.of("금융감독원", year=2025), [])                  # 그해 국감에는 그해 것을 쓰지 않습니다
-        self.assertEqual(demands.of("국방부", year=2026), [])
-        self.assertEqual(len(demands.of("국방부", year=2026, kind="대정부질문")), len(demands.every()))
+        self.assertEqual(demands.of("국토교통부", year=2026), [])                     # 옮겨 둔 자료에 없는 기관
+        self.assertEqual((demands.mine("경찰청"), demands.mine("해양경찰청")[0]["org"], demands.mine("재정경제부")[0]["com"]), ([], "해양경찰청", "재정경제기획위원회"))
+        self.assertEqual(len(demands.of("국토교통부", year=2026, kind="대정부질문")), len(demands.every()))
         self.assertTrue(demands.mine("국무조정실") and not demands.mine("부"))
 
     def test_told(self):

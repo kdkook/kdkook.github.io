@@ -3,6 +3,7 @@
 생중계를 보다가 자리를 비우거나 늦게 들어온 사람이 놓친 질의를 바로 알 수 있게 하는 것입니다.
 AI가 쓴 요지는 근거 문장이 받아 적은 말에 있고 숫자가 맞을 때만 씁니다. 아니면 의원이 실제로 한 말을 그대로 보여 줍니다. 잘했는지는 말하지 않습니다.
 """
+import functools
 import math
 import re
 from . import config, db, demands, hearing, llm
@@ -57,6 +58,11 @@ JSON: {"no":0,"quote":""}"""
 WORD = re.compile(r"[가-힣A-Za-z0-9]{2,}")
 
 
+@functools.lru_cache(maxsize=6000)
+def _bag(text):
+    return frozenset(w[:2] for w in WORD.findall(text))
+
+
 def _pool(s, a, said):
     """견줄 것: 오늘 앞에서 나온 질의, 전에 들은 같은 기관이나 위원회의 질의, 넣어 둔 지난 회의록의 질의"""
     out = [dict(kind="today", at=d["at"], who=d["who"], text=d["text"], when="") for d in all_(s.hid) if d["at"] < a - 5 and d["text"]]
@@ -75,7 +81,7 @@ def _pool(s, a, said):
         best = sorted(sorted(range(len(lines)), key=lambda k: -len(said_w & {w[:2] for w in WORD.findall(lines[k])}))[:2])      # 긴 질의에서는 겹치는 말이 많은 두 문장만
         out.append(dict(kind="year", at=None, who=r["asker"] or "", text=(r["topic"] + ": " if r["mine"] and r["topic"] else "") + " ".join(lines[k] for k in best)[:190], when=f"{r['year']}년 국정감사"))
     asked = demands.of(s.agency, s.committee, s.year or 0, getattr(s, "kind", ""))                      # 작년에 국회가 고치라고 한 것. 회의록을 넣지 않아도 견줍니다
-    bag, df = [{w[:2] for w in WORD.findall(d["text"])} for d in asked], {}
+    bag, df = [_bag(d["text"]) for d in asked], {}
     for b in bag:
         for w in b:
             df[w] = df.get(w, 0) + 1

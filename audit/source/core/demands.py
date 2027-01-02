@@ -1,8 +1,9 @@
-"""[작년에 국회가 고치라고 한 것] 위원회가 국정감사 뒤에 낸 결과보고서의 '시정 및 처리 요구사항'. AI를 쓰지 않습니다.
+"""[작년에 국회가 고치라고 한 것] 국정감사 뒤 국회가 기관에 보낸 '시정 및 처리 요구사항'. AI를 쓰지 않습니다.
 
 생중계에서 의원이 묻는 문제가 작년에도 나온 것인지 바로 알려 주는 데 씁니다. 글은 data/demands/2025.txt 에 있고, 위원회와 기관별로 나눠 두었습니다.
 """
 import functools
+import re
 from . import config, db, hearing, knowledge
 from .parse import flat
 
@@ -19,8 +20,15 @@ def every():
         elif line.startswith("## "):
             org = line[3:].strip()
         elif line.strip() and not line.startswith("#"):
-            out += [dict(com=com, org=org, text=x.strip()) for x in line.split(";") if x.strip()]
+            out.append(dict(com=com, org=org, text=line.strip()))
     return out
+
+
+@functools.lru_cache(maxsize=4096)
+def named(a, org):
+    """같은 기관인지. 한 줄에 두 이름이 적힌 기관과 (주), 본부가 붙은 이름도 알아봅니다. '경찰청'은 '해양경찰청'이 아닙니다."""
+    parts = [re.sub(r"^현(?=재정|기획)|(?:본부|주식회사|주)$", "", flat(x)) for x in re.split(r"[()·ㆍ,]|\s및\s", org)]
+    return len(a) > 2 and (a == flat(org) or any(p == a or len(a) > 4 and p.endswith(a) or re.sub(r"(공사|공단)$", "", p) == a for p in parts))
 
 
 def of(agency, committee="", year=0, kind=""):
@@ -30,7 +38,7 @@ def of(agency, committee="", year=0, kind=""):
     if kind in WIDE:                                          # 여러 부처가 번갈아 답하는 자리라 모두 견줍니다
         return every()
     a = flat(knowledge.canonical(hearing.ALIAS.get((agency or "").strip(), agency or "")))
-    same = [d for d in every() if len(a) > 2 and a in flat(d["org"])]                      # '국무조정실'은 '국무조정실 및 국무총리비서실'에 걸립니다
+    same = [d for d in every() if named(a, d["org"])]
     com = same[0]["com"] if same else committee
     return same + [d for d in every() if com and d["com"] == com and d not in same]
 
@@ -38,7 +46,7 @@ def of(agency, committee="", year=0, kind=""):
 def mine(agency, year=0):
     """그 기관에 고치라고 한 것만. 보고서와 국감장 화면이 씁니다."""
     a = flat(knowledge.canonical(hearing.ALIAS.get((agency or "").strip(), agency or "")))
-    return [d for d in of(agency, year=year) if len(a) > 2 and a in flat(d["org"])]
+    return [d for d in of(agency, year=year) if named(a, d["org"])]
 
 
 def note(hid, at, who, d):
