@@ -102,7 +102,10 @@ def look(agency, year, who, a=None, z=None):
     ls = said(agency, year, who, a, z)
     if sum(len(x) for _, x in ls) < 60:
         return []
-    found = by_ai(ls) if config.PROVIDER else by_words(ls)
+    try:
+        found = by_ai(ls) if config.PROVIDER else by_words(ls)
+    except llm.LLMError:                                                 # AI가 쉬는 동안에는 낱말로 찾습니다
+        found = by_words(ls)
     if a is not None:                                                    # 질의가 이어지는 동안 여러 번 읽습니다. 그 질의에서 이미 찾은 종류는 다시 넣지 않습니다
         had = {r["kind"] for r in rows(agency, year) if r["who"] == who and a - 1 <= r["sec"] <= z + 1}
         found = [i for i in found if i["kind"] not in had]

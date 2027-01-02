@@ -29,7 +29,8 @@ async function api(path, opt = {}) {
   return d;
 }
 const post = (path, body = {}) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-const fail = (e) => { $("#error").textContent = e ? e.message : ""; $("#error").hidden = !e; };
+let failed = 0;
+const fail = (e) => { const b = $("#error"); clearTimeout(failed); b.textContent = e ? e.message : ""; b.hidden = !e; if (e && document.body.dataset.view === "play") failed = setTimeout(() => { b.hidden = true; }, 12000); };      // 영상을 보는 동안에는 아래에 잠깐 떴다 사라집니다
 // 이 브라우저에서 나를 기억하는 것: 이름과 한 줄 소개
 const mine = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) || ""; } catch { return v || ""; } };
 const word = (label) => (label || "").split(" ")[0];

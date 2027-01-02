@@ -32,7 +32,7 @@ class Hall {
   }
   // who: "member" 는 의석 한 자리, "agency" 는 가운데 답변석
   speak(who, seed = 0) {
-    if (!who) { this.target = 0; return; }
+    if (!who || !this.seats) { this.target = 0; return; }                              // 영상을 보는 동안에는 의석을 그리지 않습니다
     const pool = this.seats.filter((s) => s.k > 0.5 && s.k < 0.9 && s.x > this.w * 0.2 && s.x < this.w * 0.8);
     this.from = who === "agency" ? this.podium : pool[Math.floor(((seed * 0.618) % 1) * pool.length)] || this.podium;
     this.target = 1;

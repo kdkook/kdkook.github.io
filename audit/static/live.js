@@ -196,14 +196,21 @@ function recognize(track, only = false) {                // only: 화면에 글�
   if (!Recog) throw new Error("이 브라우저는 음성 인식을 못 해요. 크롬이나 엣지에서 열어 주세요.");
   const me = live, r = new Recog();
   Object.assign(r, { lang: "ko-KR", continuous: true, interimResults: true });
-  let wait = 150;
+  let wait = 150, held = { i: -1, n: 0, words: [] };          // held: 아직 끝나지 않은 말에서 이미 적은 낱말 수. 한 사람이 쉬지 않고 말하면 크롬이 일 분 넘게 마침표를 찍지 않습니다
+  const live2 = () => live === me && me.any && !me.ears && !only;
+  const put = (words) => { const t = words.join(" ").trim(), z = me.now?.() ?? 0, a = Math.min(me.since ?? z, z); me.since = null; if (t) hear(t, null, undefined, me.now ? [a, Math.max(1, z - a)] : null); };
+  const rest = () => { if (live2() && held.words.length > held.n) put(held.words.slice(held.n)); held = { i: -1, n: 0, words: [] }; };      // 인식이 끊기면 듣던 말까지는 적습니다
   r.onresult = (e) => {
     wait = 150; if (me.ad || me.early) return;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;
       if (only && e.results[i].isFinal) { if (t) { (me.rough ||= []).push({ a: Math.min(me.roughAt ?? z1 - 4, z1), z: z1, text: t }); if (me.rough.length > 40) me.rough.shift(); } me.roughAt = null; } else if (only) me.roughAt ??= Math.max(0, z1 - 1);      // AI가 놓친 몇 초를 메울 때 씁니다
-      if (e.results[i].isFinal && !only) { const z = me.now?.() ?? 0, a = Math.min(me.since ?? z, z); me.since = null; if (t) hear(t, null, undefined, me.now ? [a, Math.max(1, z - a)] : null); } else if (!only || i >= e.results.length - 2) interim += t + " ";
+      if (e.results[i].isFinal && !only) { put(held.i === i ? t.split(/\s+/).slice(held.n) : [t]); if (held.i <= i) held = { i: -1, n: 0, words: [] }; } else if (live2() && i === e.results.length - 1) {
+        const w = t.split(/\s+/); if (held.i !== i) held = { i, n: 0, words: w }; held.words = w;
+        if (w.length - held.n > 34) { let k = w.length - 8; for (let j = k; j > held.n + 14; j--) if (/(?:다|까|요|죠|고요)[.?]?$/.test(w[j - 1])) { k = j; break; } put(w.slice(held.n, k)); held.n = k; }
+        interim += w.slice(held.n).join(" ") + " ";
+      } else if (!only || i >= e.results.length - 2) interim += t + " ";
     }
     if (interim.trim()) {
       if (!only) me.since ??= Math.max(0, (me.now?.() ?? 0) - 1);
@@ -220,7 +227,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   };
   r.onerror = (e) => {
     if (["no-speech", "aborted"].includes(e.error)) return;
-    if (e.error === "network") { wait = 3000; if (!only) $("#now").textContent = "인터넷이 끊겼어요. 이어지면 저절로 다시 듣습니다."; return; }
+    if (e.error === "network") { wait = navigator.onLine ? 300 : 3000; if (!only && !navigator.onLine) $("#now").textContent = "인터넷이 끊겼어요. 이어지면 저절로 다시 듣습니다."; return; }
     me.dead = true;
     if (only) return;
     fail(new Error({ "not-allowed": "마이크나 소리를 쓰도록 허용해 주세요.", network: "음성 인식에는 인터넷이 필요해요. 연결을 확인해 주세요.",
@@ -228,7 +235,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   };
   const go = () => { try { track ? r.start(track) : r.start(); } catch (e) { me.dead = true; if (!only) fail(new Error("이 브라우저는 영상 소리를 바로 듣지 못해요. 크롬을 최신으로 올리거나 '다른 방법'에서 '마이크로 듣기'를 눌러 주세요.")); } };
   // 브라우저가 한동안 듣고 나면 스스로 멈추므로 다시 켭니다
-  r.onend = () => { if (me.rec === r && live === me && !me.over && !me.dead && (!track || track.readyState === "live")) setTimeout(() => { if (me.rec === r && live === me && !me.over) go(); }, wait); };
+  r.onend = () => { rest(); if (me.rec === r && live === me && !me.over && !me.dead && (!track || track.readyState === "live")) setTimeout(() => { if (me.rec === r && live === me && !me.over) go(); }, wait); };
   me.rec = r;
   go();
 }

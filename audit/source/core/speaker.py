@@ -10,8 +10,8 @@ import json
 import re
 from . import config
 
-CALLED = re.compile(r"([가-힣]{2,4}?)\s*(?:위원|의원|간사)(?:님)?(?:께서|부터|은|이|가)?.{0,18}?(?:질의|질문|발언|신문|말씀)\s*(?:해|하|순서|차례|부탁|을|를)")
-CHAIR = re.compile(r"위원장입니다|(?:국정)?감사를?\s*(?:중지|속개|계속|개시|종료|실시|마치)|정회|속개|산회|의사진행\s*발언|다음\s*(?:은|으로|순서|위원|질의)|(?:질의|순서).{0,8}바랍니다|수고(?:하셨|많)|고생\s*(?:하셨|많)|(?:추가)?질의를?\s*모두\s*마치|질의(?:해|하여)\s*주시|추가\s*질의|보충\s*질의|의석을\s*정돈|선서|답변\s*(?:해\s*주시기|시간을|기회)")
+CALLED = re.compile(r"([가-힣]{2,4}?)\s*(?:위원|의원|간사)(?!실|들|님들)(?:님)?(?:께서|부터|은|이|가)?[^.?!]{0,18}?(?:(?:질의|질문|발언|신문|말씀)\s*(?:해\s*주(?:시기|세요|십시오|시고|시겠)|하(?:여\s*주|시기|세요|십시오|실\s*(?:순서|차례)|겠습니다)|순서|차례|부탁)|(?:질의|질문)을?\s*(?:시작|드리))")
+CHAIR = re.compile(r"위원장입니다|(?:국정)?감사를?\s*(?:중지|속개|계속|개시|종료|실시|마치)|정회|속개|산회|의사진행\s*발언|다음\s*(?:은|으로|순서|위원|질의)|(?:질의|순서).{0,8}바랍니다|수고(?:하셨|많)|고생\s*(?:하셨|많)|(?:추가)?질의를?\s*모두\s*마치|질의(?:해|하여)\s*주시|추가\s*질의|보충\s*질의|의석을\s*정돈|선서|답변\s*(?:해\s*주시기|시간을|기회)|나오셔서\s*(?:질문|질의|답변)")
 ALWAYS = re.compile(r"감사를?\s*(?:잠시\s*)?(?:중지|속개)|정회(?:를|하)|산회|개시를?\s*선언|질의(?:해|하여)\s*주시기\s*바랍니다|순서입니다")
 TITLE = r"(?:청장|장관|차관|총리|처장|원장|총장|사장|이사장|실장|국장|본부장|위원장|시장|지사|행장|총재|후보자|증인|참고인|대표)"
 TO_AGENCY = re.compile(TITLE + r"님|" + TITLE + r"께서|증인|답변\s*(?:하세요|해\s*보세요|바랍니다)|자료\s*(?:보내|제출)|보고해\s*주|저희\s*의원실|본\s*(?:의원|위원)|띄워\s*주|PPT|피피티|위원입니다|의원입니다")
@@ -56,8 +56,25 @@ def rules(text):
     n = 0
     n += 3 * bool(TO_AGENCY.search(text)) + 1.5 * bool(ASKS.search(text.strip())) + 1.5 * bool(BLAMES.search(text))
     n -= 1.5 * bool(REPLY.search(text)) + 2 * bool(re.search(r"위원님|의원님", text)) + 1.5 * bool(re.search(r"(?:겠습니다|드리겠습니다|하고 있습니다)[.]?$", text.strip()))
+    n += 4 * bool(re.search(r"경청해\s*주", text))                      # 질의를 마치는 인사
     n -= 3 * bool(SHORT.match(text.strip()))
     return n
+
+
+TITLES = ("국무총리", "국무조정실장", "국가정보원장", "부총리 겸 재정경제부장관", "부총리 겸 과학기술정보통신부장관", "교육부장관", "외교부장관", "통일부장관", "법무부장관", "국방부장관", "행정안전부장관", "문화체육관광부장관", "농림축산식품부장관",
+          "산업통상부장관", "보건복지부장관", "기후에너지환경부장관", "고용노동부장관", "성평등가족부장관", "국토교통부장관", "해양수산부장관", "중소벤처기업부장관", "국가보훈부장관", "기획예산처장관", "금융위원장", "공정거래위원장")
+
+
+def title(role):
+    """'국무종리'처럼 낱자 하나 둘이 잘못 읽힌 직함을 바로잡습니다."""
+    from .people import _jamo
+    tail = " 후보자" if re.search(r"[후루추]보[자차ㅅ]?$", role) else ""
+    bare = re.sub(r"\s|[후루추]보[자차ㅅ]?$", "", role)
+    for t in TITLES:
+        a, b = _jamo(bare), _jamo(t.replace(" ", ""))
+        if len(a) == len(b) and 0 < sum(x != y for x, y in zip(a, b)) <= 2 or bare == t.replace(" ", ""):
+            return t + tail
+    return role
 
 
 class Listener:
@@ -78,17 +95,17 @@ class Listener:
             elif re.search(r"[가-힣]+당(?:$|[^가-힣])|무소속|국민의힘|국회의원", role):
                 got["member"] = f"{name} 위원"
             elif re.search(r"[가-힣]{2,}(?:장|관|리|사|자|인|감|표|수|재)(?:$|\s)", role):
-                got["agency"] = f"{role} {name}"
+                got["agency"] = f"{title(role)} {name}"
         return got
 
     def who(self, text, plates=(), at=0.0):
         """이 한마디를 누가 했는지. (누가, 이름)"""
         got, t = self.see(plates), text.strip()
-        call = CALLED.search(t)
+        call = None if "member" in got and not ALWAYS.search(t) else CALLED.search(t)      # 이름표가 떠 있으면, 말 속에 나온 다른 의원의 이름에 속지 않습니다
         if "member" in got:
             self.turn = got["member"]
         self.agency = got.get("agency", self.agency)
-        if call and name_ok(call.group(1)) or ALWAYS.search(t) or CHAIR.search(t) and not REPLY.search(t) and "청장님" not in t:
+        if call and name_ok(call.group(1)) or ALWAYS.search(t) or CHAIR.search(t) and not {"member", "agency"} <= got.keys() and not REPLY.search(t) and "청장님" not in t:      # 묻는 사람과 답하는 사람이 나란히 잡혀 있으면 위원장의 말이 아닙니다
             if call and name_ok(call.group(1)):
                 self.turn = f"{call.group(1)} 위원"
             self.last, self.at = "chair", at

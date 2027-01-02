@@ -11,7 +11,7 @@ from pathlib import Path
 os.environ.update(STORAGE_DIR=tempfile.mkdtemp(), GEMINI_API_KEY="", OPENAI_API_KEY="", ACCESS_CODE="", AI_RELAY="off")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import app  # noqa: E402
-from core import config, db, parse, service  # noqa: E402
+from core import config, db, parse, service, speaker  # noqa: E402
 
 A = "가상기상원"
 
@@ -816,6 +816,23 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((r["status"], r["now_id"]), (agent.REPEAT, now["id"]))
 
 
+class PlateTest(unittest.TestCase):
+    """대정부질문 녹화본을 실제로 들려주며 찾은 잘못"""
+    BOTH = [{"name": "한성숙", "role": "국무종리"}, {"name": "송언석", "role": "국회의원"}]
+
+    def test_names_in_speech_do_not_beat_the_plate(self):
+        e = speaker.Listener()
+        self.assertEqual(e.who("다음은 경북 김천 출신의 송원석 의원 나오셔서 질문해 주시기 바랍니다")[0], "chair")
+        self.assertEqual(e.turn, "송원석 위원")
+        self.assertEqual(e.who("한동근 의원실에 차관이 가서 말씀드렸다는데 사실입니까", self.BOTH), ("member", "송언석 위원"))
+        self.assertEqual(e.who("의원님 말씀하신 부분은 방안을 찾아보도록 하겠습니다", self.BOTH), ("agency", "국무총리 한성숙"))
+
+    def test_called_needs_a_call(self):
+        for t in ("한동근 의원이 말씀하신 부분에 대해서", "존경하는 이학영 위원님께서 질의하셨는데요"):
+            self.assertIsNone(speaker.CALLED.search(t))
+        self.assertEqual(speaker.CALLED.search("이학영 위원님 질의 순서입니다").group(1), "이학영")
+
+
 class DemandsTest(unittest.TestCase):
     """작년에 국회가 고치라고 한 것을 올해 질의와 견줍니다"""
 
@@ -827,7 +844,7 @@ class DemandsTest(unittest.TestCase):
         self.assertEqual((l[0]["org"], l[-1]["com"]), ("금융감독원", "정무위원회"))
         self.assertEqual(demands.of("금융감독원", year=2025), [])                  # 그해 국감에는 그해 것을 쓰지 않습니다
         self.assertEqual(demands.of("교육부", year=2026), [])                     # 옮겨 둔 자료에 없는 기관
-        self.assertEqual((demands.mine("경찰청"), demands.mine("해양경찰청")[0]["org"], demands.mine("재정경제부")[0]["com"]), ([], "해양경찰청", "재정경제기획위원회"))
+        self.assertEqual(({d["org"] for d in demands.mine("경찰청")}, {d["org"] for d in demands.mine("해양경찰청")}, demands.mine("재정경제부")[0]["com"]), ({"경찰청"}, {"해양경찰청"}, "재정경제기획위원회"))
         self.assertEqual(len(demands.of("교육부", year=2026, kind="대정부질문")), len(demands.every()))
         self.assertTrue(demands.mine("국무조정실") and not demands.mine("부"))
 

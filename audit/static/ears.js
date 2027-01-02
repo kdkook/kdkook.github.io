@@ -167,7 +167,7 @@ function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").class
 
 /* ---------- 듣기 ---------- */
 function line(me, l) {
-  const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, stamp(me, l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: "위원장", other: "진행" }[l.who]), el("span", {}, l.text));
+  const li = el("li", { className: l.who }, el("button", { type: "button", onclick: () => me.seek?.(Math.max(0, l.at - 2)), disabled: !me.seek }, stamp(me, l.at)), el("b", {}, l.name || { member: "의원", agency: "기관", chair: ["대정부질문", "본회의"].includes(me.kind) ? "의장" : "위원장", other: "진행" }[l.who]), el("span", {}, l.text));
   li.dataset.at = l.at; $("#heard").prepend(li); while ($("#heard").children.length > 40) $("#heard").lastChild.remove();
 }
 // 질의가 끝나면 AI가 처음부터 다시 읽고, 뒤에 나온 말을 보고서야 알 수 있는 낱말을 고칩니다. 고친 자리는 밑줄로 보이고 되돌릴 수 있습니다
