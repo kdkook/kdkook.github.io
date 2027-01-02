@@ -831,6 +831,12 @@ class DemandsTest(unittest.TestCase):
         self.assertEqual(len(demands.of("교육부", year=2026, kind="대정부질문")), len(demands.every()))
         self.assertTrue(demands.mine("국무조정실") and not demands.mine("부"))
 
+    def test_said(self):
+        from core import digest
+        t = "싱크홀 말입니다. 그런데 이걸 책임지는 조직이 어디 하나 없어요."
+        self.assertTrue(digest._said(t, "싱크홀 말입니다. ... 책임지는 조직이 어디 하나 없어요"))
+        self.assertFalse(digest._said(t, "싱크홀 말입니다. 전담 조직을 새로 만들겠다고 약속하셨습니다."))
+
     def test_told(self):
         from core import demands, hearing
         h = hearing.open_("금융감독원", 2031, "zzTOLD", "2031년 금융감독원 국정감사", "정무위원회")
