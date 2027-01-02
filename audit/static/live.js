@@ -351,9 +351,21 @@ async function playMic() {
 // 영상을 어디로 옮겨도 그 자리의 말을 듣습니다. 판정과 대조는 말이 나오는 그 자리에서 합니다.
 // '소리로 직접 듣기'를 누르면 회의록 대신 실제 소리를 인식합니다.
 let ytReady = null;
+// 유튜브 자막은 늘 끕니다. 보는 사람의 유튜브에 자막이 켜져 있어도 이 앱의 글만 나오게, 모든 재생기에서 켜질 때마다 끄고 몇 초마다 한 번 더 확인합니다
+function plainYT() {
+  const Player = YT.Player; if (Player.plain) return;
+  const off = (p) => { try { p.unloadModule?.("captions"); p.unloadModule?.("cc"); p.setOption?.("captions", "track", {}); } catch { /* 재생기가 아직 준비되지 않았습니다 */ } };
+  YT.Player = function (frame, o = {}) {
+    const e = o.events || {}; let t = 0; const soon = (p) => { clearTimeout(t); t = setTimeout(() => off(p), 120); };
+    const p = new Player(frame, { ...o, events: { ...e, onReady: (x) => { off(x.target); e.onReady?.(x); }, onApiChange: (x) => { soon(x.target); e.onApiChange?.(x); }, onStateChange: (x) => { if (x.data === 1) { off(x.target); soon(x.target); } e.onStateChange?.(x); } } });
+    const watch = setInterval(() => { const f = p.getIframe?.(); if (f && !f.isConnected) return clearInterval(watch); if (p.getPlayerState?.() === 1) off(p); }, 2500);
+    return p;
+  };
+  YT.Player.plain = true;
+}
 const youtubeApi = () => window.YT?.Player ? Promise.resolve() : ytReady ||= new Promise((ok, no) => {
   const bad = () => no(new Error("유튜브에 연결하지 못했어요. 인터넷을 확인하거나 '다른 방법'에서 '연습용 대본'을 눌러 주세요."));
-  window.onYouTubeIframeAPIReady = ok;
+  window.onYouTubeIframeAPIReady = () => { plainYT(); ok(); };
   document.head.append(el("script", { src: "https://www.youtube.com/iframe_api", onerror: bad }));
   setTimeout(bad, 10000);
 }).catch((e) => { ytReady = null; throw e; });
