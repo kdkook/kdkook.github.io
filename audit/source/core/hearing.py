@@ -196,7 +196,7 @@ def listen_raw(s, audio, image, sec, at=None):
         raise ValueError("지금 연결된 AI는 소리를 듣지 못해요. 낱말로만 듣습니다.")
     if len(audio) > 3_000_000 or len(image or "") > 1_500_000 or not re.fullmatch(r"[A-Za-z0-9+/=]+", audio or "") or image and not re.fullmatch(r"[A-Za-z0-9+/=]+", image):
         raise ValueError("소리를 보내지 못했어요.")
-    last = s.rows[-6:]
+    last = (s.rows if at is None else [r for r in s.rows if r[0] < at])[-6:]                        # 들었던 데를 다시 들을 때는 그 앞의 말만
     free = s.kind != "국정감사"
     told = (f"영상 제목: {s.title}\n" if s.title else "") + f"{s.year or ''}년 {s.agency} {s.kind} {s.committee}\n바로 앞에서 들린 말:\n" + ("\n".join(f"{r[1]} {r[2]}: {r[3][-120:]}" for r in last) or "없음")
     from . import people, turns, videos
@@ -255,6 +255,7 @@ def put(s, rows, at, sec):
     """AI가 들은 것을 시각 차례대로 기록에 넣습니다."""
     from . import turns
     total, t, out = sum(len(str(x["text"])) for x in rows) or 1, at, []
+    past = [r for r in s.rows if r[0] < at]
     for x in rows:
         text, who = re.sub(r"\s+", " ", str(x["text"])).strip()[:1200], x["who"]
         if out and flat(out[-1][3]) == flat(text) and len(flat(text)) > 8:               # 같은 말을 되풀이해 적은 줄
@@ -262,11 +263,11 @@ def put(s, rows, at, sec):
         name = str(x.get("name") or "")[:30]
         if not name and who == "member":                                                 # 부른 이름도 이름표도 없으면 국회방송 시각표에서
             name = turns.name_at(s.turns, t)
-        prev = (out or s.rows or [None])[-1]
+        prev = (out or past or [None])[-1]
         if not name and prev and prev[1] == who and t - prev[0] < 40:                    # 이어서 말하는 중
             name = prev[2]
         if not name and who == "member":                                                 # 답을 듣고 다시 묻는 것은 대개 같은 의원입니다. 위원장이 순서를 넘겼으면 비워 둡니다
-            for r in reversed(s.rows[-30:] + out):
+            for r in reversed(past[-30:] + out):
                 if t - r[0] > 180 or r[1] == "chair" and "질의" in r[3]:
                     break
                 if r[1] == "member":
@@ -278,11 +279,20 @@ def put(s, rows, at, sec):
     return out
 
 
+def real_plate(s, p):
+    """의원 이름표로 읽은 글자가 지금 의원 명단에 있는지. 의원이 띄운 발표 자료의 '출처: 한국은행' 같은 글자를 이름으로 알지 않게 합니다."""
+    from . import people
+    if (getattr(s, "year", 0) or 0) < people.SINCE or not re.search(r"[가-힣]+당(?:$|[^가-힣])|무소속|국민의힘|국회의원", str(p.get("role") or "")):
+        return True
+    return people.fix(re.sub(r"\s+", "", str(p.get("name") or ""))) in people.names()
+
+
 def words(s, text, plates, at, sec):
     """AI 없이: 브라우저가 알아들은 글과 화면의 이름표로 [초, 누가, 이름, 말]을 만듭니다. 한 덩어리에 여러 사람의 말이 섞이면 나눕니다."""
     from . import turns
     from .live import spoken
     ss, total, t, out = spoken(text), len(text) or 1, at, []
+    plates = [p for p in plates or [] if real_plate(s, p)]
     for x in ss:
         who, name = s.ear.who(x, plates, t)
         name = name or (turns.name_at(s.turns, t) if who == "member" else "")
@@ -306,6 +316,9 @@ def keep(s, rows, at, sec):
         for r in rows:
             if r[1] == "chair":
                 r[2] = r[2].replace("위원장", "의장")
+    edge, s.edge = getattr(s, "edge", -99), at + sec
+    if 0 < at - edge < 30:                                                                               # 이어서 적는 중이면, 그 사이에 남아 있던 지난번 글도 지웁니다
+        at, sec = edge, at + sec - edge
     s.rows = [r for r in s.rows if not at - .05 <= r[0] < at + sec - .05] + rows
     s.rows.sort(key=lambda r: r[0])
     if not s.hid:
@@ -317,6 +330,12 @@ def keep(s, rows, at, sec):
         if len(new) < len(old):
             c.execute("UPDATE hearings SET answers=? WHERE id=?", (json.dumps(new, ensure_ascii=False), s.hid))
         c.executemany("INSERT INTO lines(hearing_id,sec,who,name,text) VALUES(?,?,?,?,?)", [(s.hid, *r) for r in rows])
+
+
+def fresh(s):
+    """화면에 쓸 글. 들었던 영상을 다시 들을 때, 지금 적는 자리 바로 뒤에 남은 지난번 글은 새로 적을 것이라 빼 둡니다."""
+    old, edge = getattr(s, "old", None) or {}, getattr(s, "edge", None)
+    return s.rows if edge is None else [r for r in s.rows if not (id(r) in old and edge - .1 <= r[0] < edge + 300)]
 
 
 def before(s, sec):

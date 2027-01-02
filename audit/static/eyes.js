@@ -32,7 +32,7 @@ class Eyes {
       if (e - x > W * 0.1 && e - x < W * 0.45) { const o = out.find((o) => o.a < e && o.b > x); if (o) { o.a = Math.min(o.a, x); o.b = Math.max(o.b, e); o.ys.push(y); } else out.push({ a: x, b: e, ys: [y] }); }
       x = e;
     }
-    return out.slice(0, 3).map((o) => { const a = o.a / W, b = o.b / W, y = (y0 + o.ys[o.ys.length >> 1]) / H; return [[a + 0.004, y - 0.049, b - (b - a) * 0.18, y - 0.003], [a + 0.004, y + 0.005, b - 0.004, y + 0.038]]; });
+    return out.filter((o) => o.b - o.a > W * 0.18 && o.b - o.a < W * 0.32).slice(0, 3).map((o) => { const a = o.a / W, b = o.b / W, y = (y0 + o.ys[o.ys.length >> 1]) / H; return [[a + 0.004, y - 0.049, b - (b - a) * 0.18, y - 0.003], [a + 0.004, y + 0.005, b - 0.004, y + 0.038]]; });
   }
   cut([a, b, c, d], flip) {                            // 이름표 한 칸을 크게 잘라 흰 바탕에 검은 글자로
     const r = this.where(); if (!r) return null;

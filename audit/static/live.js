@@ -219,7 +219,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
         $("#rough").replaceChildren(el("i", {}, "듣는 중"), interim.trim().slice(-60)); $("#rough").hidden = false; clearTimeout(me.hide1); me.hide1 = setTimeout(() => { $("#rough").hidden = true; }, 6000);
         return;
       }
-      const q = caption(interim.trim());
+      me.fresh = Date.now(); const q = caption(interim.trim());
       if (!hall.target) hall.speak("agency");
       clearTimeout(me.hush); me.hush = setTimeout(() => hall.speak(null), 1600);
       if (q && !me.popped && !me.over) { me.popped = q.label; pop(q.label); }      // 말이 끝나기 전에 먼저 띄웁니다

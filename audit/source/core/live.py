@@ -22,6 +22,10 @@ def spoken(text):
     return [s.strip() for s in re.split(r"(?<=[.?!])\s+|(?<=니다)\s+|(?<=니까)\s+|(?<=지요)\s+|(?<=죠)\s+|(?<=십시오)\s+|(?<=세요)\s+", text) if s.strip()]
 
 
+WILL = re.compile(r"겠습니다[.\s]*$")
+SAYING = re.compile(r"(?:말씀|답변|설명|보고|인사)\s*(?:을|를)?\s*(?:드리|올리|하)겠습니다|(?:알|모르|되|있|없|좋|감사하|같)겠습니다|고맙겠습니다")      # 무엇을 하겠다는 말이 아닌 것
+
+
 def rule(text):
     """가장 분명한 판정 하나를 고릅니다. 띄어쓰기가 달라도 찾습니다."""
     sig, ss = knowledge.signals(), spoken(text)
@@ -141,6 +145,9 @@ class Session:
             if who in ("chair", "other"):                # 위원장의 진행 발언, 뉴스 진행자나 기자의 말
                 return dict(n=n, type="talk")
             label, quote = (None, "") if who == "member" else rule(text)
+            if not label and who == "agency" and self.year:          # 직접 듣는 회의: 신호에 없는 말이라도 하겠다고 했고 기한이 없으면 조건부 검토입니다
+                quote = next((x for x in spoken(text) if WILL.search(x) and not SAYING.search(x)), "")
+                label = "조건부 검토" if quote else None
             if label:                                    # 사람이 고쳐 준 말이면 고친 대로 봅니다
                 label = learn.corrected(quote) or label
                 label = None if label == "단순 설명" else label

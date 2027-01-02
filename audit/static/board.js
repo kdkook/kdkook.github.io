@@ -51,13 +51,20 @@ const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상"
 let PEOPLE = null;
 const peopleAll = () => (PEOPLE ||= api("people").then((d) => { const m = new Map(); for (const p of d.people) m.set(p.name, [...(m.get(p.name) || []), p]); return m; }).catch(() => { PEOPLE = null; return new Map(); }));
 async function whoNow(me, z) {
-  const box = $("#nowcard"), name = short(z.who); if (!box || !name) return; if (/모르는/.test(z.who)) return whoAsk(me, z, box);
+  const box = $("#nowcard"), name = short(z.who); if (!box || !name) return; if (me.plate && Date.now() - me.plate.at < 8000 && me.plate.up && me.plate.name !== name) return;      // 이름표로 먼저 띄운 이름을, 늦게 적힌 앞사람의 말이 되돌리지 않게 if (/모르는/.test(z.who)) return whoAsk(me, z, box);
   const key = z.who + z.turn; if (me.cardKey === key) return; me.cardKey = key; me.hints = [];
   const l = (await peopleAll()).get(name) || []; if (live !== me || me.cardKey !== key) return;
   const p = l.length > 1 ? l.find((x) => me.committee && x.coms.length === 1 && me.committee.startsWith(x.coms[0])) || null : l[0], n = l.length === 1 ? l[0].n : 0;
   box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, SPEECH.has(me.kind) ? "지금 발언" : "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
     n ? el("p", { className: "nold" }, `2026년 국감에서 ${n}번 질의했습니다.`, l[0].orgs.length ? ` ${l[0].orgs.join(", ")}` : "") : "", el("ul", { className: "nhint" }));
   box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
+}
+// 화면의 이름표가 바뀌면, 말이 글로 적히기를 기다리지 않고 바로 띄웁니다. 두 번 이어서 같은 이름이고 명단에 있을 때만 믿습니다
+async function plateCard(me, found) {
+  const l = found.filter((f) => /당$|당[^가-힣]|무소속|국민의힘|국회의원/.test(f.role)); if (live !== me || l.length !== 1) return;
+  const name = l[0].name, twice = me.plate?.name === name; me.plate = { name, at: Date.now(), up: twice && me.plate.up }; if (!twice || me.plate.up || (me.year || 0) < 2026 || !(await peopleAll()).has(name) || live !== me || me.plate.name !== name) return;
+  me.plate.up = true; const mineAll = (me.blocks || []).filter((b) => short(b.who) === name), last = justSaid(me);
+  whoNow(me, { who: name + " 위원", turn: last && short(last.who) === name ? last.turn : mineAll.length + 1 });
 }
 // 이름표도 부르는 말도 없어 이름을 모를 때: 보는 사람이 적으면 그 발언과 이어지는 말에 이름이 붙습니다
 function whoAsk(me, z, box) {

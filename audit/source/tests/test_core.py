@@ -11,7 +11,7 @@ from pathlib import Path
 os.environ.update(STORAGE_DIR=tempfile.mkdtemp(), GEMINI_API_KEY="", OPENAI_API_KEY="", ACCESS_CODE="", AI_RELAY="off")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import app  # noqa: E402
-from core import config, db, parse, service, speaker  # noqa: E402
+from core import config, db, live, parse, service, speaker  # noqa: E402
 
 A = "가상기상원"
 
@@ -826,6 +826,30 @@ class PlateTest(unittest.TestCase):
         self.assertEqual(e.turn, "송원석 위원")
         self.assertEqual(e.who("한동근 의원실에 차관이 가서 말씀드렸다는데 사실입니까", self.BOTH), ("member", "송언석 위원"))
         self.assertEqual(e.who("의원님 말씀하신 부분은 방안을 찾아보도록 하겠습니다", self.BOTH), ("agency", "국무총리 한성숙"))
+
+    def test_slide_text_is_not_a_member(self):
+        from types import SimpleNamespace as N
+        from core import hearing
+        ok = lambda name, role, year=2026: hearing.real_plate(N(year=year), dict(name=name, role=role))
+        self.assertEqual([ok("한국은행", "국회의원"), ok("송언석", "국회의원"), ok("송원석", "국회의원"), ok("한성숙", "국무총리"), ok("한국은행", "국회의원", 2021)], [False, True, True, True, True])
+
+    def test_hearing_the_same_part_again(self):
+        from types import SimpleNamespace as N
+        from core import hearing, report
+        s = N(year=2026, kind="대정부질문", hid=0, turns=[], ear=speaker.Listener(), rows=[[float(t), "member", "한동근 위원", "지난번에 잘못 적힌 말입니다"] for t in range(0, 400, 10)])
+        s.old = {id(r): r for r in s.rows}
+        hearing.words(s, "예산을 왜 절반도 쓰지 못했습니까 언제까지 고치시겠습니까", self.BOTH, 100, 9)
+        hearing.words(s, "현장에서는 접수조차 안 된다고 하는데 알고 계십니까", self.BOTH, 115, 9)
+        now = hearing.fresh(s)
+        self.assertEqual({r[2] for r in now if r[0] >= 100}, {"송언석 위원"})
+        self.assertEqual(report.heard_blocks(now)[-1]["who"], "송언석 위원")
+        self.assertTrue(any(r[0] > 300 for r in s.rows))                     # 아직 다시 듣지 않은 데는 지우지 않습니다
+
+    def test_will_without_a_date(self):
+        s = live.Session("국회", 0, year=2026)
+        self.assertEqual(s.hear("필요한 조치를 해 나가겠습니다", "agency", 1.0)["label"], "조건부 검토")
+        for i, t in enumerate(("제가 말씀드리겠습니다", "자세한 내용은 잘 모르겠습니다", "네 알겠습니다")):
+            self.assertNotIn("label", s.hear(t, "agency", 10.0 + i))
 
     def test_called_needs_a_call(self):
         for t in ("한동근 의원이 말씀하신 부분에 대해서", "존경하는 이학영 위원님께서 질의하셨는데요"):

@@ -208,7 +208,7 @@ function took(me, d, mute) {                          // 새로 적은 말을 �
   settle(me, d);
   for (const l of d.lines) {
     line(me, l);
-    if (!mute) { $("#says").textContent = l.name; caption(l.text, l.who); }
+    if (!mute) { $("#says").textContent = l.name; if (me.ears || !(Date.now() - me.fresh < 3000)) caption(l.text, l.who); }      // 크롬이 그다음 말을 벌써 보여 주고 있으면 덮지 않습니다
     me.textAt = l.at; if (l.who !== "chair") me.text = l.text;
     apply(l);
     if (state.ai && l.who === "agency" && l.text.length >= 8) me.queue = me.queue.then(() => post(`live/${me.sid}/think`, { n: l.n })).then((r) => { if (live === me) apply(r.event); }).catch(() => {});
@@ -218,7 +218,8 @@ function took(me, d, mute) {                          // 새로 적은 말을 �
 function startEars(track, picture, where) {
   const me = live; me.started = true;
   $("#heardbox").hidden = $("#reelbox").hidden = false; if (me.blocks?.length) drawHeard(me, { blocks: me.blocks });      // 전에 듣던 국감이면 그때까지의 시간표부터 보여 줍니다
-  if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
+  if (where) { me.eyes = new Eyes(where); me.eyes.shown = (found) => plateCard(me, found).catch(() => {}); }      // 이름표는 이 컴퓨터 안에서 읽습니다
+  if (!state.ears) return recognize(track);                                                    // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
   listenAI(me, track, picture, where);
 }
@@ -230,7 +231,7 @@ function listenAI(me, track, picture, where, trial = false) {
   ears.put = async (p) => {
     if (live !== me) return;
     if (trial) {                                            // 다시 됩니다. 이 토막은 크롬이 이미 적었으므로 다음 것부터 AI가 적습니다
-      trial = false; me.trial = null; me.ears = ears; try { me.rec?.abort(); } catch {} me.eyes?.close?.(); me.eyes = null; me.since = null;
+      trial = false; me.trial = null; me.ears = ears; try { me.rec?.abort(); } catch {} me.since = null;
       fail(); try { recognize(track, true); } catch {} return gloss({ word: "다시 AI로 듣습니다.", means: "잠깐 끊겼던 연결이 이어졌어요." });
     }
     const d = await post(`live/${me.sid}/put`, { at: p.at, sec: p.sec, raw: p.raw }); if (live === me) took(me, d);
@@ -247,7 +248,7 @@ function listenAI(me, track, picture, where, trial = false) {
     const spent = /다 썼어요|연결된 AI는 소리를/.test(e?.message || "");
     if (!spent && (n < 3 || !navigator.onLine)) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
     ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
-    fail(new Error(spent ? "이 컴퓨터가 오늘 쓸 수 있는 AI 몫을 다 썼습니다. 지금부터는 크롬이 받아 적습니다. 하던 대로 보시면 됩니다." : "AI와 연결이 끊겨 크롬이 이어서 받아 적습니다. 하던 대로 보시면 됩니다. 이어지면 저절로 AI로 돌아옵니다.")); if (!spent) later(); if (where) me.eyes = new Eyes(where); recognize(track);
+    fail(new Error(spent ? "이 컴퓨터가 오늘 쓸 수 있는 AI 몫을 다 썼습니다. 지금부터는 크롬이 받아 적습니다. 하던 대로 보시면 됩니다." : "AI와 연결이 끊겨 크롬이 이어서 받아 적습니다. 하던 대로 보시면 됩니다. 이어지면 저절로 AI로 돌아옵니다.")); if (!spent) later(); recognize(track);
   };
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다

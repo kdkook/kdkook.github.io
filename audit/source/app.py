@@ -181,6 +181,7 @@ def live_start():
         s.hid, s.part, s.committee, s.title, s.kind = h["id"], h["part"], h["committee"], h["title"], hearing.kind_of(h["title"])
         s.turns = turns.of(h["video"], marks(b))["turns"]
         s.rows = [[r["sec"], r["who"], r["name"], r["text"]] for r in db.rows("SELECT * FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])]
+        s.old = {id(r): r for r in s.rows}
     return jsonify(dict(opened(s), blocks=report.heard_blocks(s.rows) if s.rows else [], roster=turns.roster(s.committee), digests=digest.all_(s.hid), thanks=learn.thanks(str(b.get("name") or "").strip())))
 
 
@@ -248,8 +249,9 @@ def heard(s, rows):
             hearing.keep_answer(s.hid, s.segs[ev["seg"]])
         out.append(dict(ev, text=text, who=who, name=name, at=t, say=senior.say(ev, s.by, s.left), taught=learn.tell(learn.spot(text, who)),
                         gloss=me.explain(text, s.told) if s.me["first"] else None, watch=watch.spot(s, text, who, name, t)))
-    bs = report.heard_blocks(s.rows)
-    return jsonify(lines=out, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(s.rows, bs), cost=round(llm.spent - s.paid, 3))
+    now = hearing.fresh(s)
+    bs = report.heard_blocks(now)
+    return jsonify(lines=out, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(now, bs), cost=round(llm.spent - s.paid, 3))
 
 
 @app.post("/api/live/<sid>/hear")
@@ -379,8 +381,9 @@ def live_who(sid):
     """이름을 모르는 사람이 누구인지 보는 사람이 적어 줍니다."""
     b, s = request.get_json(force=True), live.get(sid)
     name = hearing.name_it(s, float(b.get("from") or 0), float(b.get("to") or 0), str(b.get("name") or ""))
-    bs = report.heard_blocks(s.rows)
-    return jsonify(name=name, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(s.rows, bs))
+    now = hearing.fresh(s)
+    bs = report.heard_blocks(now)
+    return jsonify(name=name, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(now, bs))
 
 
 @app.get("/api/demands")
