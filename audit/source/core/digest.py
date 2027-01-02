@@ -3,6 +3,7 @@
 생중계를 보다가 자리를 비우거나 늦게 들어온 사람이 놓친 질의를 바로 알 수 있게 하는 것입니다.
 AI가 쓴 요지는 근거 문장이 받아 적은 말에 있고 숫자가 맞을 때만 씁니다. 아니면 의원이 실제로 한 말을 그대로 보여 줍니다. 잘했는지는 말하지 않습니다.
 """
+import math
 import re
 from . import config, db, hearing, llm
 from .parse import contains
@@ -61,11 +62,18 @@ def _pool(s, a, said):
     out = [dict(kind="today", at=d["at"], who=d["who"], text=d["text"], when="") for d in all_(s.hid) if d["at"] < a - 5 and d["text"]]
     for r in db.rows("SELECT d.who, d.text, d.at, h.title, h.year, h.agency FROM digests d JOIN hearings h ON h.id=d.hearing_id WHERE h.id<>? AND (h.agency=? OR h.committee<>'' AND h.committee=?) AND d.text<>'' ORDER BY d.id DESC LIMIT 50", s.hid or 0, s.agency, s.committee or "-"):
         out.append(dict(kind="before", at=None, who=r["who"], text=r["text"], when=hearing.date_of(r["title"]) or f"{r['year']}년 {r['agency']}"))
-    mine = {w[:3] for w in WORD.findall(said)}
-    old = [(len(mine & {w[:3] for w in WORD.findall(r["question"] or "")}), r) for r in db.rows("SELECT DISTINCT year, asker, question, topic FROM pairs WHERE agency=? AND year<? AND question<>''", s.agency, s.year or 0)]
-    for n, r in sorted(old, key=lambda x: -x[0])[:16]:                       # 회의록이 길면 겹치는 낱말이 많은 질의부터 봅니다
-        if n >= 2 or len(old) <= 60:
-            out.append(dict(kind="year", at=None, who=r["asker"] or "", text=(r["topic"] + ": " if r["topic"] else "") + re.sub(r"\s+", " ", r["question"])[:150], when=f"{r['year']}년 국정감사"))
+    old = db.rows("SELECT p.year, p.asker, p.question, max(p.topic) AS topic, max(d.kind='curated') AS mine FROM pairs p JOIN docs d ON d.id=p.doc_id WHERE p.agency=? AND p.year<? AND p.question<>'' GROUP BY p.year, p.asker, p.question", s.agency, s.year or 0)
+    bag, df = [{w[:2] for w in WORD.findall(r["question"])} for r in old], {}
+    for b in bag:
+        for w in b:
+            df[w] = df.get(w, 0) + 1
+    said_w = {w[:2] for w in WORD.findall(said)}
+    weigh = lambda b: sum(math.log(len(old) / df[w]) for w in said_w & b if df.get(w))                 # 드문 낱말이 겹칠수록 앞에 둡니다
+    rank = sorted(zip(map(weigh, bag), old), key=lambda x: -x[0])
+    for n, r in [x for x in rank if x[1]["mine"]][:20] + [x for x in rank if not x[1]["mine"]][:12]:
+        lines = [x.strip() for x in re.split(r"(?<=[.?!])\s+|\n", r["question"]) if x.strip()]
+        best = sorted(sorted(range(len(lines)), key=lambda k: -len(said_w & {w[:2] for w in WORD.findall(lines[k])}))[:2])      # 긴 질의에서는 겹치는 말이 많은 두 문장만
+        out.append(dict(kind="year", at=None, who=r["asker"] or "", text=(r["topic"] + ": " if r["mine"] and r["topic"] else "") + " ".join(lines[k] for k in best)[:190], when=f"{r['year']}년 국정감사"))
     return out
 
 
