@@ -52,7 +52,7 @@ class Ears {                                     // 소리를 말이 쉬는 곳�
   async write(p) {
     if (p.raw) { this.bad = 0; if (p.raw.length) await this.put(p); }
     else if (p.no) await this.rough?.(p.at, p.sec);          // 끝내 거절한 몇 초는 크롬이 받아 적은 글로 메웁니다
-    else { this.bad += 1; this.lost?.(p.err, this.bad); }
+    else { await this.rough?.(p.at, p.sec); this.bad += 1; this.lost?.(p.err, this.bad); }
   }
   async end() {                                  // 끝낼 때 남은 소리까지 받아 적습니다
     this.node.onaudioprocess = null; this.cut();
@@ -226,8 +226,8 @@ function startEars(track, picture, where) {
     try { const d = await post(`live/${me.sid}/words`, { text, at, sec, plates: [], screen: "" }); if (live === me) took(me, d, true); } catch { /* 몇 초를 비워 두고 이어 듣습니다 */ }
   };
   ears.lost = (e, n) => {
-    if (live !== me || me.over) return;
-    if (n < 3) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
+    if (live !== me || me.over || me.ears !== ears) return;                                     // 이미 크롬으로 넘어갔으면, 뒤늦게 실패한 토막 때문에 또 켜지 않습니다
+    if (n < 3 || !navigator.onLine) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
     ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
     fail(new Error("지금부터는 크롬의 음성 인식으로 이어서 듣습니다. 하던 대로 보시면 됩니다.")); if (where) me.eyes = new Eyes(where); recognize(track);
   };
@@ -278,13 +278,14 @@ async function playYouTube(h, at = 0) {
   if (!CAN_HEAR) { $("#now").textContent = `${PHONE ? "휴대폰" : "이 브라우저"}에서는 영상을 보면서 회의장에서 본 것을 적을 수 있습니다. 받아 적기는 컴퓨터의 크롬이나 엣지에서 됩니다.`; $("#mark").hidden = true; eachTick(me, playing); drawPast(); return; }
   $("#listen").textContent = "듣기 시작"; $("#listen").hidden = false; $("#listen").classList.add("lead");
   $("#listen").onclick = async () => {
+    const b = $("#listen"); if (b.disabled) return; b.disabled = true;
     try {
       fail(); const s = await tabSound({ preferCurrentTab: true, selfBrowserSurface: "include" }), v = el("video", { muted: true, playsInline: true, srcObject: s });
       if (live !== me || me.over) return s.getTracks().forEach((t) => t.stop());
       v.play().catch(() => {}); me.streams.push(s); s.getAudioTracks()[0].onended = () => { if (live === me) finish(); };
       $("#listen").hidden = true; $("#now").textContent = "듣고 있습니다. 화면이 멈춰 있으면 영상을 한 번 눌러 주세요."; me.player?.playVideo?.();
       startEars(s.getAudioTracks()[0], () => snap(v, frame), () => area(v, frame));
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { b.disabled = false; }
   };
   eachTick(me, playing); drawPast();
   if (navigator.userActivation?.isActive && navigator.mediaDevices?.getDisplayMedia) $("#listen").click();      // 시작을 누른 김에 소리 허용까지 한 번에

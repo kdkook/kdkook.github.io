@@ -63,8 +63,8 @@ def _pool(s, a, said):
         out.append(dict(kind="before", at=None, who=r["who"], text=r["text"], when=hearing.date_of(r["title"]) or f"{r['year']}년 {r['agency']}"))
     mine = {w[:3] for w in WORD.findall(said)}
     old = [(len(mine & {w[:3] for w in WORD.findall(r["question"] or "")}), r) for r in db.rows("SELECT DISTINCT year, asker, question, topic FROM pairs WHERE agency=? AND year<? AND question<>''", s.agency, s.year or 0)]
-    for n, r in sorted(old, key=lambda x: -x[0])[:14]:
-        if n >= 3:
+    for n, r in sorted(old, key=lambda x: -x[0])[:16]:                       # 회의록이 길면 겹치는 낱말이 많은 질의부터 봅니다
+        if n >= 2 or len(old) <= 60:
             out.append(dict(kind="year", at=None, who=r["asker"] or "", text=(r["topic"] + ": " if r["topic"] else "") + re.sub(r"\s+", " ", r["question"])[:150], when=f"{r['year']}년 국정감사"))
     return out
 

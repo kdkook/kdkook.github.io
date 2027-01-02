@@ -25,7 +25,7 @@ function seeNow(me, b, t) {
 function seeAsk(me, b) {
   if (b.end - b.at <= 25 || /모르는/.test(b.who)) return;
   const key = b.who + b.turn; (me.read ||= {})[key] ||= "go";          // 불이 안 켜질 때, 아직 안 읽은 것인지 읽었는데 없는 것인지 알려 줍니다
-  me.reads = (me.reads || Promise.resolve()).then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; me.read[key] = "no"; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => {});
+  me.reads = (me.reads || Promise.resolve()).then(() => post("eyes", { agency: me.agency, year: me.year, who: b.who, from: b.at, to: b.end })).then((d) => { if (live !== me) return; me.read[key] = "no"; for (const e of d.items) if (!me.seenIds.has(e.id)) { me.see.push(e); me.seenIds.add(e.id); seeRow(me, e); } }).catch(() => { me.read[key] = ""; });
 }
 function seeHeard(me, b) {
   if (!me.see) {                                         // 전에 듣던 국감이면 그때 찾은 것부터 이어 갑니다

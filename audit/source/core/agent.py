@@ -102,7 +102,10 @@ class Tracker:
                  "search는 많아야 네 번입니다. 먼저 문제 이름의 핵심 낱말로 찾고, 그다음 같은 문제를 달리 부르는 말로 찾으세요."
                  + (f"\n\n이미 쓴 검색어: {self.queries}\n검증 에이전트가 돌려보낸 이유: {feedback}" if feedback else "")}]
         for n in range(MAX_ACTIONS):                                                   # 마지막 한 번은 찾지 않고 결론만 냅니다
-            m = llm.call(msgs, tools=TOOLS, must="finish" if n == MAX_ACTIONS - 1 else None)
+            try:
+                m = llm.call(msgs, tools=TOOLS, must="finish" if n == MAX_ACTIONS - 1 else None)
+            except Exception:                                                          # AI가 끊겨도 멈추지 않고 낱말로 찾아, 사람에게 넘깁니다
+                return self._rule_explore()
             if not m.tool_calls:
                 msgs += [{"role": "assistant", "content": m.content or ""},
                          {"role": "user", "content": "도구를 써서 계속하세요. 결론이 났으면 finish를 부르세요."}]
@@ -132,6 +135,13 @@ class Tracker:
 
     # ---- 3. 검증 에이전트: 추적 에이전트의 결론을 믿지 않고 다시 확인 ----
     def verify(self, r):
+        try:
+            return self._verify(r)
+        except Exception:                                                              # 확인하지 못한 결론은 결론이 아닙니다. 사람에게 넘깁니다
+            r.update(status=UNKNOWN, reason="AI와 연결이 끊겨 확인하지 못했습니다.")
+            return None
+
+    def _verify(self, r):
         if r["status"] == UNKNOWN:
             return None
         if r["status"] not in STATUSES:

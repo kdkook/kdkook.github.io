@@ -196,8 +196,9 @@ function recognize(track, only = false) {                // only: 화면에 글�
   if (!Recog) throw new Error("이 브라우저는 음성 인식을 못 해요. 크롬이나 엣지에서 열어 주세요.");
   const me = live, r = new Recog();
   Object.assign(r, { lang: "ko-KR", continuous: true, interimResults: true });
+  let wait = 150;
   r.onresult = (e) => {
-    if (me.ad) return;
+    wait = 150; if (me.ad) return;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;
@@ -219,6 +220,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   };
   r.onerror = (e) => {
     if (["no-speech", "aborted"].includes(e.error)) return;
+    if (e.error === "network") { wait = 3000; if (!only) $("#now").textContent = "인터넷이 끊겼어요. 이어지면 저절로 다시 듣습니다."; return; }
     me.dead = true;
     if (only) return;
     fail(new Error({ "not-allowed": "마이크나 소리를 쓰도록 허용해 주세요.", network: "음성 인식에는 인터넷이 필요해요. 연결을 확인해 주세요.",
@@ -226,7 +228,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   };
   const go = () => { try { track ? r.start(track) : r.start(); } catch (e) { me.dead = true; if (!only) fail(new Error("이 브라우저는 영상 소리를 바로 듣지 못해요. 크롬을 최신으로 올리거나 '다른 방법'에서 '마이크로 듣기'를 눌러 주세요.")); } };
   // 브라우저가 한동안 듣고 나면 스스로 멈추므로 다시 켭니다
-  r.onend = () => { if (live === me && !me.over && !me.dead && (!track || track.readyState === "live")) setTimeout(go, 150); };
+  r.onend = () => { if (me.rec === r && live === me && !me.over && !me.dead && (!track || track.readyState === "live")) setTimeout(() => { if (me.rec === r && live === me && !me.over) go(); }, wait); };
   me.rec = r;
   go();
 }
@@ -266,7 +268,8 @@ async function finish() {
   if (!live || live.over) return;
   const me = live;
   if (me.ears) { $("#stop").disabled = true; $("#now").textContent = "마지막 말까지 받아 적는 중입니다."; try { me.player?.pauseVideo?.(); } catch {} document.querySelector("#media video")?.pause(); await me.ears.end(); me.ears = null; $("#stop").disabled = false; }
-  seeLast(me); await me.queue; await me.reads;
+  seeLast(me); $("#stop").disabled = true; $("#now").textContent = "마무리하는 중입니다.";
+  await Promise.race([Promise.all([me.queue, me.reads]), sleep(9000)]); $("#stop").disabled = false;      // AI가 느려도 오래 세워 두지 않습니다
   if (live !== me) return;
   quiet();
   me.cur = null; drawPast(); count(me);
@@ -334,8 +337,9 @@ async function tabSound(opt) {                             // 탭의 소리와 �
   return s;
 }
 async function capture(opt) {
-  const s = await tabSound(opt), t = s.getAudioTracks()[0];
-  live.streams.push(s);
+  const me = live, s = await tabSound(opt), t = s.getAudioTracks()[0];
+  if (live !== me || !me) return s.getTracks().forEach((x) => x.stop());
+  me.streams.push(s);
   t.onended = () => finish();
   recognize(t);
 }
@@ -431,8 +435,9 @@ async function playReal(from = 0, skip = "") {
   $("#listen").textContent = "소리로 직접 듣기"; $("#listen").hidden = !Recog || !CAN_HEAR;
   $("#listen").title = "지금은 국회 회의록을 영상 시각에 맞춰 듣습니다. 누르면 영상 소리를 직접 듣습니다.";
   $("#listen").onclick = async () => {
+    if ($("#listen").disabled) return; $("#listen").disabled = true;
     try { fail(); await capture({ preferCurrentTab: true }); me.byCaption = false; me.textAt = null; $("#listen").hidden = true; $("#says").textContent = "소리로 듣는 중"; $("#now").textContent = "듣고 있습니다."; }
-    catch (e) { fail(e); }
+    catch (e) { fail(e); } finally { $("#listen").disabled = false; }
   };
   seeLoad(me, d.agency, d.year); drawPast();
   me.timer = setInterval(tick, 200);

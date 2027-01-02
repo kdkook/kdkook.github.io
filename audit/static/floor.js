@@ -7,8 +7,8 @@ class Seats {                                            // 누른 것은 화면
     for (const r of this.rows) if (!r.end && (r.kind === "ask" && gap > 600 && this.rows.at(-1).kind === "close" || (r.kind === "ask" || r.kind === "away") && gap > 4 * 3600)) this.set(r, { end: Math.max(r.at, ...this.rows.filter((x) => day(x.at) === day(r.at)).map((x) => Math.max(x.at, x.end || 0))) });
   }
   close() { if (this.rows.length && this.rows.at(-1).kind !== "close") this.add("close", ""); }
-  async flush() { await this.line; for (const r of this.rows) if (!r.id) this.keep(r); await this.line; if (this.rows.some((r) => !r.id)) throw new Error("저장하지 못한 것이 있어요. 잠시 뒤에 다시 눌러 주세요."); }
-  keep(r) { this.line = this.line.then(async () => { if (r.gone) { if (r.id) await api(`floor/${r.id}`, { method: "DELETE" }); return; } const d = await post("floor", { ...r, agency: this.agency, year: this.year, committee: this.committee }); r.id = d.id; this.bad?.(""); }).catch((e) => { fail(e); this.bad?.("방금 것을 저장하지 못했어요. 화면에는 남아 있고, 끝낼 때 다시 저장합니다."); }); }
+  async flush() { await this.line; for (const r of this.rows) if (!r.id || r.unsaved) this.keep(r); await this.line; if (this.rows.some((r) => !r.id || r.unsaved)) throw new Error("저장하지 못한 것이 있어요. 잠시 뒤에 다시 눌러 주세요."); }
+  keep(r) { this.line = this.line.then(async () => { if (r.gone) { if (r.id) await api(`floor/${r.id}`, { method: "DELETE" }); return; } const d = await post("floor", { ...r, agency: this.agency, year: this.year, committee: this.committee }); r.id = d.id; r.unsaved = false; if (!this.rows.some((x) => x.unsaved)) this.bad?.(""); }).catch((e) => { r.unsaved = true; fail(e); this.bad?.("방금 것을 저장하지 못했어요. 화면에는 남아 있고, 끝낼 때 다시 저장합니다."); }); }
   add(kind, name, more = {}) { const r = { kind, name, at: Date.now() / 1000, end: null, sec: null, memo: "", marks: [], ...more }; this.rows.push(r); this.keep(r); return r; }
   set(r, more) { Object.assign(r, more); this.keep(r); }
   drop(r) { r.gone = true; this.rows = this.rows.filter((x) => x !== r); this.keep(r); }

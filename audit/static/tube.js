@@ -68,6 +68,7 @@ async function tube(text, tab = "", found = null, say = "") {
   let items; try { items = await ytSearch(ask, live); } catch (e) { if (n === searching && found && !live) return listVideos({ ...found, q: said });      // 유튜브 검색이 안 되면 넣어 둔 국감 목록에서 보여 줍니다
     if (n === searching) { note.replaceChildren(e.message + " ", link("유튜브에서 직접 찾기")); body.remove(); } return; }
   if (n !== searching) return;
+  if (live && !q) { const near = (v) => (/국회방송|NATV/i.test(v.channel + v.title) ? 0 : /본회의|위원회|청문회|대정부|국정\s*감사|국감|국정\s*조사/.test(v.title) ? 1 : 2); items = [...items].sort((a, b) => near(a) - near(b)); }      // 회의를 내보내는 방송부터
   note.textContent = items.length ? `‘${ask}’ ${live ? "지금 생중계 중인 영상" : "유튜브 영상"} ${items.length}개` : `‘${ask}’ ${live ? "생중계는 지금 없습니다. 다른 말로 찾거나 위의 방송을 틀어 보세요." : "영상을 찾지 못했습니다. 기관이나 의원 이름으로 찾아 보세요."}`;
   const again = () => tube(text, tab);
   body.append(...items.map((v) => el("li", {}, el("button", { type: "button", onclick: () => run(() => (v.video === "NnqpPyK58Ik" ? (unplan(), playReal()) : plan({ video: v.video, title: v.title, channel: v.channel, back: again, go: (h, at) => playYouTube(h, at) }))) },
