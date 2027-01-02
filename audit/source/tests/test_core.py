@@ -444,6 +444,8 @@ class Flow(unittest.TestCase):
         self.assertEqual((len(l), len([p for p in l if p["name"] == "박지원"])), (299, 2))
         one = next(p for p in l if p["name"] == "한지아")
         self.assertTrue(one["party"] == "국민의힘" and one["n"] >= 10 and "보건복지부" in one["orgs"])
+        orgs = {o for p in l for o in p["orgs"]}
+        self.assertFalse([o for o in orgs if len(o) < 3 or o.endswith(" 등") or o in ("서울고", "성평")], orgs)
         self.assertEqual([people.fix(n) for n in ("정일령", "김철수", "한지아")], ["정일영", "김철수", "한지아"])
 
     def test_g_live_board(self):

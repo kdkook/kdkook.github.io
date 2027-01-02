@@ -50,7 +50,7 @@ def cards():
         rows = turns.people().get(p["name"], [])
         orgs = {}
         for r in rows:
-            for o in re.split(r"[·,]\s*", re.sub(r"\s*등.*$|\s*종합감사.*$", "", r["org"])):
+            for o in re.split(r"[·,]\s*", re.sub(r"\s+등(?:\s.*)?$|\s*종합감사.*$", "", r["org"])):
                 if o.strip():
                     orgs[o.strip()] = orgs.get(o.strip(), 0) + 1
         out.append(dict(p, n=len(rows), coms=sorted({r["com"] for r in rows}), orgs=sorted(orgs, key=lambda o: -orgs[o])[:4]))
