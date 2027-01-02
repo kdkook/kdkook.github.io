@@ -541,7 +541,7 @@ class Flow(unittest.TestCase):
         ask = lambda t: self.c.post("/api/input", data={"text": t}).json
         self.assertEqual((ask("무제한토론")["kind"], ask("경제부총리 청문회")["kind"], ask("돌발가뭄")["kind"] != "search"), ("search", "search", True))
         g = hearing.guess("[국회방송 생중계] 5부 - 지방세기본법 무제한토론 - 제440회 국회(임시회) 제3차 본회의 (26.12.30.)")
-        self.assertEqual((g["kind"], g["agency"], g["year"]), ("본회의", "국회", 2026))
+        self.assertEqual((g["kind"], g["agency"], g["year"]), ("본회의", "12월 30일 본회의", 2026))
         for t, k in (("뉴스특보 / YTN", "영상"), ("2026년 국정감사 법사위", "국정감사"), ("[LIVE] 환경부 장관 후보자 인사청문회", "인사청문회"), ("", "국정감사")):
             self.assertEqual(hearing.kind_of(t), k)
         s = self.c.post("/api/live/start", json={"hearing": True, "agency": "YTN", "year": 2026, "video": "abcdefghijz", "title": "뉴스특보 / YTN"}).json
@@ -850,6 +850,13 @@ class PlateTest(unittest.TestCase):
         self.assertEqual(s.hear("필요한 조치를 해 나가겠습니다", "agency", 1.0)["label"], "조건부 검토")
         for i, t in enumerate(("제가 말씀드리겠습니다", "자세한 내용은 잘 모르겠습니다", "네 알겠습니다")):
             self.assertNotIn("label", s.hear(t, "agency", 10.0 + i))
+
+    def test_meetings_do_not_mix(self):
+        from core import hearing
+        a = hearing.open_("국회", 2031, "aaaaaaaaaa1", "대정부질문 (경제 분야) (31.9.11.)"); b = hearing.open_("국회", 2031, "aaaaaaaaaa2", "본회의 무제한토론 (31.12.30.)")
+        hearing.apart()
+        self.assertEqual([h["title"] for h in hearing.parts("9월 11일 대정부질문", 2031)], [a["title"]])
+        self.assertEqual([h["title"] for h in hearing.parts("12월 30일 본회의", 2031)], [b["title"]])
 
     def test_called_needs_a_call(self):
         for t in ("한동근 의원이 말씀하신 부분에 대해서", "존경하는 이학영 위원님께서 질의하셨는데요"):

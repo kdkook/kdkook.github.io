@@ -178,7 +178,7 @@ async function showReport(agency, year) {
   rep = { ...d, mine: d.mine || {} }; rep.mine.name ||= mine("name");
   const at = document.body.dataset.view; quietPlayer();
   const others = (state.hearings || []).filter((h) => h.agency !== agency || h.year !== year), pick = others.length ? el("select", { ariaLabel: "다른 국감 보고서", onchange: () => { const [a, y] = pick.value.split("|"); if (a) showReport(a, Number(y)).catch(fail); } }, el("option", { value: "" }, `${year}년 ${agency}`), ...others.map((h) => el("option", { value: `${h.agency}|${h.year}` }, `${h.year}년 ${h.agency}`))) : "";
-  const meta = [["위원회", d.committee], [TALK.has(rep.kind) ? "방송" : "피감기관", agency], ["날짜", d.date], ["진행", d.hours.length ? `${d.hours[0]} 시작, ${d.hours[1]} 정회, ${d.hours[2]} 속개, ${d.hours[3]} 종료` : ""], ["출석", d.present ? `감사위원 ${d.present}명` : ""]].filter(([, v]) => v);
+  const meta = [["위원회", d.committee], [TALK.has(rep.kind) ? "방송" : rep.kind === "국정감사" ? "피감기관" : "회의", agency], ["날짜", d.date], ["진행", d.hours.length ? `${d.hours[0]} 시작, ${d.hours[1]} 정회, ${d.hours[2]} 속개, ${d.hours[3]} 종료` : ""], ["출석", d.present ? `감사위원 ${d.present}명` : ""]].filter(([, v]) => v);
   $("#report").replaceChildren(
     el("div", { className: "rbar" }, el("button", { type: "button", onclick: () => { $("#report").hidden = true; if (at === "home" || !live) home(); else view(live.over ? "end" : "play"); scrollTo(0, 0); } }, "돌아가기"), el("p", {}, el("b", { id: "rleft" }), el("span", { id: "rsave", role: "status" }, "")), pick,
       el("button", { type: "button", onclick: () => { document.querySelectorAll("#report details").forEach((x) => { x.open = true; }); document.querySelectorAll("#report .moreline").forEach((b) => b.click()); setTimeout(print, 60); } }, "인쇄하기"),

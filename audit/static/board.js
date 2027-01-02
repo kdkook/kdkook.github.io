@@ -45,7 +45,7 @@ function pastDraw(me) {
   box.replaceChildren(el("h2", {}, "지나간 질의 ", copy), el("ol", {}, ...[...l].reverse().map((d) => el("li", {}, el("button", { type: "button", disabled: !me.seek, title: "이 질의 다시 보기", onclick: () => me.seek?.(Math.max(0, d.at - 3)) }, stamp(me, d.at)), el("b", {}, short(d.who), el("small", {}, mins(d.end - d.at))),
     el("p", {}, d.wait ? el("span", { className: "wait" }, "요지를 적는 중입니다") : d.said ? `“${d.text}”` : d.text, ...kindsOf(me, d).map((k) => el("i", {}, k)), d.label ? el("i", { className: "t-" + word(d.label) }, `답변: ${d.label}`) : "")))));
 }
-const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상" ? "" : " " + (me.kind || "국정감사")}] 지나간 질의 ${l.length}건`, ...l.filter((d) => d.text).map((d) => `${stamp(me, d.at)} ${short(d.who)} (${mins(d.end - d.at)})\n- ${d.said ? `"${d.text}"` : d.text}${kindsOf(me, d).length ? `\n- 들어 있는 것: ${kindsOf(me, d).join(", ")}` : ""}${d.label ? `\n- 답변: ${d.label}` : ""}`), "앱이 받아 적은 것이라 틀릴 수 있습니다. 국감 방청석"].join("\n");
+const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상" || me.agency.includes(me.kind || "국정감사") ? "" : " " + (me.kind || "국정감사")}] 지나간 질의 ${l.length}건`, ...l.filter((d) => d.text).map((d) => `${stamp(me, d.at)} ${short(d.who)} (${mins(d.end - d.at)})\n- ${d.said ? `"${d.text}"` : d.text}${kindsOf(me, d).length ? `\n- 들어 있는 것: ${kindsOf(me, d).join(", ")}` : ""}${d.label ? `\n- 답변: ${d.label}` : ""}`), "앱이 받아 적은 것이라 틀릴 수 있습니다. 국감 방청석"].join("\n");
 
 /* ---------- 지금 질의하는 의원: 새 의원이 묻기 시작하면 누구인지 바로 뜨고, 앞에서나 작년에 나온 문제면 알려 줍니다 ---------- */
 let PEOPLE = null;

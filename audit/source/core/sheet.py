@@ -6,7 +6,7 @@ import io
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from . import report
+from . import hearing, report
 
 SCORES = ["잘못을 짚었는가", "대안을 냈는가", "예산 문제를 짚었는가", "작년 지적을 점검했는가", "정책 문제를 짚었는가"]
 ATTITUDE = {"own": "질의에 맞게 스스로 답했다", "unsure": "업무를 잘 모르는 답이 있었다", "others": "배석한 직원이 대신 답하는 일이 많았다",
@@ -61,7 +61,7 @@ def make(agency, year):
     m, t = d["mine"], lambda s: "" if s is None else report.floor.clock(d["t0"] + s, "," in d["date"]) if d.get("floor") else report.clock(s) if d["real"] else report.tape(s % report.hearing.STEP if len(d.get("videos") or []) == 1 else s)
     wb = Workbook(); wb.remove(wb.active)
 
-    p = Page(wb, "1 질의 시간", [16, 13, 13, 13, 13, 16, 16, 20], f"{year}년 {agency} {d.get('kind', '국정감사')} 모니터 보고서", "흰 칸은 앱이 " + ("국감장에서 누른 것에서" if d.get("floor") else "영상을 듣고 받아 적은 것에서" if d.get("heard") else "회의록과 영상 시각에서") + " 채웠습니다. 노란 칸은 모니터 위원이 씁니다." + (" 이름과 말이 틀릴 수 있으니 영상으로 확인하세요." if d.get("heard") else ""))
+    p = Page(wb, "1 질의 시간", [16, 13, 13, 13, 13, 16, 16, 20], f"{year}년 {agency} " + ("" if d.get("kind", "국정감사") in agency else d.get("kind", "국정감사") + " ") + "모니터 보고서", "흰 칸은 앱이 " + ("국감장에서 누른 것에서" if d.get("floor") else "영상을 듣고 받아 적은 것에서" if d.get("heard") else "회의록과 영상 시각에서") + " 채웠습니다. 노란 칸은 모니터 위원이 씁니다." + (" 이름과 말이 틀릴 수 있으니 영상으로 확인하세요." if d.get("heard") else ""))
     for k, v, mine in (("모니터 위원", m.get("name", ""), 1), ("소속", m.get("org", ""), 1), ("위원회", d["committee"], 0), ("피감기관", agency, 0), ("날짜", d["date"], 0),
                        ("진행", ", ".join(f"{k} {v}" for k, v in zip(("시작", "정회", "속개", "종료"), d["hours"])), 0), ("출석", f"감사위원 {d['present']}명" if d["present"] else "", 0)):
         if not v and k in ("진행", "출석"):
@@ -154,10 +154,11 @@ def make(agency, year):
             n = x["now"] or {}
             p.row([i, x["org"], x["text"], t(n.get("at")), n.get("who", "")])
 
-    if d.get("lines"):
+    said = d.get("lines") or ([dict(at=r[0], who=r[2] or {"agency": "기관", "chair": "위원장", "member": "의원"}.get(r[1], ""), text=r[3]) for r in hearing.lines(agency, year)[:6000]] if d.get("heard") else [])
+    if said:
         p = Page(wb, f"{len(wb.worksheets) + 1} 받아 적은 말", [14, 18, 110], "받아 적은 말", "앱이 소리를 듣고 적은 것이라 틀린 곳이 있을 수 있습니다.")
         p.row(["시각", "말한 사람", "들은 말"], head=True)
-        for x in d["lines"]:
+        for x in said:
             p.row([t(x["at"]), x["who"], x["text"]])
 
     p = Page(wb, f"{len(wb.worksheets) + 1} 총평", [22, 24, 86], "추천과 소감", "모두 모니터 위원이 씁니다.")

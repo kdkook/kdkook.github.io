@@ -270,7 +270,7 @@ async function opening(node, hint, h) {
   await begin(node, hint, true, h);
   Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [], past2: live.digests || [] }); $("#roll").hidden = $("#gone").hidden = $("#nowcard").hidden = true; $("#nowcard").replaceChildren();
   $("#heard").replaceChildren(); $("#cost").textContent = ""; $("#reel").replaceChildren(); $("#heardbox").hidden = true; $("#reelbox").hidden = true;
-  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("button", { type: "button", id: "onlive", hidden: true }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
+  $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("button", { type: "button", id: "onlive", hidden: true }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" || live.agency.includes(live.kind) ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
   return live;
 }
 async function playYouTube(h, at = 0) {

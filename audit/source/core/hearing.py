@@ -66,8 +66,11 @@ def guess(title):
         found = next((m.group(0) for w in t.split() for m in [BODY.match(w)] if m and m.group(0) not in COMMITTEES and not NOT_BODY.search(m.group(0))), "")
     found = ALIAS.get(found, found)
     date, kind = date_of(title), kind_of(title)
-    if kind != "국정감사" and (not found or found in ("국회방송", "국회")):                     # 기관이 한 곳이 아닌 회의는 위원회나 '국회'로 적어 둡니다
+    if kind != "국정감사" and (not found or found in ("국회방송", "국회")):                     # 기관이 한 곳이 아닌 회의는 '9월 11일 대정부질문'처럼 날짜와 회의로 적습니다. 다른 날 회의와 한 보고서에 섞이지 않게 합니다
         found = com or ("국회" if re.search(r"국회|본회의|대정부", title) else "")
+        if kind not in ("영상", "기자회견", "행정사무감사"):
+            short = next((k for k, v in SHORT.items() if v == com), "")
+            found = " ".join(x for x in (date.split("년 ")[-1] if date else "", short, kind) if x)
     return dict(committee=com, date=date, agency=knowledge.canonical(found) if found else "", year=int(y.group(1)) if y else int(date[:4]) if date else None, kind=kind)
 
 
@@ -81,6 +84,15 @@ def title_of(video):
         return str(r.json().get("title") or "")[:200] if r.status_code == 200 else ""
     except Exception:
         return ""
+
+
+def apart():
+    """예전에 '국회' 하나로 모아 적던 본회의와 대정부질문을 회의별로 나눕니다."""
+    for h in db.rows("SELECT * FROM hearings WHERE agency='국회' AND title<>'' ORDER BY id"):
+        new = guess(h["title"])["agency"]
+        if new and new != "국회" and not db.one("SELECT 1 AS x FROM hearings WHERE agency=? AND year=?", new, h["year"]):
+            db.run("UPDATE hearings SET agency=?, part=0 WHERE id=?", new, h["id"])
+            db.run("UPDATE eyes SET agency=? WHERE agency='국회' AND year=? AND who IN (SELECT DISTINCT name FROM lines WHERE hearing_id=?)", new, h["year"], h["id"])
 
 
 def past_year(agency, year):

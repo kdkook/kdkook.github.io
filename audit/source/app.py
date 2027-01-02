@@ -13,6 +13,7 @@ app.json.ensure_ascii = False
 app.json.sort_keys = False
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 db.init()
+hearing.apart()
 threading.Thread(target=relay.join, daemon=True).start()       # 내 키가 없으면 함께 쓰는 AI에 연결합니다. 앱은 기다리지 않고 켭니다
 
 
