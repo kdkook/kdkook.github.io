@@ -196,7 +196,7 @@ def listen_raw(s, audio, image, sec, at=None):
     last = s.rows[-6:]
     free = s.kind != "국정감사"
     told = (f"영상 제목: {s.title}\n" if s.title else "") + f"{s.year or ''}년 {s.agency} {s.kind} {s.committee}\n바로 앞에서 들린 말:\n" + ("\n".join(f"{r[1]} {r[2]}: {r[3][-120:]}" for r in last) or "없음")
-    from . import turns, videos
+    from . import people, turns, videos
     orgs = videos.called(s.year, s.committee, s.title) if s.kind == "국정감사" else []
     if orgs:
         told += "\n이 위원회가 올해 부른 기관(소리가 비슷하면 이 이름으로): " + ", ".join(orgs)
@@ -210,6 +210,8 @@ def listen_raw(s, audio, image, sec, at=None):
     team = turns.roster(s.committee or s.title) if s.kind in ("국정감사", "회의") else ()
     if team:
         told += "\n이 위원회 의원(부른 이름의 소리가 비슷하면 이 이름으로 적고, 부르지 않았으면 쓰지 마세요): " + ", ".join(team)
+    elif (s.year or people.SINCE) >= people.SINCE and s.kind not in ("행정사무감사", "기자회견"):                              # 대정부질문, 본회의, 청문회
+        told += "\n지금 국회의원 명단(화면에 나오거나 부른 이름이 비슷하면 이 이름으로 적고, 나오지 않았으면 쓰지 마세요): " + ", ".join(people.names())
     user = [{"type": "text", "text": told + "\n\n이 소리를 받아 적으세요." + (" 사진은 이 소리가 나는 동안의 화면입니다." if image else "")},
             {"type": "input_audio", "input_audio": {"data": audio, "format": "wav" if audio.startswith("UklGR") else "mp3"}}]
     if image:
@@ -278,6 +280,11 @@ def words(s, text, plates, at, sec):
 
 def keep(s, rows, at, sec):
     """적은 글만 저장합니다. 같은 자리를 다시 들으면 새로 적은 것으로 바꿉니다."""
+    if (getattr(s, "year", 0) or 0) >= 2026:                                                            # 낱자 하나가 잘못 적힌 의원 이름은 명단을 보고 고칩니다
+        from . import people, turns
+        for r in rows:
+            if r[1] == "member" and r[2].endswith(" 위원"):
+                r[2] = people.fix(r[2][:-3], turns.roster(getattr(s, "committee", "") or "")) + " 위원"
     s.rows = [r for r in s.rows if not at - .05 <= r[0] < at + sec - .05] + rows
     s.rows.sort(key=lambda r: r[0])
     if not s.hid:

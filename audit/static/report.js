@@ -104,7 +104,7 @@ function flowPart() {
   if (!p && !rows.length) return "";
   const list = el("ul", { className: "replies" }, ...rows.map((s) => { const memo = el("input", { value: s.memo, maxLength: 200, placeholder: "메모", ariaLabel: "메모", onchange: () => post(`scene/${s.id}`, { memo: memo.value }).catch(fail) }), li = el("li", {}, go(s.sec), el("span", {}, s.name), el("p", {}, s.who ? el("small", {}, `${short(s.who)} 질의 중`) : "", memo), el("button", { type: "button", className: "link", onclick: async () => { try { await api(`scene/${s.id}`, { method: "DELETE" }); li.remove(); } catch (e) { fail(e); } } }, "지우기")); return li; }));
   return part("flow", "회의 진행", "세어 보기만 한 것입니다. 많고 적은 까닭은 위원이 판단합니다.",
-    p ? el("dl", { className: "sums" }, num("의원 한 사람 평균", spoke(p.mean)), num("위원장이 말한 시간", spoke(p.chair)), num("평균의", p.times === null ? "-" : `${p.times}배`), num("멈춘 횟수", `${p.stops.length}번`)) : "",
+    p ? el("dl", { className: "sums" }, num("의원 한 사람이 말한 평균", spoke(p.mean)), num("위원장이 말한 시간", spoke(p.chair)), num("위원장은 평균의", p.times === null ? "-" : `${p.times}배`), num("멈춘 횟수", `${p.stops.length}번`)) : "",
     p?.stops.length ? el("ul", { className: "replies" }, ...p.stops.map((s) => el("li", {}, go(s.at), el("span", {}, "멈춤"), el("p", {}, s.text)))) : "",
     el("h4", {}, "회의장에서 본 것"), rows.length ? list : el("p", { className: "rnote" }, "영상을 보면서 누른 것이 없습니다. 고성, 자리 비움, 시간 넘김 같은 것은 영상 아래 버튼으로 적습니다."));
 }
@@ -141,7 +141,7 @@ function lastPart() {
   return part("last", "작년에 국회가 고치라고 한 15가지", "", el("p", { className: "sawline" }, el("b", {}, `${late.length}가지`), "는 올해 국감 전에 끝냈어야 하는 일이 적혀 있습니다. ", el("b", {}, `${quiet}가지`), "는 올해 관련된 말을 찾지 못했습니다."),
     ...rep.demands.map((d) => el("article", { className: "drow" + (d.due.length ? " due" : "") }, el("div", {}, el("small", {}, d.group), el("h4", {}, d.title), el("p", {}, d.demand)),
       el("div", {}, el("small", {}, "기관이 2026년 4월에 낸 처리결과"), el("ul", {}, ...d.result.map((r) => el("li", { className: d.due.includes(r) ? "mark" : "" }, r)))),
-      el("div", {}, el("small", {}, "올해 국감에서"), d.hits ? el("p", {}, go(d.at), ` ${d.who.map(short).join(", ")} 등이 관련된 말을 ${d.hits}번 했습니다`) : el("p", { className: "none" }, "관련된 말을 찾지 못했습니다")))),
+      el("div", {}, el("small", {}, "올해 국감에서"), d.hits ? el("p", {}, go(d.at), ` ${d.who.map(short).join(", ")}${d.who.length === 1 ? " 위원이" : " 위원 등이"} 관련된 말을 ${d.hits}번 했습니다`) : el("p", { className: "none" }, "관련된 말을 찾지 못했습니다")))),
     el("p", { className: "rnote" }, "‘관련된 말’은 정해 둔 낱말로 찾은 것이라 같은 문제인지는 영상에서 확인해야 합니다. 원문: ", el("a", { href: rep.source, target: "_blank", rel: "noopener" }, "국회 의안정보시스템 2217771")));
 }
 function ratePart() {

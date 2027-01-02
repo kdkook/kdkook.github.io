@@ -437,6 +437,15 @@ class Flow(unittest.TestCase):
         self.assertEqual(hearing.put(s, [dict(who="member", name="조배숙 위원", text="제가 묻겠습니다")], 16950, 5)[0][2], "조배숙 위원")      # 화면이나 말에 나온 이름이 먼저입니다
         self.assertEqual(hearing.put(s, [dict(who="agency", name="", text="검토하겠습니다")], 16960, 5)[0][2], "")
 
+    def test_g_people(self):
+        """국회의원 명단: 대정부질문처럼 위원회가 없는 생중계에서도 누구인지 압니다."""
+        from core import people
+        l = self.c.get("/api/people").json["people"]
+        self.assertEqual((len(l), len([p for p in l if p["name"] == "박지원"])), (299, 2))
+        one = next(p for p in l if p["name"] == "한지아")
+        self.assertTrue(one["party"] == "국민의힘" and one["n"] >= 10 and "보건복지부" in one["orgs"])
+        self.assertEqual([people.fix(n) for n in ("정일령", "김철수", "한지아")], ["정일영", "김철수", "한지아"])
+
     def test_g_live_board(self):
         """생중계: 위원회 의원 명단, 질의가 끝나면 한 줄 요지, 방송이 끝난 뒤 놓친 의원."""
         from unittest import mock
@@ -460,10 +469,21 @@ class Flow(unittest.TestCase):
                 with say(*bad):
                     d = go()
                     self.assertTrue(d["said"] and "120억" in d["text"])
+        put(200, ("chair", "위원장", "다음은 김용민 위원님 질의해 주십시오"), ("member", "김용빈 위원", "상담 창구가 아직도 나뉘어 있습니다 예산을 절반도 못 쓴 까닭이 무엇인지 그리고 언제 합칠 것인지 구체적으로 말씀해 주시기 바랍니다"))
+        self.assertEqual(hearing.lines("시험부", 2026)[-1][2], "김용민 위원")                                     # 낱자 하나가 틀린 이름은 명단을 보고 고칩니다
+        same = lambda no, quote: mock.patch.object(llm, "ask_json", return_value=dict(no=no, quote=quote))
+        ask = lambda a, z: self.c.post(f"/api/live/{r['sid']}/again", json={"from": a, "to": z}).json["item"]
+        with mock.patch.object(config, "PROVIDER", "x"):
+            with same(1, "예산을 절반도 못 쓴 까닭이 무엇인지"):
+                self.assertEqual((ask(200, 220)["kind"], ask(200, 220)["who"]), ("today", "박지원 위원"))                 # 앞에서 나온 문제
+                self.assertIsNone(ask(0, 20))                                                                    # 견줄 것이 없으면 묻지 않습니다
+            for bad in ((0, ""), (9, "예산을 절반도 못 쓴 까닭이 무엇인지"), (1, "지어낸 말입니다")):
+                with same(*bad):
+                    self.assertIsNone(ask(200, 220))
         rep = self.c.get("/api/report?agency=시험부&year=2026").json
         self.assertEqual((len(rep["digests"]), rep["left"]), (1, []))
-        left = self.c.post("/api/report/left", json={"agency": "시험부", "year": 2026, "marks": {"bbbbbbbbbbb": [[0, "x"], [100, "박지원 위원 질의"], [500, "김용민 위원 질의"]]}}).json["left"]
-        self.assertEqual([t["name"] for t in left], ["김용민"])
+        left = self.c.post("/api/report/left", json={"agency": "시험부", "year": 2026, "marks": {"bbbbbbbbbbb": [[0, "x"], [100, "박지원 위원 질의"], [500, "주진우 위원 질의"]]}}).json["left"]
+        self.assertEqual([t["name"] for t in left], ["주진우"])
         self.c.delete("/api/hearing?agency=시험부&year=2026")
         from core import db
         self.assertEqual(db.rows("SELECT * FROM digests"), [])                                         # 받아 적은 글을 지우면 요지도 지워집니다

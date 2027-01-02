@@ -189,7 +189,7 @@ new MutationObserver(() => { marks(); if (!atFront()) { sceneTurn++; dome && dom
 history.replaceState({ tab: "front" }, ""); addEventListener("popstate", (e) => { const open = document.querySelector("dialog[open]"); if (open) { open.close(); history.pushState({ tab: document.body.dataset.tab }, ""); return; } goto1(e.state?.tab || "front", false); });
 for (const [id, tab] of [["home", "front"], ["tohome", "front"], ["pick1", "find"], ["tofind", "find"], ["totwice", "twice"], ["tomore", "more"], ["mask", "ask"], ["mwatch", "ask"], ["askback", "more"]]) $("#" + id).onclick = () => goto1(tab);
 $("#show1").onclick = () => $("#pick1").click();
-$("#mreport").onclick = () => $("#full").click(); $("#mplay").onclick = () => run(async () => playReal((await api("reel")).front.scenes[1].at - 6));
+$("#mreport").onclick = () => $("#full").click(); $("#mplay").onclick = () => run(async () => playReal((await api("reel")).front.scenes[1].at + 2));
 for (const id of ["learn1", "tolearn", "mlearn"]) $("#" + id).onclick = () => learn().catch(fail);
 $("#mabout").onclick = () => $("#toabout").click(); $("#mlive").onclick = () => { goto1("find"); $("#now2").click(); };
 playFront(); marks();

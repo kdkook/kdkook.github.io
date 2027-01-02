@@ -64,9 +64,11 @@ def make(agency, year):
     p = Page(wb, "1 질의 시간", [16, 13, 13, 13, 13, 16, 16, 20], f"{year}년 {agency} {d.get('kind', '국정감사')} 모니터 보고서", "흰 칸은 앱이 " + ("국감장에서 누른 것에서" if d.get("floor") else "영상을 듣고 받아 적은 것에서" if d.get("heard") else "회의록과 영상 시각에서") + " 채웠습니다. 노란 칸은 모니터 위원이 씁니다." + (" 이름과 말이 틀릴 수 있으니 영상으로 확인하세요." if d.get("heard") else ""))
     for k, v, mine in (("모니터 위원", m.get("name", ""), 1), ("소속", m.get("org", ""), 1), ("위원회", d["committee"], 0), ("피감기관", agency, 0), ("날짜", d["date"], 0),
                        ("진행", ", ".join(f"{k} {v}" for k, v in zip(("시작", "정회", "속개", "종료"), d["hours"])), 0), ("출석", f"감사위원 {d['present']}명" if d["present"] else "", 0)):
+        if not v and k in ("진행", "출석"):
+            continue
         p.row([k, v], mine=(1,) if mine else (), wide=2); p.w.merge_cells(start_row=p.w.max_row, start_column=2, end_row=p.w.max_row, end_column=6)
     p.gap("의원별 질의 시간 (답변 시간 포함)")
-    p.row(["의원", "1차", "2차", "3차", "4차", "합계", "의원이 말한 시간", "시작한 시각"], head=True)
+    p.row(["의원", "1차", "2차", "3차", "4차", "합계", "의원이 말한 시간", "영상에서 시작한 자리" if d.get("heard") and not d.get("floor") else "시작한 시각"], head=True)
     for x in d["members"]:
         ts = [span(b["end"] - b["at"]) for b in x["turns"]][:4]
         p.row([x["who"].replace(" 위원", "")] + ts + [""] * (4 - len(ts)) + [span(x["total"]), span(x["ask"]), ", ".join(b["clock"] if d.get("floor") else t(b["at"]) for b in x["turns"])])
@@ -75,7 +77,7 @@ def make(agency, year):
     if x or d.get("scenes"):
         p.gap("회의 진행")
         if x:
-            p.row(["위원장이 말한 시간", span(x["chair"]), "의원 평균 질의", span(x["mean"]), "평균의 배수", f"{x['times']}배" if x["times"] is not None else "", "멈춘 횟수", f"{len(x['stops'])}번" + (f" ({', '.join(t(s['at']) for s in x['stops'])})" if x["stops"] else "")])
+            p.row(["위원장이 말한 시간", span(x["chair"]), "의원 한 사람이 말한 평균", span(x["mean"]), "위원장은 평균의", f"{x['times']}배" if x["times"] is not None else "", "멈춘 횟수", f"{len(x['stops'])}번" + (f" ({', '.join(t(s['at']) for s in x['stops'])})" if x["stops"] else "")])
         if d.get("scenes"):
             p.row(["현장 기록", "시각", "의원", "메모", "", "", "", ""], head=True)
             for s in d["scenes"]:
@@ -116,7 +118,7 @@ def make(agency, year):
         v = ((m.get("scores") or {}).get(x["who"]) or [""] * 6) + [""] * 6
         p.row([x["who"].replace(" 위원", "")] + v[:6], mine=range(1, 7))
 
-    p = Page(wb, "4 기관의 답변", [18, 18, 70, 22, 34], "기관장의 답변과 작년 지적", "앱이 낱말과 기준으로 나눈 것입니다. ‘확인’에 표시가 있으면 모니터 위원이 직접 확인한 것입니다.")
+    p = Page(wb, "4 기관의 답변", [18, 18, 70, 22, 34], "기관장의 답변", "앱이 낱말과 기준으로 나눈 것입니다. ‘확인’에 표시가 있으면 모니터 위원이 직접 확인한 것입니다.")
     p.row(["답변 태도", "", "", "", ""], head=True)
     for k, v in ATTITUDE.items():
         p.row(["○" if k in (m.get("attitude") or []) else "", v], mine=(0,), wide=2); p.w.merge_cells(start_row=p.w.max_row, start_column=2, end_row=p.w.max_row, end_column=5)
@@ -136,7 +138,7 @@ def make(agency, year):
         p = Page(wb, "5 작년 지적", [6, 34, 54, 58, 40], "작년에 국회가 고치라고 한 것", "요구와 처리결과는 2025년도 국정감사 시정·처리 결과보고서(2026년 4월, 대한민국정부)에서 옮겼습니다. 처리결과는 주요 항목만 골랐습니다.")
         p.row(["번호", "제목", "국회의 요구", "기관이 낸 처리결과", "올해 국감에서"], head=True)
         for x in d["demands"]:
-            p.row([x["no"], x["title"], x["demand"], "\n".join(x["result"]), f"{t(x['at'])}부터 {', '.join(w.replace(' 위원', '') for w in x["who"])} 등이 관련된 말을 {x['hits']}번 함" if x["hits"] else "관련된 말을 찾지 못함"])
+            p.row([x["no"], x["title"], x["demand"], "\n".join(x["result"]), f"{t(x['at'])}부터 {', '.join(w.replace(' 위원', '') for w in x["who"])}{" 위원이" if len(x["who"]) == 1 else " 위원 등이"} 관련된 말을 {x['hits']}번 함" if x["hits"] else "관련된 말을 찾지 못함"])
 
     if d.get("past"):
         p = Page(wb, "5 작년 답변", [6, 30, 14, 56, 16, 14, 56], "작년에 한 답변과 올해 들은 답변", "작년 답변은 넣어 준 회의록에서, 올해 답변은 영상을 듣고 받아 적은 것에서 옮겼습니다. 올해 칸이 비어 있으면 들은 부분에서는 나오지 않은 것입니다.")
@@ -145,7 +147,7 @@ def make(agency, year):
             n = x["now"] or {}
             p.row([i, x["topic"], x["label"], x["quote"], t(n.get("at")), n.get("label", ""), n.get("quote", "")])
 
-    p = Page(wb, "6 총평", [22, 24, 86], "추천과 소감", "모두 모니터 위원이 씁니다.")
+    p = Page(wb, f"{len(wb.worksheets) + 1} 총평", [22, 24, 86], "추천과 소감", "모두 모니터 위원이 씁니다.")
     p.row(["구분", "의원", "이유"], head=True)
     for key, name in (("best", "잘한 의원"), ("worst", "아쉬운 의원")):
         for i in range(3):

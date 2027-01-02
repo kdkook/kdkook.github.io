@@ -7,7 +7,7 @@ async function askTimes(video) {
   try { const d = await (await fetch(`${FINDER}?times=${video}`, { signal: AbortSignal.timeout(8000) })).json(); return d.times?.[video] || []; } catch { return []; }
 }
 function whoFirst(d, go) {                            // 시작하기 전 화면의 의원 목록
-  const asks = d.turns.filter((t) => t.ask); if (asks.length < 2) return "";
+  const asks = d.turns.filter((t) => t.ask); if (asks.length < 2) return d.listed ? el("p", { className: "vnote" }, "이 영상에는 의원별 시각이 적혀 있지 않습니다. 처음부터 들으면 앱이 말한 의원을 적습니다.") : "";
   const rounds = Math.min(3, Math.max(...asks.map((t) => t.turn)));
   const one = (t) => el("button", { type: "button", className: t.heard ? "heard" : "", title: `${t.name} 위원 ${t.what}`, onclick: () => go(Math.max(0, t.at - 3)) }, el("b", {}, t.name), el("i", {}, clock(t.at)), t.heard ? el("em", {}, "들음") : "");
   return el("div", { className: "turns" }, el("h3", {}, "누구의 질의부터 들을까요"), ...Array.from({ length: rounds }, (_, i) => {

@@ -34,10 +34,11 @@ function seeHeard(me, b) {
   }
   const was = me.seeOn, z = justSaid(me);          // 받아 적기는 영상보다 몇 초 늦으므로, 재생 자리가 아니라 마지막으로 적은 질의를 봅니다
   if (z) {
-    if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); digestAsk(me, was); } me.seeNext = 40; }
+    if (!same2(was, z)) { if (was) { tidyUp(me, was); seeAsk(me, was); digestAsk(me, was); } me.seeNext = 40; whoNow(me, z); }
     me.seeOn = { who: z.who, turn: z.turn, at: z.at, end: z.end };
     if (me.now() - z.end > 45) digestAsk(me, me.seeOn);                                         // 정회나 진행 발언으로 조용해지면 다음 의원을 기다리지 않고 적습니다
-    if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 75; seeAsk(me, me.seeOn); }
+    if (z.end - z.at > 27 && me.sameAt !== z.who + z.turn) { me.sameAt = z.who + z.turn; againAsk(me, me.seeOn); }      // 앞에서나 작년에 나온 문제인지는 반 분이면 견줍니다
+    if (z.end - z.at >= me.seeNext) { me.seeNext = z.end - z.at + 75; seeAsk(me, me.seeOn); againAsk(me, me.seeOn); }
   }
   drawFive(me, b);
 }

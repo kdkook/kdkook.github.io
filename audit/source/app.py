@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
+from core import agent, classify, config, db, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, people, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -372,6 +372,18 @@ def live_digest(sid):
     """방금 끝난 질의를 한 줄로. 자리를 비웠다 온 사람이 봅니다."""
     b, s = request.get_json(force=True), live.get(sid)
     return jsonify(item=digest.one(s, float(b.get("from") or 0), float(b.get("to") or 0)))
+
+
+@app.post("/api/live/<sid>/again")
+def live_again(sid):
+    """지금 묻는 문제가 앞에서나 지난 국감에서 나온 것인지."""
+    b, s = request.get_json(force=True), live.get(sid)
+    return jsonify(item=digest.again(s, float(b.get("from") or 0), float(b.get("to") or 0)))
+
+
+@app.get("/api/people")
+def people_all():
+    return jsonify(people=people.cards())
 
 
 @app.post("/api/live/<sid>/think")

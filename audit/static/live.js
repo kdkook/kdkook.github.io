@@ -314,9 +314,9 @@ function greet() {
   $("#hi").hidden = false;
 }
 function home() {
-  quiet(); live = null;
+  const was = live?.any; quiet(); live = null; if (was) refresh().catch(() => {});                  // 듣다가 나가도 하던 일에 바로 보입니다
   $("#media").replaceChildren(); $("#next").replaceChildren(); $("#log").replaceChildren();
-  for (const id of ["scenes", "media", "end", "verdict", "ping", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer"]) $("#" + id).hidden = true;
+  for (const id of ["scenes", "media", "end", "verdict", "ping", "caption", "words", "who", "clips", "reelbox", "heardbox", "report", "plan", "records", "answer", "nowcard"]) $("#" + id).hidden = true;
   $("#box").classList.remove("finding", "planning"); searching++;
   $("#box .ways").hidden = false;
   for (const id of ["box", "mode", "hall", "today"]) $("#" + id).hidden = false;
@@ -579,7 +579,7 @@ $("#now2").onclick = () => run(joinLive);
 if (!CAN_HEAR) { [["영상 틀기", "받아 적기는 컴퓨터의 크롬이나 엣지에서 됩니다"], ["보이는 대로 누르기", "고성, 자리 비움을 누르면 시각이 같이 적힙니다"], ["보고서 쓰기", "누른 것과 적은 것이 보고서에 들어갑니다"]].forEach(([a, b], i) => $(`.how4 li:nth-child(${i + 2})`).replaceChildren(el("b", {}, a), el("span", {}, b)));
   $("#now2").textContent = "지금 생중계 보기"; $("#tab").hidden = true; if (!PHONE) $("#other").hidden = false; }
 $("#copyurl").onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = "복사했습니다"; } catch { b.textContent = location.host + location.pathname; } };
-$("#onair").onclick = () => run(() => tube("", "live"));
+$("#onair").onclick = $("#live1").onclick = $("#tolive").onclick = () => { if (document.body.dataset.view !== "home") home(); run(() => tube("", "live")); };
 $("#mic").onclick = () => run(playMic);
 $("#more").onclick = () => { const m = $("#moreways"); m.hidden = !m.hidden; $("#more").ariaExpanded = String(!m.hidden); };
 $("#stop").onclick = () => finish();

@@ -40,7 +40,7 @@ async function drawHistory() {
 async function handOver(btn) {
   const d = await api("memory?by=" + encodeURIComponent(mine("name"))), a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(d)], { type: "application/json" })), download: `국감 기억 ${d.at}${d.by ? " " + d.by.replace(/[\\/:*?"<>|]/g, "") : ""}.json` });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  if (btn) btn.textContent = "파일로 받았습니다. 다음 위원에게 보내 주세요";
+  if (btn) btn.textContent = "파일로 받았습니다. 받은 위원은 국감 찾기 > 다른 방법 > 받은 기억 이어받기에서 넣습니다";
 }
 function inherited(g) {
   const got = [g.notes && `남긴 말 ${g.notes}개`, g.docs && `회의록과 영상 기록 ${g.docs}개`, g.hearings && `들은 국감 ${g.hearings}개`, g.checks && `체크 ${g.checks}개`, g.words && `배운 표현 ${g.words}개`].filter(Boolean);

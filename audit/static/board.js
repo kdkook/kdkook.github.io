@@ -46,3 +46,28 @@ function pastDraw(me) {
     el("p", {}, d.wait ? el("span", { className: "wait" }, "요지를 적는 중입니다") : d.said ? `“${d.text}”` : d.text, ...kindsOf(me, d).map((k) => el("i", {}, k)), d.label ? el("i", { className: "t-" + word(d.label) }, `답변: ${d.label}`) : "")))));
 }
 const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상" ? "" : " " + (me.kind || "국정감사")}] 지나간 질의 ${l.length}건`, ...l.filter((d) => d.text).map((d) => `${stamp(me, d.at)} ${short(d.who)} (${mins(d.end - d.at)})\n- ${d.said ? `"${d.text}"` : d.text}${kindsOf(me, d).length ? `\n- 들어 있는 것: ${kindsOf(me, d).join(", ")}` : ""}${d.label ? `\n- 답변: ${d.label}` : ""}`), "앱이 받아 적은 것이라 틀릴 수 있습니다. 국감 방청석"].join("\n");
+
+/* ---------- 지금 질의하는 의원: 새 의원이 묻기 시작하면 누구인지 바로 뜨고, 앞에서나 작년에 나온 문제면 알려 줍니다 ---------- */
+let PEOPLE = null;
+const peopleAll = () => (PEOPLE ||= api("people").then((d) => { const m = new Map(); for (const p of d.people) m.set(p.name, [...(m.get(p.name) || []), p]); return m; }).catch(() => { PEOPLE = null; return new Map(); }));
+async function whoNow(me, z) {
+  const box = $("#nowcard"), name = short(z.who); if (!box || /모르는/.test(z.who) || !name) return;
+  const key = z.who + z.turn; if (me.cardKey === key) return; me.cardKey = key; me.hints = [];
+  const l = (await peopleAll()).get(name) || []; if (live !== me || me.cardKey !== key) return;
+  const p = l.length > 1 ? l.find((x) => me.committee && x.coms.length === 1 && me.committee.startsWith(x.coms[0])) || null : l[0], n = l.length === 1 ? l[0].n : 0;
+  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
+    n ? el("p", { className: "nold" }, `2026년 국감에서 ${n}번 질의했습니다.`, l[0].orgs.length ? ` ${l[0].orgs.join(", ")}` : "") : "", el("ul", { className: "nhint" }));
+  box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
+}
+function hint(me, key, title, text, go) {                // 같은 것을 두 번 알리지 않습니다
+  const ul = $("#nowcard .nhint"); if (!ul || (me.hints ||= []).includes(key)) return; me.hints.push(key);
+  ul.prepend(el("li", {}, el("b", {}, title), el("span", {}, text), go ? el("button", { type: "button", className: "link", onclick: go }, "그때 보기") : "")); while (ul.children.length > 3) ul.lastChild.remove();
+}
+function againAsk(me, b) {                               // 사십 초쯤 들었을 때와, 더 길어지면 한 번 더 견줍니다
+  if (!me.sid || b.end - b.at <= 25 || /모르는/.test(b.who)) return; const key = b.who + b.turn; if ((me.same2 ||= {})[key]) return;
+  post(`live/${me.sid}/again`, { from: b.at, to: b.end }).then(({ item: d }) => {
+    if (live !== me || !d || me.same2[key]) return; me.same2[key] = d; const old = (me.past2 || []).find((x) => x.who === b.who && Math.abs(x.at - b.at) < 3); if (old) { old.again = d; pastDraw(me); }
+    if (me.cardKey !== key) return; const who = short(d.who);
+    hint(me, "same", d.kind === "today" ? (d.who === b.who ? "앞에서도 물은 문제입니다" : `앞서 ${who} 의원도 물었습니다`) : d.kind === "year" ? `${d.when.slice(0, 5)}에도 나온 문제입니다` : `${d.when}에도 나온 문제입니다`, `${d.kind === "today" ? stamp(me, d.at) + " " : who && d.kind !== "today" ? who + " " : ""}“${d.text}”`, d.kind === "today" && me.seek ? () => me.seek(Math.max(0, d.at - 3)) : null);
+  }).catch(() => {});
+}

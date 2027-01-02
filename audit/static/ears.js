@@ -158,7 +158,7 @@ async function plan(src) {
   for (const i of [agency, year]) i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(() => go(first ? Math.max(0, first - 3) : d.last ? Math.max(0, d.last - 5) : opens())); } };
   if (src.video) box.prepend(el("img", { className: "shot", src: `https://i.ytimg.com/vi/${src.video}/mqdefault.jpg`, alt: "", onerror: (e) => e.target.remove() }));
   if (document.body.dataset.view === "home" && document.body.dataset.tab !== "find") goto1("find"); $("#box").classList.remove("finding"); $("#box").classList.add("planning"); scrollTo(0, 0); box.hidden = false; for (const n of [$("#hi"), $("#today"), $("#answer"), ...document.querySelectorAll("#box .ways")]) n.hidden = true;
-  await show(); if (!agency.value) agency.focus();
+  await show(); if (!agency.value) agency.focus(); else if (!PHONE) [...box.querySelectorAll("button.gold, button.primary")].find((b) => b.offsetParent)?.focus({ preventScroll: true });
 }
 function unplan() { planned = null; searching++; scrollTo(0, 0); $("#box").classList.remove("finding", "planning"); $("#plan").hidden = true; $("#box .ways").hidden = false; $("#hi").hidden = false; if (document.body.dataset.view === "home") $("#today").hidden = false; }
 
@@ -184,7 +184,7 @@ function fixed(me, x, back = false) {
 function drawHeard(me, d) {
   if (d.committee) me.committee = d.committee; if (d.roster?.length) me.roster = d.roster;
   me.blocks = d.blocks;
-  if (d.cost) $("#cost").textContent = `지금까지 AI 비용 약 ${d.cost < 0.01 ? "0.01달러 아래" : d.cost.toFixed(2) + "달러"}`;
+  if (d.cost) $("#cost").textContent = `지금까지 AI 비용 ${d.cost < 0.01 ? "0.01달러 미만" : "약 " + d.cost.toFixed(2) + "달러"}, 만든 사람이 냅니다`;
   if (me.blocks.length || me.turns?.length) {
     const end = Math.max(me.air ? 0 : me.length?.() || 0, me.now(), me.blocks.at(-1)?.end || 0, me.turns?.at(-1)?.end || 0), long = me.air ? 0 : me.length?.() || me.turns?.length || 0;
     me.reel = new Reel($("#reel"), { blocks: me.blocks, ahead: me.turns, recess: null, span: [long ? 0 : Math.max(0, me.blocks[0].at - 30), end + 5], clock }, (t) => me.seek?.(t));
@@ -249,7 +249,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
 }
 async function opening(node, hint, h) {
   await begin(node, hint, true, h);
-  Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [], past2: live.digests || [] }); $("#roll").hidden = $("#gone").hidden = true;
+  Object.assign(live, { any: h, year: live.year, last: null, turns: h.turns || [], past2: live.digests || [] }); $("#roll").hidden = $("#gone").hidden = $("#nowcard").hidden = true; $("#nowcard").replaceChildren();
   $("#heard").replaceChildren(); $("#cost").textContent = ""; $("#reel").replaceChildren(); $("#heardbox").hidden = true; $("#reelbox").hidden = true;
   $("#reelnow").replaceChildren(el("b", { id: "reelwho" }), el("span", { id: "reeltime" }), el("span", { id: "reelclock" }), el("button", { type: "button", id: "onlive", hidden: true }), el("span", { id: "reelnone" }, `${live.year}년 ${live.agency}${live.kind === "영상" ? "" : " " + live.kind}`), el("button", { type: "button", id: "nextq", hidden: true }));
   return live;

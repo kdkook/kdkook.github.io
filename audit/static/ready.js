@@ -58,7 +58,7 @@ async function ready() {
   set("voice", "", "한마디를 읽어 드립니다", btn("들어 보기", speak1)); set("mic", "", "말로 답하기에 씁니다", btn("말해 보기", mic));
   if (CAN_HEAR) set("tab", "ok", "이 브라우저에서 들을 수 있습니다. 처음 들을 때 뜨는 창에서 허용을 누르세요"); else set("tab", "no", "앱이 직접 듣지 못합니다. 컴퓨터의 크롬이나 엣지에서 여세요");
   twice ||= (await api("reel")).twice; if (!on) return;
-  for (const k of ["ai", "ear", "now", "was"]) set(k, "", "앱을 다 받은 뒤에 해 봅니다");
+  for (const k of ["ai", "ear", "now", "was"]) set(k, "", "앞의 점검이 끝나면 해 봅니다");
   await net(); if (!on) return;                                     // 한꺼번에 받으면 서로 느려져서 하나씩 합니다
   await ai(await api("stand")); if (!on) return;
   await ear(); if (!on) return;

@@ -30,7 +30,7 @@ function dots(box, n, fresh = 0, gather = false) {
 const yearsOf = (m) => m.years.map((y) => y + "년").join(m.years.length === 2 ? "과 " : ", ");
 const byWhom = (n) => `${n.year}년 봉사자${n.name ? ` ${n.name} 님이` : "가"} 남긴 말`;
 const size = (m) => m.answers + m.notes + (m.checks || 0);
-const counted = (m) => !m.answers && !m.notes && !m.checks ? "오늘 들은 말부터 기억합니다" : `${yearsOf(m)} 국감의 답변 ${m.answers}개${m.notes ? `와 봉사자가 남긴 말 ${m.notes}개` : ""}${m.checks ? `, 체크 ${m.checks}개` : ""}를 기억합니다`;
+const counted = (m) => !m.answers && !m.notes && !m.checks ? "오늘 들은 말부터 기억합니다" : !m.answers && !m.notes ? `오늘 누른 체크 ${m.checks}개를 기억합니다` : `${yearsOf(m)} 국감의 답변 ${m.answers}개${m.notes ? `와 봉사자가 남긴 말 ${m.notes}개` : ""}${m.checks ? `, 체크 ${m.checks}개` : ""}를 기억합니다`;
 function senior(line, quiet = false) {
   const s = $("#sline");
   if (!line || s.textContent === line) return;
@@ -177,8 +177,8 @@ async function search(item, box, btn) {
       }
       await sleep(400);
     }
-  } catch (e) { box.hidden = true; pad.classList.remove("searching"); fail(e); }
-  btn.disabled = false;
+  } catch (e) { box.hidden = true; fail(e); }
+  pad.classList.remove("searching"); btn.disabled = false;      // 다 찾으면 한마디 칸이 다시 나옵니다
 }
 
 /* ---------- 다음 해로 넘기기 ---------- */
@@ -217,7 +217,7 @@ async function showNext(agency, year) {
     trial(n, d),
     n.past ? el("div", { className: "facts" },
       el("div", {}, el("p", { className: "when" }, `${n.past.year}년 답변`), el("p", {}, `“${n.past.quote || n.past.answer}”`)),
-      el("div", {}, el("p", { className: "when" }, `${n.year}년`), el("p", {}, n.status === "올해 침묵" ? "회의록에 나오지 않았어요." : n.now ? `“${n.now.quote}”` : "들은 영상에서는 확인하지 못했어요.")),
+      el("div", {}, el("p", { className: "when" }, `${n.year}년 답변`), el("p", {}, n.status === "올해 침묵" ? "회의록에 나오지 않았어요." : n.now ? `“${n.now.quote}”` : "들은 영상에서는 확인하지 못했어요.")),
       el("div", {}, el("p", { className: "when" }, `${d.next}년에 물어볼 말`), el("p", {}, n.ask))) : "",
     el("div", { className: "row" },
       el("button", { type: "button", className: "primary gold", onclick: (e) => handOver(e.currentTarget).catch(fail) }, "기억 파일로 건네기"),
