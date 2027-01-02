@@ -9,6 +9,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from . import config, db, digest, eyes, floor, hearing, knowledge, learn, llm, service, watch, turns
+from . import demands as asked
 from .parse import contains, flat
 
 CALL = re.compile(r"위원님.{0,14}질의\s*(?:해|하(?!신|실|고|는))|간사님 질의하|보충질의를 하|제가 몇 가지 물어보")
@@ -357,11 +358,11 @@ def _build(agency, year):
         return dict(dict(head, pace=pace(ls, bs), kind=next((k for k in (hearing.kind_of(h["title"]) for h in hs) if k), "국정감사")), heard=True, committee=next((h["committee"] for h in hs if h["committee"]), ""), date=", ".join(dict.fromkeys(d for d in (hearing.date_of(h["title"]) for h in hs) if d.startswith(str(year)))) or f"{year}년", place="", short=f"{agency}{year}", hours=[], present=None,
                     videos=[dict(id=h["video"], title=h["title"], part=h["part"]) for h in hs], blocks=[dict(b, clock=tape(b["at"])) for b in bs], recess=None, members=ms,
                     issues=_issues(ls, ls[0][0], least=2), answers=[dict(at=a["at"], label=a["label"], quote=a["quote"], who=a["who"]) for a in ans if a["label"] != "단순 설명"],
-                    demands=[], past=then(agency, year, ans), source="", span=[ls[0][0], ls[-1][0] + 5], left=turns.left(hs, {m["who"] for m in ms}),
+                    demands=[], told=asked.told(agency, year, hs), past=then(agency, year, ans), source="", span=[ls[0][0], ls[-1][0] + 5], left=turns.left(hs, {m["who"] for m in ms}),
                     digests=[dict(d, at=d["at"] + h["part"] * hearing.STEP) for h in hs for d in digest.all_(h["id"])])
     rs = floor.rows(agency, year)
     if rs:                                                    # 국감장에서 눌러 적은 국감
-        return dict(head, **floor.report(agency, year, rs))
+        return dict(head, told=asked.told(agency, year), **floor.report(agency, year, rs))
     pairs = db.rows("SELECT asker, question, label, quote, topic FROM pairs WHERE agency=? AND year=? ORDER BY doc_id, seq", agency, year)
     ms = {}
     for p in pairs:

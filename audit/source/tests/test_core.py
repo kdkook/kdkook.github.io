@@ -816,6 +816,33 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((r["status"], r["now_id"]), (agent.REPEAT, now["id"]))
 
 
+class DemandsTest(unittest.TestCase):
+    """작년에 국회가 고치라고 한 것을 올해 질의와 견줍니다"""
+
+    def test_of_and_note(self):
+        from core import demands
+        self.assertGreater(len(demands.every()), 850)
+        self.assertTrue(all(d["com"] and d["org"] and len(d["text"]) > 5 for d in demands.every()))
+        l = demands.of("금감원", year=2026)
+        self.assertEqual((l[0]["org"], l[-1]["com"]), ("금융감독원", "정무위원회"))
+        self.assertEqual(demands.of("금융감독원", year=2025), [])                  # 그해 국감에는 그해 것을 쓰지 않습니다
+        self.assertEqual(demands.of("국방부", year=2026), [])
+        self.assertEqual(len(demands.of("국방부", year=2026, kind="대정부질문")), len(demands.every()))
+        self.assertTrue(demands.mine("국무조정실") and not demands.mine("부"))
+
+    def test_told(self):
+        from core import demands, hearing
+        h = hearing.open_("금융감독원", 2031, "zzTOLD", "2031년 금융감독원 국정감사", "정무위원회")
+        try:
+            d = demands.mine("금융감독원")[3]
+            demands.note(h["id"], 70.0, "홍길동 위원", dict(who=d["org"], text=d["text"])); demands.note(h["id"], 70.0, "홍길동 위원", dict(who=d["org"], text=d["text"]))
+            l = demands.told("금융감독원", 2031, [h])
+            self.assertEqual((l[0]["text"], l[0]["now"]["who"], sum(1 for x in l if x["now"])), (d["text"], "홍길동 위원", 1))
+            self.assertEqual(len(l), len(demands.mine("금융감독원")))
+        finally:
+            db.run("DELETE FROM hearings WHERE id=?", h["id"])
+
+
 class KeyTest(unittest.TestCase):
     """키를 넣는 창과 앱이 같은 회사로 알아보는지 봅니다. 여기 키는 모두 가짜입니다."""
 

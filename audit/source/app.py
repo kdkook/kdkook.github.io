@@ -5,7 +5,7 @@ import os
 import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
-from core import agent, classify, config, db, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, people, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
+from core import agent, classify, config, db, demands, digest, evaluate, eyes, floor, tidy, grow, hearing, knowledge, learn, live, llm, me, pack, parse, people, photo, relay, report, senior, service, sheet, stand, turns, videos, watch
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
@@ -161,7 +161,7 @@ def marks(b):
 
 
 def opened(s):
-    return dict(sid=s.id, agency=s.agency, year=s.year, prev=s.prev, past=s.past, memory=senior.memory(s.agency, s.prev), me=s.me, kind=s.kind, committee=s.committee, part=s.part, eyes=len(learn.eyes()))
+    return dict(sid=s.id, agency=s.agency, year=s.year, prev=s.prev, past=s.past, memory=senior.memory(s.agency, s.prev), me=s.me, kind=s.kind, committee=s.committee, part=s.part, eyes=len(learn.eyes()), asked=len(demands.mine(s.agency, s.year or 0)))
 
 
 @app.post("/api/live/start")
@@ -372,6 +372,13 @@ def live_digest(sid):
     """방금 끝난 질의를 한 줄로. 자리를 비웠다 온 사람이 봅니다."""
     b, s = request.get_json(force=True), live.get(sid)
     return jsonify(item=digest.one(s, float(b.get("from") or 0), float(b.get("to") or 0)))
+
+
+@app.get("/api/demands")
+def asked_rows():
+    """작년 국감에서 국회가 그 기관에 고치라고 한 것. 국감장에 들어가기 전에 훑어봅니다."""
+    l = demands.mine(request.args.get("agency", ""), request.args.get("year", 0, type=int))
+    return jsonify(items=[d["text"] for d in l], year=demands.YEAR, committee=l[0]["com"] if l else "")
 
 
 @app.post("/api/live/<sid>/again")

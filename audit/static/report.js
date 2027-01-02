@@ -129,13 +129,21 @@ function replyPart() {
     el("h4", {}, "‘검토하겠다’처럼 답을 피한 대표적인 예"), box, list, soft.length > 8 ? more : "",
     own.length ? el("h4", {}, "직접 체크한 말") : "", own.length ? el("ul", { className: "replies" }, ...own.map((c) => el("li", {}, go(c.sec), el("span", {}, "체크"), el("p", {}, c.text, c.memo ? el("small", {}, `메모: ${c.memo}`) : "")))) : "");
 }
+function toldPart(only) {                       // 작년 결과보고서에서 그 기관에 고치라고 한 것. 올해 다시 나온 것이 앞에 옵니다
+  const l = rep.told || [], out = l.filter((d) => d.now); if (!l.length) return [];
+  const row = (d) => el("li", { className: d.now ? "hit" : "" }, el("p", {}, d.text, d.org && !flatSame(d.org, rep.agency) ? el("small", {}, d.org) : ""), d.now ? el("span", {}, go(d.now.at), d.now.who ? ` ${short(d.now.who)} 질의` : "") : "");
+  const n = Math.max(6, out.length), list = el("ul", { className: "told" }, ...l.slice(0, n).map(row)), left = l.slice(n), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...left.map(row)); more.remove(); } }, `나머지 ${left.length}개 보기`);
+  return [only ? "" : el("h4", {}, "작년에 국회가 고치라고 한 것"), el("p", { className: "sawline" }, el("b", {}, `${l.length}개`), rep.floor ? "입니다." : " 가운데 ", rep.floor ? "" : el("b", {}, `${out.length}개`), rep.floor ? "" : "가 올해 들은 부분에서 다시 나왔습니다."), list, left.length ? more : "", el("p", { className: "rnote" }, "위원회가 낸 2025년도 국정감사 결과보고서에서 옮겼습니다. 같은 문제인지는 직접 확인하세요.")];
+}
+const flatSame = (a, b) => a.replace(/\s/g, "").includes(String(b || "").replace(/\s/g, ""));
 function lastPart() {
   if (rep.past?.length) {
     const out = rep.past.filter((p) => p.now), row = (p) => el("article", { className: "drow" }, el("div", {}, el("h4", {}, p.topic), el("p", {}, p.asker ? short(p.asker) + " 질의" : "")), el("div", {}, el("small", {}, `${p.year}년, ${p.label}`), el("p", {}, `“${p.quote}”`)),
       el("div", {}, el("small", {}, p.now ? `올해, ${p.now.label}` : "올해"), p.now ? el("p", {}, go(p.now.at), ` “${p.now.quote}”`) : el("p", { className: "none" }, "들은 부분에서는 나오지 않았습니다")));
     const list = el("div", {}, ...rep.past.slice(0, Math.max(8, out.length)).map(row)), left = rep.past.slice(Math.max(8, out.length)), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...left.map(row)); more.remove(); } }, `나머지 ${left.length}개 보기`);
-    return part("last", "작년에 한 답변", "작년 답변은 넣어 준 회의록에서, 올해 답변은 앱이 들은 말에서 옮겼습니다. 같은 문제인지는 직접 확인하세요.", el("p", { className: "sawline" }, el("b", {}, `${rep.past.length}개`), " 가운데 ", el("b", {}, `${out.length}개`), "가 올해 들은 부분에서 다시 나왔습니다."), list, left.length ? more : "");
+    return part("last", "작년에 한 답변", "작년 답변은 넣어 준 회의록에서, 올해 답변은 앱이 들은 말에서 옮겼습니다. 같은 문제인지는 직접 확인하세요.", el("p", { className: "sawline" }, el("b", {}, `${rep.past.length}개`), " 가운데 ", el("b", {}, `${out.length}개`), "가 올해 들은 부분에서 다시 나왔습니다."), list, left.length ? more : "", ...toldPart());
   }
+  if (!rep.demands.length && rep.told?.length) return part("last", "작년에 국회가 고치라고 한 것", "", ...toldPart(true));
   if (!rep.demands.length) return part("last", "작년에 한 답변", rep.heard ? "작년 회의록을 넣지 않아 비워 두었습니다. 국회회의록에서 받은 작년 회의록을 첫 화면에 넣고 보고서를 다시 열면 채워집니다." : "이 기관은 시정요구 자료가 아직 없습니다.");
   const quiet = rep.demands.filter((d) => !d.hits).length, late = rep.demands.filter((d) => d.due.length);
   return part("last", "작년에 국회가 고치라고 한 15가지", "", el("p", { className: "sawline" }, el("b", {}, `${late.length}가지`), "는 올해 국감 전에 끝냈어야 하는 일이 적혀 있습니다. ", el("b", {}, `${quiet}가지`), "는 올해 관련된 말을 찾지 못했습니다."),

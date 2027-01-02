@@ -28,10 +28,13 @@ const sinceNow = (at) => mins(Math.max(1, Date.now() / 1000 - at));
 async function floorOpen(pre = {}) {
   const box = $("#floor"), { teams } = await api("floor"), last = JSON.parse(mine("floor") || "null") || {};
   const com = el("select", { ariaLabel: "위원회" }, ...teams.map((t) => el("option", { value: t.com, selected: t.com === (pre.com || last.com) }, t.com + "위"))), org = el("input", { value: pre.agency || last.agency || "", placeholder: "예: 보건복지부", maxLength: 40, ariaLabel: "기관" });
-  const start = el("button", { type: "submit", className: "primary gold" }, "시작하기");
+  const start = el("button", { type: "submit", className: "primary gold" }, "시작하기"), told = el("details", { className: "ftold", hidden: true });
+  const look = () => api(`demands?year=${YEAR()}&agency=${encodeURIComponent(org.value.trim())}`).then(({ items, year, committee }) => { const t = teams.find((x) => committee && committee.startsWith(x.com.slice(0, 2))); if (t && !com.hand) com.value = t.com; told.hidden = !items.length; told.replaceChildren(el("summary", {}, `${year}년에 국회가 고치라고 한 것 ${items.length}가지`), el("ol", {}, ...items.map((t) => el("li", {}, t)))); }).catch(() => {});
+  com.onchange = () => { com.hand = true; };
+  org.addEventListener("input", () => { clearTimeout(org.t); org.t = setTimeout(look, 350); }); look();
   box.replaceChildren(el("button", { type: "button", className: "rx", onclick: () => box.close() }, "닫기"), el("form", { className: "fstart", onsubmit: (e) => { e.preventDefault(); if (!org.value.trim()) return org.focus(); start.disabled = true; const t = teams.find((x) => x.com === com.value); mine("floor", JSON.stringify({ com: t.com, agency: org.value.trim() })); floorRun(box, org.value.trim(), YEAR(), t).catch((x) => { start.disabled = false; fail(x); box.close(); }); } },
     el("h2", {}, "국감장에서 쓰기"), el("p", {}, "회의장에 앉아 누르기만 하면 됩니다. 소리는 듣지 않고, 화면도 어둡게 두었습니다."),
-    el("label", {}, "위원회", com), el("label", {}, "기관", org), start,
+    el("label", {}, "위원회", com), el("label", {}, "기관", org), told, start,
     el("ul", {}, el("li", {}, el("b", {}, "질의"), "의원 이름을 누르면 시간을 잽니다. 다음 의원을 누르면 저절로 넘어갑니다."), el("li", {}, el("b", {}, "자리"), "비운 의원을 누르고, 돌아오면 한 번 더 누릅니다."), el("li", {}, el("b", {}, "보고서"), "끝내면 질의 시간과 자리 비움이 채워져 있습니다."))));
   box.onclose = () => { box.pad?.close(); box.pad = null; clearInterval(box.timer); box.lock?.release?.().catch(() => {}); box.lock = null; box.replaceChildren(); refresh().catch(() => {}); };
   tvStop(); box.showModal();

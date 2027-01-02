@@ -147,6 +147,13 @@ def make(agency, year):
             n = x["now"] or {}
             p.row([i, x["topic"], x["label"], x["quote"], t(n.get("at")), n.get("label", ""), n.get("quote", "")])
 
+    if d.get("told"):
+        p = Page(wb, f"{len(wb.worksheets) + 1} 작년 지적", [6, 26, 90, 16, 18], "작년에 국회가 고치라고 한 것", "위원회가 낸 2025년도 국정감사 결과보고서(2026년 3월)에서 옮겼습니다. 올해 칸은 앱이 같은 문제로 본 자리라 직접 확인해야 합니다. 비어 있으면 들은 부분에서 나오지 않은 것입니다.")
+        p.row(["번호", "기관", "국회의 요구", "올해 시각", "올해 질의"], head=True)
+        for i, x in enumerate(d["told"], 1):
+            n = x["now"] or {}
+            p.row([i, x["org"], x["text"], t(n.get("at")), n.get("who", "")])
+
     p = Page(wb, f"{len(wb.worksheets) + 1} 총평", [22, 24, 86], "추천과 소감", "모두 모니터 위원이 씁니다.")
     p.row(["구분", "의원", "이유"], head=True)
     for key, name in (("best", "잘한 의원"), ("worst", "아쉬운 의원")):

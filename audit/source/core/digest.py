@@ -5,7 +5,7 @@ AI가 쓴 요지는 근거 문장이 받아 적은 말에 있고 숫자가 맞�
 """
 import math
 import re
-from . import config, db, hearing, llm
+from . import config, db, demands, hearing, llm
 from .parse import contains
 
 ASK = """국정감사 생중계를 보는 모니터 위원에게, 방금 끝난 질의를 한 줄로 알려 주세요.
@@ -62,18 +62,28 @@ def _pool(s, a, said):
     out = [dict(kind="today", at=d["at"], who=d["who"], text=d["text"], when="") for d in all_(s.hid) if d["at"] < a - 5 and d["text"]]
     for r in db.rows("SELECT d.who, d.text, d.at, h.title, h.year, h.agency FROM digests d JOIN hearings h ON h.id=d.hearing_id WHERE h.id<>? AND (h.agency=? OR h.committee<>'' AND h.committee=?) AND d.text<>'' ORDER BY d.id DESC LIMIT 50", s.hid or 0, s.agency, s.committee or "-"):
         out.append(dict(kind="before", at=None, who=r["who"], text=r["text"], when=hearing.date_of(r["title"]) or f"{r['year']}년 {r['agency']}"))
+    said_w = {w[:2] for w in WORD.findall(said)}
     old = db.rows("SELECT p.year, p.asker, p.question, max(p.topic) AS topic, max(d.kind='curated') AS mine FROM pairs p JOIN docs d ON d.id=p.doc_id WHERE p.agency=? AND p.year<? AND p.question<>'' GROUP BY p.year, p.asker, p.question", s.agency, s.year or 0)
     bag, df = [{w[:2] for w in WORD.findall(r["question"])} for r in old], {}
     for b in bag:
         for w in b:
             df[w] = df.get(w, 0) + 1
-    said_w = {w[:2] for w in WORD.findall(said)}
     weigh = lambda b: sum(math.log(len(old) / df[w]) for w in said_w & b if df.get(w))                 # 드문 낱말이 겹칠수록 앞에 둡니다
     rank = sorted(zip(map(weigh, bag), old), key=lambda x: -x[0])
     for n, r in [x for x in rank if x[1]["mine"]][:20] + [x for x in rank if not x[1]["mine"]][:12]:
         lines = [x.strip() for x in re.split(r"(?<=[.?!])\s+|\n", r["question"]) if x.strip()]
         best = sorted(sorted(range(len(lines)), key=lambda k: -len(said_w & {w[:2] for w in WORD.findall(lines[k])}))[:2])      # 긴 질의에서는 겹치는 말이 많은 두 문장만
         out.append(dict(kind="year", at=None, who=r["asker"] or "", text=(r["topic"] + ": " if r["mine"] and r["topic"] else "") + " ".join(lines[k] for k in best)[:190], when=f"{r['year']}년 국정감사"))
+    asked = demands.of(s.agency, s.committee, s.year or 0, getattr(s, "kind", ""))                      # 작년에 국회가 고치라고 한 것. 회의록을 넣지 않아도 견줍니다
+    bag, df = [{w[:2] for w in WORD.findall(d["text"])} for d in asked], {}
+    for b in bag:
+        for w in b:
+            df[w] = df.get(w, 0) + 1
+    own = hearing.ALIAS.get(s.agency, s.agency)
+    score = lambda b, d: sum(math.log(1 + len(asked) / df[w]) for w in said_w & b) * (1.3 if d["org"] == own else 1)
+    for n, d in sorted(((score(b, d), d) for b, d in zip(bag, asked)), key=lambda x: -x[0])[:28]:
+        if n > 0:
+            out.append(dict(kind="demand", at=None, who=d["org"], text=d["text"], when=f"{demands.YEAR}년 국정감사"))
     return out
 
 
@@ -89,4 +99,7 @@ def again(s, a, z):
         no = int(r.get("no") or 0)
     except Exception:
         return None                                                # AI가 쉬어도 화면은 멈추지 않습니다
-    return pool[no - 1] if 1 <= no <= len(pool) and contains(said, r.get("quote")) else None
+    hit = pool[no - 1] if 1 <= no <= len(pool) and contains(said, r.get("quote")) else None
+    if hit and hit["kind"] == "demand" and s.hid:
+        demands.note(s.hid, a, rows[0][2] or "", hit)
+    return hit
