@@ -860,6 +860,17 @@ class NameTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             hearing.name_it(s, 0, 30, " ")
 
+    def test_report_keeps_unnamed_lines(self):
+        from core import hearing, report
+        h = hearing.open_("국회시험", 2031, "zzLINE", "[LIVE] 국회 긴급 브리핑", "")
+        try:
+            for i in range(4):
+                db.run("INSERT INTO lines(hearing_id,sec,who,name,text) VALUES(?,?,?,?,?)", h["id"], i * 10, "member", "", f"{i}번째로 드리는 말씀입니다.")
+            d = report.build("국회시험", 2031)
+            self.assertEqual((d["kind"], d["members"], len(d["lines"]), d["lines"][3]["text"]), ("기자회견", [], 4, "3번째로 드리는 말씀입니다."))
+        finally:
+            db.run("DELETE FROM hearings WHERE id=?", h["id"])
+
 
 class KeyTest(unittest.TestCase):
     """키를 넣는 창과 앱이 같은 회사로 알아보는지 봅니다. 여기 키는 모두 가짜입니다."""

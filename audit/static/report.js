@@ -18,11 +18,11 @@ async function openAt(at) {                              // 보고서에서 누�
 }
 function done() {
   const m = rep.mine, filled = (a, n) => (a || []).filter((x) => Object.values(x || {}).some(Boolean)).length >= n;
-  return { time: !!m.name, issue: filled(m.issues, 5), asks: Object.values(m.gist || {}).filter(Boolean).length >= rep.members.length && rep.members.length > 0, reply: !!(m.attitude || []).length && !!m.dodge,
-    last: true, flow: true, seat: true, watch: true, rate: rep.members.length > 0 && rep.members.every((x) => (m.scores?.[x.who] || []).filter(Boolean).length > 0), feel: filled(m.best, 1) && (m.feel || "").length >= 200 };
+  return { time: !!m.name, issue: filled(m.issues, 5), asks: rep.lines?.length > 0 || Object.values(m.gist || {}).filter(Boolean).length >= rep.members.length && rep.members.length > 0, reply: !!(m.attitude || []).length && !!m.dodge,
+    last: true, flow: true, seat: true, watch: true, rate: rep.lines?.length > 0 && !rep.members.length || rep.members.length > 0 && rep.members.every((x) => (m.scores?.[x.who] || []).filter(Boolean).length > 0), feel: (TALK.has(rep.kind) || filled(m.best, 1)) && (m.feel || "").length >= 200 };
 }
 function progress() {
-  const d = done(), left = PARTS.filter(([k]) => !d[k]).length;
+  const d = done(), left = shown().filter(([k]) => !d[k]).length;
   $("#rleft").textContent = left ? `직접 쓸 칸이 ${left}개 남았습니다` : "다 채웠습니다";
   document.querySelectorAll("#rnav a").forEach((a) => a.classList.toggle("ok", d[a.dataset.k]));
 }
@@ -82,6 +82,14 @@ function seenBox(m) {
 function kept(m) {                                       // 보는 동안 적힌 요지를 빈칸에 넣습니다
   const l = (rep.digests || []).filter((d) => d.who === m.who && !d.said); if (!l.length) return "";
   return el("button", { type: "button", className: "link", onclick: (e) => { const t = e.currentTarget.parentNode.querySelector("textarea"); t.value = rep.mine.gist[m.who] = [rep.mine.gist[m.who], ...l.map((d) => d.text)].filter(Boolean).join("\n"); saveReport(); e.currentTarget.remove(); } }, "보는 동안 적힌 요지 넣기");
+}
+// 기자회견이나 뉴스에는 질의와 평가 칸이 없습니다
+const shown = () => PARTS.filter(([k]) => !TALK.has(rep.kind) || ["issue", "asks", "watch", "feel"].includes(k) || k === "time" && rep.members.length).map(([k, t]) => [k, k === "asks" && rep.lines?.length ? "받아 적은 말" : k === "feel" && TALK.has(rep.kind) ? "소감" : t]);
+// 이름을 모르는 말도 버리지 않습니다. 이어진 말은 한 덩이로 묶어 그대로 보여 줍니다
+function saidPart() {
+  const l = []; for (const x of rep.lines) { const p = l.at(-1); if (p && p.who === x.who && x.at - p.to < 30 && p.text.length < 260) { p.text += " " + x.text; p.to = x.at; } else l.push({ ...x, to: x.at }); }
+  const row = (x) => el("p", { className: "quote" }, go(x.at), " ", x.who ? el("b", {}, short(x.who) + " ") : "", x.text), list = el("div", { className: "saidall" }, ...l.slice(0, 12).map(row)), left = l.slice(12), more = el("button", { type: "button", className: "moreline", onclick: () => { list.append(...left.map(row)); more.remove(); } }, `나머지 ${left.length}개 보기`);
+  return part("asks", "받아 적은 말", rep.members.length ? "시각을 누르면 영상이 그 자리로 갑니다." : "누가 한 말인지는 알 수 없었습니다. 들은 말은 그대로 남겼습니다. 시각을 누르면 영상이 그 자리로 갑니다.", list, left.length ? more : "");
 }
 function askPart() {
   rep.mine.gist ||= {};
@@ -161,7 +169,8 @@ function ratePart() {
 function feelPart() {
   const m = rep.mine, three = (k) => (m[k] = [...(m[k] || []), {}, {}, {}].slice(0, 3)).map((o, i) => el("div", { className: "irow" }, el("em", {}, String(i + 1)), field(o, "who", { placeholder: "의원 이름", ariaLabel: "의원" }, "input"), field(o, "why", { placeholder: "이유를 구체적으로", ariaLabel: "이유", rows: 1 })));
   const n = el("small", {}, ""), count = (x) => { const c = x.value.length; n.textContent = c >= 200 ? `${c}자` : `${c}자, 200자까지 ${200 - c}자 남음`; };
-  const feel = field(m, "feel", { rows: 7, maxLength: 3000, placeholder: "하루 국감을 보고 느낀 점", ariaLabel: "소감", oninput: count }); count(feel);
+  const feel = field(m, "feel", { rows: 7, maxLength: 3000, placeholder: TALK.has(rep.kind) ? "보고 느낀 점" : "하루 국감을 보고 느낀 점", ariaLabel: "소감", oninput: count }); count(feel);
+  if (TALK.has(rep.kind)) return part("feel", "소감", "이 부분은 AI가 쓰지 않습니다.", n, feel);
   return part("feel", "추천과 소감", "이 부분은 AI가 쓰지 않습니다.", el("h4", {}, "잘한 의원"), ...three("best"), el("h4", {}, "아쉬운 의원"), ...three("worst"), el("h4", {}, "파행이나 문제가 있었나요"), field(m, "trouble", { placeholder: "없었으면 비워 두세요", rows: 1, ariaLabel: "파행" }), el("h4", {}, "소감 ", n), feel);
 }
 async function showReport(agency, year) {
@@ -169,15 +178,15 @@ async function showReport(agency, year) {
   rep = { ...d, mine: d.mine || {} }; rep.mine.name ||= mine("name");
   const at = document.body.dataset.view; quietPlayer();
   const others = (state.hearings || []).filter((h) => h.agency !== agency || h.year !== year), pick = others.length ? el("select", { ariaLabel: "다른 국감 보고서", onchange: () => { const [a, y] = pick.value.split("|"); if (a) showReport(a, Number(y)).catch(fail); } }, el("option", { value: "" }, `${year}년 ${agency}`), ...others.map((h) => el("option", { value: `${h.agency}|${h.year}` }, `${h.year}년 ${h.agency}`))) : "";
-  const meta = [["위원회", d.committee], ["피감기관", agency], ["날짜", d.date], ["진행", d.hours.length ? `${d.hours[0]} 시작, ${d.hours[1]} 정회, ${d.hours[2]} 속개, ${d.hours[3]} 종료` : ""], ["출석", d.present ? `감사위원 ${d.present}명` : ""]].filter(([, v]) => v);
+  const meta = [["위원회", d.committee], [TALK.has(rep.kind) ? "방송" : "피감기관", agency], ["날짜", d.date], ["진행", d.hours.length ? `${d.hours[0]} 시작, ${d.hours[1]} 정회, ${d.hours[2]} 속개, ${d.hours[3]} 종료` : ""], ["출석", d.present ? `감사위원 ${d.present}명` : ""]].filter(([, v]) => v);
   $("#report").replaceChildren(
     el("div", { className: "rbar" }, el("button", { type: "button", onclick: () => { $("#report").hidden = true; if (at === "home" || !live) home(); else view(live.over ? "end" : "play"); scrollTo(0, 0); } }, "돌아가기"), el("p", {}, el("b", { id: "rleft" }), el("span", { id: "rsave", role: "status" }, "")), pick,
       el("button", { type: "button", onclick: () => { document.querySelectorAll("#report details").forEach((x) => { x.open = true; }); document.querySelectorAll("#report .moreline").forEach((b) => b.click()); setTimeout(print, 60); } }, "인쇄하기"),
       el("a", { className: "primary gold", href: `/api/report.xlsx?agency=${encodeURIComponent(agency)}&year=${year}`, onclick: async (e) => { e.preventDefault(); await download(e.currentTarget.href); } }, "엑셀로 받기")),
-    el("nav", { id: "rnav", ariaLabel: "보고서 차례" }, ...PARTS.filter(([k]) => (k !== "watch" || rep.watched?.length) && (k !== "seat" || rep.seats || rep.notes?.length)).map(([k, t]) => { const a = el("a", { href: "#r-" + k, onclick: (e) => { e.preventDefault(); document.getElementById("r-" + k).scrollIntoView({ behavior: calm ? "auto" : "smooth" }); } }, t); a.dataset.k = k; return a; })),
+    el("nav", { id: "rnav", ariaLabel: "보고서 차례" }, ...shown().filter(([k]) => (k !== "watch" || rep.watched?.length) && (k !== "seat" || rep.seats || rep.notes?.length)).map(([k, t]) => { const a = el("a", { href: "#r-" + k, onclick: (e) => { e.preventDefault(); document.getElementById("r-" + k).scrollIntoView({ behavior: calm ? "auto" : "smooth" }); } }, t); a.dataset.k = k; return a; })),
     el("div", { className: "paper" }, el("header", {}, el("p", {}, rep.kind === "국정감사" ? `${year}년도 국정감사` : `${year}년 ${rep.kind || ""}`), el("h2", {}, `${agency} 모니터 보고서`),
       el("dl", {}, ...meta.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))), el("div", {}, el("dt", {}, "모니터 위원"), el("dd", {}, field(rep.mine, "name", { placeholder: "이름", ariaLabel: "이름", maxLength: 20 }, "input"))), el("div", {}, el("dt", {}, "소속"), el("dd", {}, field(rep.mine, "org", { placeholder: "학교나 단체", ariaLabel: "소속", maxLength: 40 }, "input"))))),
-      timePart(), issuePart(), askPart(), flowPart(), seatPart(), watchPart(), replyPart(), lastPart(), ratePart(), feelPart()));
+      ...(TALK.has(rep.kind) ? [rep.members.length ? timePart() : "", issuePart(), saidPart(), watchPart(), feelPart()] : [timePart(), issuePart(), rep.lines?.length ? saidPart() : askPart(), flowPart(), seatPart(), watchPart(), replyPart(), lastPart(), ratePart(), feelPart()])));
   $("#records").hidden = $("#answer").hidden = true; $("#report").hidden = false; view("report"); progress(); scrollTo(0, 0);
 }
 // 입장 암호가 있을 때도 내려받을 수 있게 직접 받아서 저장합니다

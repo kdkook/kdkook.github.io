@@ -354,8 +354,9 @@ def _build(agency, year):
     ls = hearing.lines(agency, year)
     if ls:                                                    # 앱이 직접 듣고 받아 적은 국감
         hs, bs, ans = hearing.parts(agency, year), heard_blocks(ls) if any(r[1] == "member" and r[2] for r in ls) else [], hearing.answers(agency, year)      # 이름을 하나도 모르면 질의 시간은 비웁니다
-        ms = _members(ls, bs)
-        return dict(dict(head, pace=pace(ls, bs), kind=next((k for k in (hearing.kind_of(h["title"]) for h in hs) if k), "국정감사")), heard=True, committee=next((h["committee"] for h in hs if h["committee"]), ""), date=", ".join(dict.fromkeys(d for d in (hearing.date_of(h["title"]) for h in hs) if d.startswith(str(year)))) or f"{year}년", place="", short=f"{agency}{year}", hours=[], present=None,
+        ms, kind = _members(ls, bs), next((k for k in (hearing.kind_of(h["title"]) for h in hs) if k), "국정감사")
+        plain = [] if ms and kind not in hearing.TALK else [dict(at=r[0], who=r[2] or {"agency": "기관", "chair": "위원장"}.get(r[1], ""), text=r[3]) for r in ls[:4000]]      # 이름을 모르거나 묻고 답하는 회의가 아니면, 받아 적은 말을 그대로 남깁니다
+        return dict(dict(head, pace=pace(ls, bs), kind=kind), heard=True, lines=plain, committee=next((h["committee"] for h in hs if h["committee"]), ""), date=", ".join(dict.fromkeys(d for d in (hearing.date_of(h["title"]) for h in hs) if d.startswith(str(year)))) or f"{year}년", place="", short=f"{agency}{year}", hours=[], present=None,
                     videos=[dict(id=h["video"], title=h["title"], part=h["part"]) for h in hs], blocks=[dict(b, clock=tape(b["at"])) for b in bs], recess=None, members=ms,
                     issues=_issues(ls, ls[0][0], least=2), answers=[dict(at=a["at"], label=a["label"], quote=a["quote"], who=a["who"]) for a in ans if a["label"] != "단순 설명"],
                     demands=[], told=asked.told(agency, year, hs), past=then(agency, year, ans), source="", span=[ls[0][0], ls[-1][0] + 5], left=turns.left(hs, {m["who"] for m in ms}),

@@ -154,6 +154,12 @@ def make(agency, year):
             n = x["now"] or {}
             p.row([i, x["org"], x["text"], t(n.get("at")), n.get("who", "")])
 
+    if d.get("lines"):
+        p = Page(wb, f"{len(wb.worksheets) + 1} 받아 적은 말", [14, 18, 110], "받아 적은 말", "앱이 소리를 듣고 적은 것이라 틀린 곳이 있을 수 있습니다.")
+        p.row(["시각", "말한 사람", "들은 말"], head=True)
+        for x in d["lines"]:
+            p.row([t(x["at"]), x["who"], x["text"]])
+
     p = Page(wb, f"{len(wb.worksheets) + 1} 총평", [22, 24, 86], "추천과 소감", "모두 모니터 위원이 씁니다.")
     p.row(["구분", "의원", "이유"], head=True)
     for key, name in (("best", "잘한 의원"), ("worst", "아쉬운 의원")):
