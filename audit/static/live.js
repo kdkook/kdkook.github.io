@@ -198,7 +198,7 @@ function recognize(track, only = false) {                // only: 화면에 글�
   Object.assign(r, { lang: "ko-KR", continuous: true, interimResults: true });
   let wait = 150;
   r.onresult = (e) => {
-    wait = 150; if (me.ad) return;
+    wait = 150; if (me.ad || me.early) return;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;
@@ -259,7 +259,7 @@ function quiet() {
   clearInterval(live.timer);
   try { live.player?.pauseVideo(); } catch {}
   try { live.rec?.abort(); } catch {}
-  live.ears?.close(); live.eyes?.close();
+  live.ears?.close(); live.trial?.close(); live.eyes?.close();
   live.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
   window.speechSynthesis?.cancel();
   clearTimeout(hideTimer); clearTimeout(live.hush); hall.speak(null);

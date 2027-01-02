@@ -220,19 +220,34 @@ function startEars(track, picture, where) {
   $("#heardbox").hidden = $("#reelbox").hidden = false; if (me.blocks?.length) drawHeard(me, { blocks: me.blocks });      // 전에 듣던 국감이면 그때까지의 시간표부터 보여 줍니다
   if (!state.ears) { if (where) me.eyes = new Eyes(where); return recognize(track); }          // 키가 없으면 말은 크롬이 받아 적고, 이름은 화면의 이름표에서 읽습니다
   lameOn(); try { recognize(track, true); } catch {}                                            // 화면의 글자는 크롬이 바로, 판정과 이름은 AI가 몇 초 뒤에
-  const ears = me.ears = new Ears(track, () => me.now(), picture, (one) => post(`live/${me.sid}/listen`, one));
-  ears.hush = () => me.ad;
-  ears.put = async (p) => { if (live !== me) return; const d = await post(`live/${me.sid}/put`, { at: p.at, sec: p.sec, raw: p.raw }); if (live === me) took(me, d); };
+  listenAI(me, track, picture, where);
+}
+// AI로 듣기. 세 번 이어서 안 되면 크롬으로 넘어가고, 하루 몫을 다 쓴 것이 아니면 잠시 뒤 다시 AI로 들어 봅니다
+function listenAI(me, track, picture, where, trial = false) {
+  const ears = new Ears(track, () => me.now(), picture, (one) => post(`live/${me.sid}/listen`, one)); if (trial) me.trial = ears; else me.ears = ears;
+  const later = () => setTimeout(() => { if (live === me && !me.over && !me.ears && track.readyState === "live") listenAI(me, track, picture, where, true); }, 60000);
+  ears.hush = () => me.ad || me.early;
+  ears.put = async (p) => {
+    if (live !== me) return;
+    if (trial) {                                            // 다시 됩니다. 이 토막은 크롬이 이미 적었으므로 다음 것부터 AI가 적습니다
+      trial = false; me.trial = null; me.ears = ears; try { me.rec?.abort(); } catch {} me.eyes?.close?.(); me.eyes = null; me.since = null;
+      fail(); try { recognize(track, true); } catch {} return gloss({ word: "다시 AI로 듣습니다.", means: "잠깐 끊겼던 연결이 이어졌어요." });
+    }
+    const d = await post(`live/${me.sid}/put`, { at: p.at, sec: p.sec, raw: p.raw }); if (live === me) took(me, d);
+  };
   ears.rough = async (at, sec) => {
+    if (trial) return;
     const text = (me.rough || []).filter((r) => r.z > at + 0.5 && r.a < at + sec - 0.5).map((r) => r.text).join(" ");
     if (live !== me || text.length < 6) return;
     try { const d = await post(`live/${me.sid}/words`, { text, at, sec, plates: [], screen: "" }); if (live === me) took(me, d, true); } catch { /* 몇 초를 비워 두고 이어 듣습니다 */ }
   };
   ears.lost = (e, n) => {
+    if (trial) { if (me.trial === ears) { ears.close(); me.trial = null; later(); } return; }
     if (live !== me || me.over || me.ears !== ears) return;                                     // 이미 크롬으로 넘어갔으면, 뒤늦게 실패한 토막 때문에 또 켜지 않습니다
-    if (n < 3 || !navigator.onLine) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
+    const spent = /다 썼어요|연결된 AI는 소리를/.test(e?.message || "");
+    if (!spent && (n < 3 || !navigator.onLine)) return gloss({ word: "잠깐 놓쳤어요.", means: "몇 초를 받아 적지 못했어요. 계속 듣고 있어요." });
     ears.close(); me.ears = null; try { me.rec?.abort(); } catch {}
-    fail(new Error("지금부터는 크롬의 음성 인식으로 이어서 듣습니다. 하던 대로 보시면 됩니다.")); if (where) me.eyes = new Eyes(where); recognize(track);
+    fail(new Error(spent ? "이 컴퓨터가 오늘 쓸 수 있는 AI 몫을 다 썼습니다. 지금부터는 크롬이 받아 적습니다. 하던 대로 보시면 됩니다." : "AI와 연결이 끊겨 크롬이 이어서 받아 적습니다. 하던 대로 보시면 됩니다. 이어지면 저절로 AI로 돌아옵니다.")); if (!spent) later(); if (where) me.eyes = new Eyes(where); recognize(track);
   };
 }
 function eachTick(me, playing) {                      // 영상을 옮기면 걸쳐 있던 말은 버리고, 그 자리부터 새로 듣습니다
@@ -247,7 +262,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); if (me.ad) $("#rough").hidden = true; $("#reelwho").textContent = me.ad ? "광고가 끝나면 이어 듣습니다" : b ? asking1(b, me.kind) : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); if (me.ad || me.early) $("#rough").hidden = true; $("#reelwho").textContent = me.ad ? "광고가 끝나면 이어 듣습니다" : me.early ? "듣기 시작하기 전 장면이라 적지 않습니다" : b ? asking1(b, me.kind) : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b && !me.early ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
   }, 500);
 }
 async function opening(node, hint, h) {
@@ -269,6 +284,7 @@ async function playYouTube(h, at = 0) {
     if (me.started && me.player?.getPlayerState?.() === -1) { from ||= Date.now(); const w = (Date.now() - from) / 1000; me.ad = w < 180; return last + Math.max(0, w - 180); }
     if (from) { last += Math.max(0, (Date.now() - from) / 1000 - 180); from = 0; } me.ad = false;
     if (!me.base && t > 90000) me.base = Math.floor(t) - Math.ceil(last);
+    me.early = !!me.base && t - me.base < -2;                                                    // 며칠째 이어지는 생중계에서 듣기 시작한 때보다 앞으로 돌려 본 것. 적어 둘 시각이 없어 받아 적지 않습니다
     return (last = Math.max(0, t - me.base));
   };
   me.length = () => Math.max(0, (me.player?.getDuration?.() || 0) - me.base);
