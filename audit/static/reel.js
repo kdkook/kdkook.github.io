@@ -1,5 +1,7 @@
 // 국감 하루를 한 줄로. 막대 하나가 의원 한 사람의 질의 한 번입니다. 누르면 그 자리로 갑니다.
 const short = (w) => (w || "").replace(/ 위원$|^위원장(대리)? /, "");
+const TALK = new Set(["기자회견", "영상"]);                     // 묻고 답하는 회의가 아니면 '질의'라고 하지 않습니다
+const asking1 = (b, kind) => TALK.has(kind) ? (/모르는/.test(b.who) ? "이름을 모르는 사람의 발언" : `${short(b.who)} 발언`) : /모르는/.test(b.who) ? "이름을 모르는 의원의 질의" : `${short(b.who)} ${b.turn}차 질의`;
 const spoke = (s) => `${Math.floor(s / 60)}분 ${String(Math.floor(s % 60)).padStart(2, "0")}초`;
 const dayClock = (sec) => { const m = 607 + Math.floor((sec - 714) / 60), h = Math.floor(m / 60); return `${h < 12 ? "오전" : "오후"} ${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`; };
 
@@ -24,7 +26,7 @@ class Reel {
     this.track.append(...ghosts, ...this.bars, rest, this.seen, this.marks, this.head);
     box.replaceChildren(this.pins, this.track, this.tip);
     const at = (e) => { const r = this.track.getBoundingClientRect(); return this.t(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); };
-    this.track.onpointermove = (e) => { const t = at(e), b = this.block(t); this.hint(t, b ? `${short(b.who)} ${b.turn}차 질의` : this.due(t) ? `${this.due(t).name} 위원 질의` : "진행"); };
+    this.track.onpointermove = (e) => { const t = at(e), b = this.block(t); this.hint(t, b ? asking1(b, live?.kind) : this.due(t) ? `${this.due(t).name} 위원 질의` : "진행"); };
     this.track.onpointerleave = () => { this.tip.hidden = true; };
     this.track.onclick = (e) => { const t = at(e), b = this.block(t), a = !b && this.due(t); this.seek(b ? Math.max(b.at, t - 4) : a ? Math.max(0, a.at - 3) : t); };
     // 글쇠로도 한 사람씩 옮깁니다

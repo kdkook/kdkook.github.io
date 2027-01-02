@@ -51,12 +51,21 @@ const shareText = (me, l) => [`[${me.year}년 ${me.agency}${me.kind === "영상"
 let PEOPLE = null;
 const peopleAll = () => (PEOPLE ||= api("people").then((d) => { const m = new Map(); for (const p of d.people) m.set(p.name, [...(m.get(p.name) || []), p]); return m; }).catch(() => { PEOPLE = null; return new Map(); }));
 async function whoNow(me, z) {
-  const box = $("#nowcard"), name = short(z.who); if (!box || /모르는/.test(z.who) || !name) return;
+  const box = $("#nowcard"), name = short(z.who); if (!box || !name) return; if (/모르는/.test(z.who)) return whoAsk(me, z, box);
   const key = z.who + z.turn; if (me.cardKey === key) return; me.cardKey = key; me.hints = [];
   const l = (await peopleAll()).get(name) || []; if (live !== me || me.cardKey !== key) return;
   const p = l.length > 1 ? l.find((x) => me.committee && x.coms.length === 1 && me.committee.startsWith(x.coms[0])) || null : l[0], n = l.length === 1 ? l[0].n : 0;
-  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
+  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, TALK.has(me.kind) ? "지금 발언" : "지금 질의"), el("b", {}, name), p ? el("span", {}, [p.party, p.seat, p.times].filter(Boolean).join(", ")) : l.length > 1 ? el("span", {}, `이름이 같은 의원이 둘입니다. ${l.map((x) => `${x.party} ${x.seat}`).join(" / ")}`) : ""),
     n ? el("p", { className: "nold" }, `2026년 국감에서 ${n}번 질의했습니다.`, l[0].orgs.length ? ` ${l[0].orgs.join(", ")}` : "") : "", el("ul", { className: "nhint" }));
+  box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
+}
+// 이름표도 부르는 말도 없어 이름을 모를 때: 보는 사람이 적으면 그 발언과 이어지는 말에 이름이 붙습니다
+function whoAsk(me, z, box) {
+  const key = z.who + z.turn; if (me.cardKey === key) return; me.cardKey = key; me.hints = [];
+  const i = el("input", { placeholder: "예: 홍길동", maxLength: 20, ariaLabel: "말하는 사람의 이름", autocomplete: "off" }), list = el("datalist", { id: "allnames" }); i.setAttribute("list", "allnames");
+  peopleAll().then((m) => list.replaceChildren(...[...m.keys()].map((n) => el("option", { value: n }))));
+  const save = async () => { const b = me.blocks?.findLast((x) => x.who === z.who && x.turn === z.turn) || z; if (!i.value.trim()) return i.focus(); const d = await post(`live/${me.sid}/who`, { from: b.at, to: b.end, name: i.value }); if (live !== me) return; me.seeOn = null; me.cardKey = ""; drawHeard(me, d); const last = me.blocks.at(-1); if (last) whoNow(me, last); };
+  box.replaceChildren(el("p", { className: "nwho" }, el("small", {}, TALK.has(me.kind) ? "지금 발언" : "지금 질의"), el("span", {}, "누구인지 아직 모릅니다")), el("form", { className: "nask", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, i, list, el("button", { type: "submit" }, "이름 적기")), el("ul", { className: "nhint" }));
   box.hidden = false; box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
 }
 function hint(me, key, title, text, go) {                // 같은 것을 두 번 알리지 않습니다
@@ -64,7 +73,7 @@ function hint(me, key, title, text, go) {                // 같은 것을 두 �
   ul.prepend(el("li", {}, el("b", {}, title), el("span", {}, text), go ? el("button", { type: "button", className: "link", onclick: go }, "그때 보기") : "")); while (ul.children.length > 3) ul.lastChild.remove();
 }
 function againAsk(me, b) {                               // 사십 초쯤 들었을 때와, 더 길어지면 한 번 더 견줍니다
-  if (!me.sid || b.end - b.at <= 25 || /모르는/.test(b.who)) return; const key = b.who + b.turn; if ((me.same2 ||= {})[key]) return;
+  if (!me.sid || b.end - b.at <= 25) return; const key = b.who + b.turn; if ((me.same2 ||= {})[key]) return;
   post(`live/${me.sid}/again`, { from: b.at, to: b.end }).then(({ item: d }) => {
     if (live !== me || !d || me.same2[key]) return; me.same2[key] = d; const old = (me.past2 || []).find((x) => x.who === b.who && Math.abs(x.at - b.at) < 3); if (old) { old.again = d; pastDraw(me); }
     if (me.cardKey !== key) return; const who = short(d.who);

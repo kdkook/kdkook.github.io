@@ -374,6 +374,15 @@ def live_digest(sid):
     return jsonify(item=digest.one(s, float(b.get("from") or 0), float(b.get("to") or 0)))
 
 
+@app.post("/api/live/<sid>/who")
+def live_who(sid):
+    """이름을 모르는 사람이 누구인지 보는 사람이 적어 줍니다."""
+    b, s = request.get_json(force=True), live.get(sid)
+    name = hearing.name_it(s, float(b.get("from") or 0), float(b.get("to") or 0), str(b.get("name") or ""))
+    bs = report.heard_blocks(s.rows)
+    return jsonify(name=name, committee=s.committee, roster=turns.roster(s.committee), blocks=bs, pace=report.pace(s.rows, bs))
+
+
 @app.get("/api/demands")
 def asked_rows():
     """작년 국감에서 국회가 그 기관에 고치라고 한 것. 국감장에 들어가기 전에 훑어봅니다."""

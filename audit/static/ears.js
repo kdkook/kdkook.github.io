@@ -130,7 +130,10 @@ function listVideos(d) {
     el("p", { className: "vnote" }, ...(d.old ? [`${d.year}년 국감은 국회방송 유튜브에 ${d.total ? "일부만" : "거의"} ${d.total ? "있습니다" : "없습니다"}. `, el("a", { href: d.old, target: "_blank", rel: "noopener" }, "국회 영상회의록"), "에서 영상을 연 다음 이 앱의 ‘다른 방법’에서 ‘다른 탭의 영상 듣기’를 눌러 그 탭을 고르세요. "] : ["국회방송이 유튜브에 올린 2020~2026년 국감입니다. 여기 없는 영상은 ", el("a", { href: d.search, target: "_blank", rel: "noopener" }, "유튜브에서 찾아"), " 주소를 붙여 넣으세요. "]), el("button", { type: "button", className: "link", onclick: () => { $("#text").value = ""; unplan(); } }, "닫기")));
   openPanel();
 }
+// 주소만 붙여 넣으면 제목을 모릅니다. 유튜브가 누구에게나 알려 주는 제목과 채널 이름만 받아 옵니다
+const titleOf = async (v) => { try { const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + v), { signal: AbortSignal.timeout(4000) }), d = await r.json(); return d.title ? { title: d.title, channel: d.author_name || "" } : {}; } catch { return {}; } };
 async function plan(src) {
+  if (src.video && !src.title) src = { ...src, ...await titleOf(src.video) };
   const d = await post("hearing/look", { video: src.video || "", title: src.title || "", marks: src.marks || [] }), box = $("#plan"), first = src.from?.at ?? src.at ?? 0;      // first: 고른 의원의 질의나 링크에 적힌 시각
   planned = { ...src, ...d };
   const agency = el("input", { value: d.agency || (d.kind === "국정감사" ? "" : src.channel || ""), placeholder: "예: 법무부", maxLength: 40, ariaLabel: "기관이나 회의" }), year = el("input", { value: d.year || YEAR(), inputMode: "numeric", maxLength: 4, ariaLabel: "연도" }), past = el("p", { className: "ppast", ariaLive: "polite" });
@@ -244,7 +247,7 @@ function eachTick(me, playing) {                      // 영상을 옮기면 걸
       me.queue = me.queue.then(() => post(`live/${me.sid}/jump`, { at: t })).then((ev) => { if (live === me && ev.say) apply(ev); }).catch(() => {});
     }
     me.last = t;
-    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); if (me.ad) $("#rough").hidden = true; $("#reelwho").textContent = me.ad ? "광고가 끝나면 이어 듣습니다" : b ? `${short(b.who)} ${b.turn}차 질의` : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
+    const z = me.blocks?.at(-1), b = me.reel?.move(t) || (z && t > z.end && t - z.end < 60 ? z : null); seeHeard(me, b); const due = turnNow(me, t); airNow(me); rollDraw(me); if (me.ad) $("#rough").hidden = true; $("#reelwho").textContent = me.ad ? "광고가 끝나면 이어 듣습니다" : b ? asking1(b, me.kind) : due ? `${due.name} 위원 ${due.what}` : playing() ? "듣는 중" : ""; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = stamp(me, t);
   }, 500);
 }
 async function opening(node, hint, h) {

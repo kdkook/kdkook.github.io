@@ -37,7 +37,7 @@ function drawPins(me, first, row) {
 // 지금 누가 몇 번째 질의를 얼마나 하고 있는지
 function nowAsking(me, t) {
   const b = me.reel.move(t); seeNow(me, b, t);
-  $("#reelwho").textContent = b ? `${short(b.who)} ${b.turn}차 질의` : "진행"; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = dayClock(t);
+  $("#reelwho").textContent = b ? asking1(b, me.kind) : "진행"; $("#reeltime").textContent = b ? spoke(Math.max(0, t - b.at)) : ""; $("#reelclock").textContent = dayClock(t);
 }
 
 /* ---------- 보면서 체크하기: 답변이 나올 때마다 한 줄, 사람은 한 번 누르기 ---------- */

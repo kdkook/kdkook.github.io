@@ -7,7 +7,7 @@ async function seeLoad(me, agency, year) {
 // 지금 질의하는 의원 아래에 다섯 가지를 놓고, 나온 것에 불을 켭니다
 function drawFive(me, b) {
   const box = $("#five"), l = b ? (me.see || []).filter((e) => e.who === b.who && e.ok !== 0 && me.seenIds?.has(e.id) && e.sec >= b.at - 2 && e.sec <= b.end + 2) : [], read = b && me.any ? me.read?.[b.who + b.turn] : "", key = b ? b.who + b.turn + l.map((e) => e.id).join() + read : "";
-  box.hidden = !b || !FIVE?.length; if (me.fiveKey === key || !FIVE?.length) return; me.fiveKey = key;
+  box.hidden = !b || !FIVE?.length || TALK.has(me.kind); if (me.fiveKey === key || !FIVE?.length) return; me.fiveKey = key;
   box.replaceChildren(el("span", {}, "이 질의에 들어 있는 것"), ...FIVE.map((k) => el("i", { className: l.some((e) => e.kind === k) ? "on" : "" }, k)), !l.length && read ? el("small", {}, read === "no" ? "읽어 봤지만 아직 또렷한 것이 없습니다" : "AI가 읽는 중입니다") : "");
 }
 function seeRow(me, e) {

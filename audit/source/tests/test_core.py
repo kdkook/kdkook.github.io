@@ -843,6 +843,23 @@ class DemandsTest(unittest.TestCase):
             db.run("DELETE FROM hearings WHERE id=?", h["id"])
 
 
+class NameTest(unittest.TestCase):
+    """이름을 모르는 발언에 보는 사람이 이름을 적으면 그 발언과 이어지는 말에 붙습니다"""
+
+    def test_name_it(self):
+        from core import hearing, live, report
+        s = live.start("국회", 0, "", 2031)
+        hearing.put(s, [dict(who="member", name="", text="가처분 신청에 대해 말씀드리겠습니다. 국민 여러분께 분명히 말씀드립니다.")], 0, 30) and None
+        s.rows = s.rows or [[0.0, "member", "", "가처분 신청에 대해 말씀드리겠습니다."]]
+        self.assertIn("모르는", report.heard_blocks(s.rows)[0]["who"])
+        self.assertEqual(hearing.name_it(s, 0, 30, " 홍길동 "), "홍길동 위원")
+        self.assertEqual(report.heard_blocks(s.rows)[0]["who"], "홍길동 위원")
+        self.assertEqual(hearing.put(s, [dict(who="member", name="", text="이어서 말씀드리겠습니다.")], 31, 5)[-1][2], "홍길동 위원")
+        self.assertEqual(hearing.name_it(s, 0, 30, "김철수 대변인"), "김철수 대변인")
+        with self.assertRaises(ValueError):
+            hearing.name_it(s, 0, 30, " ")
+
+
 class KeyTest(unittest.TestCase):
     """키를 넣는 창과 앱이 같은 회사로 알아보는지 봅니다. 여기 키는 모두 가짜입니다."""
 

@@ -234,6 +234,20 @@ def listen_raw(s, audio, image, sec, at=None):
     return out
 
 
+def name_it(s, a, z, name):
+    """이름을 모르던 발언에 보는 사람이 이름을 적었을 때. 비어 있던 줄만 채웁니다. 이어지는 말에도 같은 이름이 붙습니다."""
+    name = re.sub(r"\s+", " ", name).strip()[:20]
+    if not name:
+        raise ValueError("누구인지 이름을 적어 주세요.")
+    name = name if re.search(r"(위원|의원|대변인|장관|총리|대표|위원장)$", name) else name + " 위원"
+    for r in s.rows:
+        if r[1] == "member" and not r[2] and a - 1 <= r[0] <= z + 1:
+            r[2] = name
+    if s.hid:
+        db.run("UPDATE lines SET name=? WHERE hearing_id=? AND who='member' AND name='' AND sec BETWEEN ? AND ?", name, s.hid, a - 1, z + 1)
+    return name
+
+
 def put(s, rows, at, sec):
     """AI가 들은 것을 시각 차례대로 기록에 넣습니다."""
     from . import turns
