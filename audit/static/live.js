@@ -196,21 +196,23 @@ function recognize(track, only = false) {                // only: 화면에 글�
   if (!Recog) throw new Error("이 브라우저는 음성 인식을 못 해요. 크롬이나 엣지에서 열어 주세요.");
   const me = live, r = new Recog();
   Object.assign(r, { lang: "ko-KR", continuous: true, interimResults: true });
-  let wait = 150, held = { i: -1, n: 0, words: [] };          // held: 아직 끝나지 않은 말에서 이미 적은 낱말 수. 한 사람이 쉬지 않고 말하면 크롬이 일 분 넘게 마침표를 찍지 않습니다
+  // 한 사람이 쉬지 않고 말하면 크롬이 일 분 넘게 말을 끝맺지 않습니다. 그래서 끝맺지 않은 낱말도 앞에서부터 적습니다. held.n 은 그중 이미 적은 낱말 수입니다
+  let wait = 150, held = { n: 0, words: [] };
   const live2 = () => live === me && me.any && !me.ears && !only;
   const put = (words) => { const t = words.join(" ").trim(), z = me.now?.() ?? 0, a = Math.min(me.since ?? z, z); me.since = null; if (t) hear(t, null, undefined, me.now ? [a, Math.max(1, z - a)] : null); };
-  const rest = () => { if (live2() && held.words.length > held.n) put(held.words.slice(held.n)); held = { i: -1, n: 0, words: [] }; };      // 인식이 끊기면 듣던 말까지는 적습니다
+  const rest = () => { if (live2()) put(held.words.slice(held.n)); held = { n: 0, words: [] }; };      // 인식이 끊기면 듣던 말까지는 적습니다
   r.onresult = (e) => {
     wait = 150; if (me.ad || me.early) return;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim(), z1 = me.now?.() ?? 0;
       if (only && e.results[i].isFinal) { if (t) { (me.rough ||= []).push({ a: Math.min(me.roughAt ?? z1 - 4, z1), z: z1, text: t }); if (me.rough.length > 40) me.rough.shift(); } me.roughAt = null; } else if (only) me.roughAt ??= Math.max(0, z1 - 1);      // AI가 놓친 몇 초를 메울 때 씁니다
-      if (e.results[i].isFinal && !only) { put(held.i === i ? t.split(/\s+/).slice(held.n) : [t]); if (held.i <= i) held = { i: -1, n: 0, words: [] }; } else if (live2() && i === e.results.length - 1) {
-        const w = t.split(/\s+/); if (held.i !== i) held = { i, n: 0, words: w }; held.words = w;
-        if (w.length - held.n > 34) { let k = w.length - 8; for (let j = k; j > held.n + 14; j--) if (/(?:다|까|요|죠|고요)[.?]?$/.test(w[j - 1])) { k = j; break; } put(w.slice(held.n, k)); held.n = k; }
-        interim += w.slice(held.n).join(" ") + " ";
-      } else if (!only || i >= e.results.length - 2) interim += t + " ";
+      if (e.results[i].isFinal && !only) { const w = t.split(/\s+/); put(w.slice(held.n)); held.n = Math.max(0, held.n - w.length); held.words = []; } else if (!live2() && (!only || i >= e.results.length - 2)) interim += t + " ";
+    }
+    if (live2()) {                                         // 크롬은 끝맺지 않은 말을 여러 조각으로 나눠 주기도 합니다. 조각을 모두 이어 한 줄로 봅니다
+      const w = [...e.results].filter((x) => !x.isFinal).map((x) => x[0].transcript.trim()).join(" ").split(/\s+/).filter(Boolean); held.words = w;
+      if (w.length - held.n > 34) { let k = w.length - 8; for (let j = k; j > held.n + 14; j--) if (/(?:다|까|요|죠|고요)[.?]?$/.test(w[j - 1])) { k = j; break; } put(w.slice(held.n, k)); held.n = k; }
+      interim = w.slice(held.n).join(" ");
     }
     if (interim.trim()) {
       if (!only) me.since ??= Math.max(0, (me.now?.() ?? 0) - 1);

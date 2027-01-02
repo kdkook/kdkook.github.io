@@ -858,6 +858,22 @@ class PlateTest(unittest.TestCase):
         self.assertEqual([h["title"] for h in hearing.parts("9월 11일 대정부질문", 2031)], [a["title"]])
         self.assertEqual([h["title"] for h in hearing.parts("12월 30일 본회의", 2031)], [b["title"]])
 
+    def test_chrome_glues_the_next_speaker(self):
+        from types import SimpleNamespace as N
+        from core import hearing
+        s = N(year=2026, kind="대정부질문", hid=0, turns=[], ear=speaker.Listener(), rows=[])
+        rows = hearing.words(s, "직접 전력거래를 확대할 필요가 있다고 봅니다 어떻게 보십니까네 그 에너지 관련돼서는 우리가 굉장히 중요하게 생각합니다 주신 말씀들 잘 검토하겠습니다 예 호남 반도체에서 가장 중요한 것이 속도입니다", self.BOTH, 10, 30)
+        self.assertEqual([r[1] for r in rows], ["member", "agency", "member"])
+
+    def test_repeated_lines_are_cleaned(self):
+        from core import hearing
+        h = hearing.open_("되풀이", 2032, "aaaaaaaaaa3", "되풀이 시험")
+        a = "청년들의 목소리가 이제는 가격을 돈을 주고 살 수도 없잖아요"
+        for t, x in ((1, a), (2, a + " 그래서 월세를 봅니다"), (3, "네"), (4, "네")):
+            db.run("INSERT INTO lines(hearing_id,sec,who,name,text) VALUES(?,?,?,?,?)", h["id"], t, "member", "", x)
+        hearing.once()
+        self.assertEqual([r[3] for r in hearing.lines("되풀이", 2032)], [a + " 그래서 월세를 봅니다", "네", "네"])
+
     def test_called_needs_a_call(self):
         for t in ("한동근 의원이 말씀하신 부분에 대해서", "존경하는 이학영 위원님께서 질의하셨는데요"):
             self.assertIsNone(speaker.CALLED.search(t))

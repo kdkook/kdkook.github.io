@@ -95,6 +95,16 @@ def apart():
             db.run("UPDATE eyes SET agency=? WHERE agency='국회' AND year=? AND who IN (SELECT DISTINCT name FROM lines WHERE hearing_id=?)", new, h["year"], h["id"])
 
 
+def once():
+    """1월 2일 잠깐 나갔던 판은 길게 이어지는 말을 앞에서부터 되풀이해 적었습니다. 뒤 줄에 그대로 들어 있는 줄을 지웁니다."""
+    for h in db.rows("SELECT id FROM hearings"):
+        ls = db.rows("SELECT id, text FROM lines WHERE hearing_id=? ORDER BY sec, id", h["id"])
+        fs = [flat(x["text"]) for x in ls]
+        for i, f in enumerate(fs):
+            if len(f) > 20 and any(g.startswith(f) for g in fs[i + 1:i + 12]):
+                db.run("DELETE FROM lines WHERE id=?", ls[i]["id"])
+
+
 def past_year(agency, year):
     """비교할 수 있는 가장 가까운 지난 국감"""
     return db.one("""SELECT year, count(*) AS n FROM pairs WHERE agency=? AND year<? AND label IN ('약속','조건부 검토','회피')
